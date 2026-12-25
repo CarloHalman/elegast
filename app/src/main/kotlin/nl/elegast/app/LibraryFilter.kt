@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
 
 /** What the filter menu of the library holds. Every part is optional. */
 data class LibraryFilter(
@@ -54,6 +55,15 @@ fun dayLabel(createdAtMillis: Long, utcOffsetSeconds: Int, now: Long, zone: Zone
 }
 
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
+
+/** The title of a note in the list, or what the note waits for while it has none. */
+fun listTitle(title: String, status: NoteStatus): String = title.ifEmpty {
+    when (status) {
+        NoteStatus.RECORDING -> "(recording)"
+        NoteStatus.DONE -> "(no words)"
+        else -> "(not transcribed yet)"
+    }
+}
 
 fun timeLabel(createdAtMillis: Long, utcOffsetSeconds: Int): String =
     Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).format(hourMinute)

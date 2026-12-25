@@ -3,6 +3,7 @@ package nl.elegast.app
 import java.time.LocalDate
 import java.time.ZoneId
 import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -64,6 +65,16 @@ class LibraryFilterTest {
         assertEquals("Yesterday", dayLabel(now - day, 3600, now, zone))
         assertEquals("Mon 21 Dec", dayLabel(now - 4 * day, 3600, now, zone))
         assertEquals("25 Dec 2025", dayLabel(now - 365 * day, 3600, now, zone))
+    }
+
+    @Test
+    fun aNoteWithoutTitleSaysWhatItWaitsFor() {
+        assertEquals("Plan for the week", listTitle("Plan for the week", NoteStatus.PENDING))
+        assertEquals("(recording)", listTitle("", NoteStatus.RECORDING))
+        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.PENDING))
+        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.TRANSCRIBING))
+        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.FAILED))
+        assertEquals("(no words)", listTitle("", NoteStatus.DONE))
     }
 
     @Test
