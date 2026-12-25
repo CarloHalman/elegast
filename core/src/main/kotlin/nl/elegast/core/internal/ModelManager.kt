@@ -17,6 +17,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
@@ -39,13 +41,25 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     private val mutableState = MutableStateFlow<ModelState>(if (files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing)
     val state: StateFlow<ModelState> = mutableState
 
+    private val lock = Any()
+
+    /** Runs the download, unpack and delete jobs one at a time, so no two of them use the model files together. */
+    private val work = Mutex()
+
+    /** Guarded by [lock]. */
     private var job: Job? = null
 
-    fun download(url: String) = start(ModelState.Downloading(0, 0)) {
-        val archive = fetch(url)
+    /** Guarded by [lock]. Only the job of the current generation may change the state. */
+    private var generation = 0
+
+    /** Guarded by [lock]. */
+    private var deletesPending = 0
+
+    fun download(url: String) = start(ModelState.Downloading(0, 0)) { report ->
+        val archive = fetch(url, report)
         try {
             ModelArchive.PINS[url]?.let { ModelArchive.verify(archive, it) }
-            archive.inputStream().use { unpack(it, archive.length()) }
+            archive.inputStream().use { unpack(it, archive.length(), report) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -56,17 +70,17 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         archive.delete()
     }
 
-    fun import(archiveUri: String) = start(ModelState.Unpacking(0, 0)) {
+    fun import(archiveUri: String) = start(ModelState.Unpacking(0, 0)) { report ->
         val uri = Uri.parse(archiveUri)
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("The archive could not be opened")
-        input.use { unpack(it, length) }
+        input.use { unpack(it, length, report) }
     }
 
-    fun cancel() {
+    fun cancel(): Unit = synchronized(lock) {
+        generation++
         job?.cancel()
-        job = null
-        mutableState.value = if (files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing
+        mutableState.value = if (deletesPending == 0 && files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing
     }
 
     /**
@@ -74,40 +88,53 @@ internal class ModelManager(private val context: Context, private val scope: Cor
      * files go inside [unloaded], which must run them once the loaded model is let go and with the model lock held: a
      * reading that loads files while they disappear can stop the app.
      */
-    fun delete(unloaded: suspend (deleteFiles: () -> Unit) -> Unit) {
-        val running = job
-        running?.cancel()
+    fun delete(unloaded: suspend (deleteFiles: () -> Unit) -> Unit): Unit = synchronized(lock) {
+        generation++
+        job?.cancel()
+        deletesPending++
         mutableState.value = ModelState.Missing
-        job = scope.launch(Dispatchers.IO) {
-            running?.join()
-            // A job that was past its last check when it was cancelled may have said ready.
-            mutableState.value = ModelState.Missing
-            unloaded {
-                files.dir.deleteRecursively()
-                partFile.delete()
-                partUrlFile.delete()
+        scope.launch(Dispatchers.IO) {
+            try {
+                work.withLock {
+                    unloaded {
+                        files.dir.deleteRecursively()
+                        partFile.delete()
+                        partUrlFile.delete()
+                    }
+                }
+            } finally {
+                synchronized(lock) { deletesPending-- }
             }
         }
     }
 
-    private fun start(initial: ModelState, block: suspend () -> Unit) {
+    /** Starts [block] after the jobs before it ended. A tap while a download or unpack runs does nothing. */
+    private fun start(initial: ModelState, block: suspend (report: (ModelState) -> Unit) -> Unit): Unit = synchronized(lock) {
         if (job?.isActive == true) return
+        val current = ++generation
+        val report = { state: ModelState -> publish(current, state) }
         mutableState.value = initial
         job = scope.launch(Dispatchers.IO) {
-            try {
-                root.mkdirs()
-                block()
-                mutableState.value = ModelState.Ready(files.sizeBytes())
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                mutableState.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+            work.withLock {
+                try {
+                    root.mkdirs()
+                    block(report)
+                    report(ModelState.Ready(files.sizeBytes()))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    report(ModelState.Failed(e.message ?: e.javaClass.simpleName))
+                }
             }
         }
+    }
+
+    private fun publish(jobGeneration: Int, state: ModelState) = synchronized(lock) {
+        if (jobGeneration == generation) mutableState.value = state
     }
 
     /** Downloads to a partial file and carries on where an earlier attempt stopped, when the server allows it. */
-    private suspend fun fetch(url: String): File {
+    private suspend fun fetch(url: String, report: (ModelState) -> Unit): File {
         val context = currentCoroutineContext()
         // A part file of another address would be carried on with the bytes of this one.
         if (partUrlFile.takeIf { it.isFile }?.readText() != url) partFile.delete()
@@ -133,7 +160,7 @@ internal class ModelManager(private val context: Context, private val scope: Cor
             val length = connection.contentLengthLong
             val total = if (length > 0) offset + length else 0L
             var done = offset
-            mutableState.value = ModelState.Downloading(done, total)
+            report(ModelState.Downloading(done, total))
             var lastReport = 0L
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(partFile, offset > 0).use { out ->
@@ -147,7 +174,7 @@ internal class ModelManager(private val context: Context, private val scope: Cor
                         val now = System.currentTimeMillis()
                         if (now - lastReport > REPORT_MS) {
                             lastReport = now
-                            mutableState.value = ModelState.Downloading(done, total)
+                            report(ModelState.Downloading(done, total))
                         }
                     }
                 }
@@ -160,19 +187,19 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     }
 
     /** Unpacks a model archive (tar.bz2) next to the model and then puts it in place of the old one. */
-    private suspend fun unpack(archive: InputStream, archiveBytes: Long) = withContext(Dispatchers.IO) {
+    private suspend fun unpack(archive: InputStream, archiveBytes: Long, report: (ModelState) -> Unit) = withContext(Dispatchers.IO) {
         val counting = CountingInputStream(archive.buffered(1 shl 16))
         val staging = File(root, "unpacking")
         staging.deleteRecursively()
         staging.mkdirs()
-        mutableState.value = ModelState.Unpacking(0, archiveBytes)
+        report(ModelState.Unpacking(0, archiveBytes))
         var lastReport = 0L
         try {
             ModelArchive.extract(counting, staging, { root.usableSpace }) {
                 val now = System.currentTimeMillis()
                 if (now - lastReport > REPORT_MS) {
                     lastReport = now
-                    mutableState.value = ModelState.Unpacking(counting.count, archiveBytes)
+                    report(ModelState.Unpacking(counting.count, archiveBytes))
                 }
             }
             ModelArchive.install(staging, files.dir)
