@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.room.Room
@@ -56,6 +57,10 @@ internal data class HostStatus(
 
     val busy: Boolean
         get() = recording != RecordingState.Idle || modelBusy || (queued > 0 && model is ModelState.Ready)
+
+    /** A recording holds the microphone type whatever else runs: without it the microphone records silence once the screen is off. */
+    val foregroundType: Int
+        get() = if (recording != RecordingState.Idle) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 }
 
 internal class Engine private constructor(private val context: Context) : Elegast {

@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -29,6 +28,9 @@ internal class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watcher: Job? = null
 
+    /** The type this service is in the foreground with, or 0 before it is. */
+    private var foregroundType = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -41,10 +43,11 @@ internal class RecordingService : Service() {
         when (intent?.action) {
             ACTION_STOP -> engine.stop()
             ACTION_RECORD -> {
-                enterForeground(HostStatus(RecordingState.Starting, 0, engine.modelState.value))
+                show(HostStatus(RecordingState.Starting, 0, engine.modelState.value))
                 engine.beginRecording()
             }
-            else -> enterForeground(HostStatus(RecordingState.Idle, 1, engine.modelState.value))
+            // Background work can start while a recording runs: the recording keeps the microphone type.
+            else -> show(HostStatus(engine.recordingState.value, 1, engine.modelState.value))
         }
         if (watcher == null) {
             watcher = scope.launch {
@@ -52,7 +55,7 @@ internal class RecordingService : Service() {
                     if (!status.busy) {
                         stopSelf()
                     } else {
-                        enterForeground(status)
+                        show(status)
                     }
                 }
             }
@@ -60,9 +63,15 @@ internal class RecordingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun enterForeground(status: HostStatus) {
-        val type = if (status.recording != RecordingState.Idle) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+    /** Enters the foreground only when the type changes: each call checks the type again, so a status update only redraws the notification. */
+    private fun show(status: HostStatus) {
+        val type = status.foregroundType
+        if (type == foregroundType) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(status))
+            return
+        }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), type)
+        foregroundType = type
     }
 
     private fun notification(status: HostStatus): Notification {

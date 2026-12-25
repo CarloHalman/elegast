@@ -1,6 +1,8 @@
 package nl.elegast.core
 
+import android.content.pm.ServiceInfo
 import nl.elegast.core.internal.HostStatus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,5 +22,14 @@ class HostStatusTest {
         assertTrue(HostStatus(RecordingState.Starting, 0, ModelState.Missing).busy)
         assertTrue(HostStatus(RecordingState.Recording("n1", 0), 0, ModelState.Missing).busy)
         assertFalse(HostStatus(RecordingState.Idle, 0, ModelState.Ready(1)).busy)
+    }
+
+    @Test
+    fun aRecordingKeepsTheMicrophoneTypeWhileNotesWaitOrTheModelLoads() {
+        // Background work that starts during a recording must not switch the service to data sync: the microphone would go silent.
+        val microphone = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        assertEquals(microphone, HostStatus(RecordingState.Recording("n1", 0), 3, ModelState.Ready(1)).foregroundType)
+        assertEquals(microphone, HostStatus(RecordingState.Starting, 1, ModelState.Downloading(1, 2)).foregroundType)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, HostStatus(RecordingState.Idle, 3, ModelState.Ready(1)).foregroundType)
     }
 }

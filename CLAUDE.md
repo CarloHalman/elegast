@@ -21,6 +21,7 @@ Private Android dictation app. Quick notes are recorded, transcribed on the phon
 - The note pipeline (start, stop, recovery, encoding, transcription, retention, delete) is in `NotePipeline`, tested on the JVM with an in memory `NoteDao`. At start, recovery turns any `<id>.pcm`, `<id>.ogg` or `<id>.wav` in the recordings folder without a row into a pending note, so every file named after a note must go when the note is deleted (`NotePipeline.delete` removes all of them). Kept audio is written as `<name>.part` and renamed once complete. A note whose transcription was cut off twice is marked failed (`attempts` column).
 - The live transcript (`LiveTranscript`) is a preview only: the saved note is always read from the recorded file. The recorder writes each block to the file before the preview sees it, and a preview that fails or falls behind stops itself, never the recording. It reads with the one loaded model through `withTranscriber`; never load a second copy.
 - Export never overwrites a file: other text under the same name gets a numbered name, and failed writes and notes without text are reported (`ExportWriter`).
+- The recording service calls `startForeground` only when its type changes (`HostStatus.foregroundType`), otherwise it only updates the notification. A recording always holds the microphone type: without it the microphone records silence once the screen is off.
 - `stop(withTagStep = true)` is what the screens call. The notification stop button does not ask for tags.
 
 ## Building and tests
