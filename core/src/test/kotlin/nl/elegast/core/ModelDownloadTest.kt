@@ -79,11 +79,17 @@ class ModelDownloadTest {
 
     private fun partFile() = File(tmp.root, "no-backup/models/model-archive.part")
 
+    /** What an earlier download from [from] left behind. */
+    private fun leavePart(bytes: ByteArray, from: String = url) {
+        partFile().apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+        File(partFile().parentFile, "model-archive.url").writeText(from)
+    }
+
     @Test
     fun aDownloadStoppedWhileItWasUnpackedIsUnpackedFromItsPartFile() {
         val models = manager()
         // The app was stopped after the last byte came in, before the archive was unpacked and deleted.
-        partFile().apply { parentFile!!.mkdirs() }.writeBytes(archive)
+        leavePart(archive)
 
         models.download(url)
 
@@ -93,9 +99,20 @@ class ModelDownloadTest {
     }
 
     @Test
+    fun aPartFileOfAnotherAddressIsNotCarriedOn() {
+        val models = manager()
+        leavePart(ByteArray(100) { 7 }, from = "https://example.com/other-model.tar.bz2")
+
+        models.download(url)
+
+        assertTrue(models.finished().toString(), models.state.value is ModelState.Ready)
+        assertTrue(models.files.isComplete())
+    }
+
+    @Test
     fun aPartFileLongerThanTheServerFileIsDropped() {
         val models = manager()
-        partFile().apply { parentFile!!.mkdirs() }.writeBytes(archive + byteArrayOf(1, 2, 3))
+        leavePart(archive + byteArrayOf(1, 2, 3))
 
         models.download(url)
 

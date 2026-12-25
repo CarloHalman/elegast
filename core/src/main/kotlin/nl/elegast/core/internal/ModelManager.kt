@@ -29,6 +29,9 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     val files = ModelFiles(File(root, "parakeet-tdt-0.6b-v3-int8"))
     private val partFile = File(root, "model-archive.part")
 
+    /** The address [partFile] was downloaded from. */
+    private val partUrlFile = File(root, "model-archive.url")
+
     init {
         ModelArchive.restore(files.dir)
     }
@@ -82,6 +85,7 @@ internal class ModelManager(private val context: Context, private val scope: Cor
             unloaded {
                 files.dir.deleteRecursively()
                 partFile.delete()
+                partUrlFile.delete()
             }
         }
     }
@@ -105,6 +109,9 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     /** Downloads to a partial file and carries on where an earlier attempt stopped, when the server allows it. */
     private suspend fun fetch(url: String): File {
         val context = currentCoroutineContext()
+        // A part file of another address would be carried on with the bytes of this one.
+        if (partUrlFile.takeIf { it.isFile }?.readText() != url) partFile.delete()
+        partUrlFile.writeText(url)
         var offset = partFile.length()
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
