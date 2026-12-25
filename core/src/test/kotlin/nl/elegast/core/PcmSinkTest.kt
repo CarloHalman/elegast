@@ -1,6 +1,7 @@
 package nl.elegast.core
 
 import java.io.File
+import nl.elegast.core.internal.BlockWriter
 import nl.elegast.core.internal.PcmSink
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -8,7 +9,7 @@ import org.junit.Test
 class PcmSinkTest {
     private val file = File.createTempFile("recording", ".pcm").also { it.deleteOnExit() }
 
-    /** One read of the recorder: a quarter second of 16 kHz mono PCM. */
+    /** A quarter second of 16 kHz mono PCM. */
     private val block = ByteArray(8000) { (it % 11).toByte() }
 
     @Test
@@ -30,5 +31,37 @@ class PcmSinkTest {
         assertEquals(1, syncs)
         sink.close()
         assertEquals(2, syncs)
+    }
+
+    @Test
+    fun aFailingListenerNeverCostsABlock() {
+        var calls = 0
+        val samples = ShortArray(800) { (it % 13).toShort() }
+        PcmSink(file).use { sink ->
+            val writer = BlockWriter(sink) { _, _ ->
+                calls++
+                throw OutOfMemoryError("live transcript")
+            }
+            repeat(4) { writer.write(samples, samples.size) }
+        }
+
+        assertEquals(4L * 1600, file.length())
+        // After its first failure the listener is left out, so it cannot slow the recording down either.
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun theListenerSeesABlockOnlyOnceItIsInTheFile() {
+        val samples = ShortArray(800) { 7 }
+        val seenLengths = ArrayList<Long>()
+        PcmSink(file).use { sink ->
+            val writer = BlockWriter(sink) { _, n ->
+                assertEquals(800, n)
+                seenLengths.add(file.length())
+            }
+            repeat(2) { writer.write(samples, samples.size) }
+        }
+
+        assertEquals(listOf(1600L, 3200L), seenLengths)
     }
 }

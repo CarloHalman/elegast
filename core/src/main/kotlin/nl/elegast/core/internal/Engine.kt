@@ -91,6 +91,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val mutableLiveTranscript = MutableStateFlow("")
     override val liveTranscript: StateFlow<String> = mutableLiveTranscript
 
+    private val mutableLevel = MutableStateFlow(0f)
+    override val inputLevel: StateFlow<Float> = mutableLevel
+
     private val mutableRecording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     override val recordingState: StateFlow<RecordingState> = mutableRecording
     override val modelState: StateFlow<ModelState> = models.state
@@ -157,7 +160,11 @@ internal class Engine private constructor(private val context: Context) : Elegas
                     mutableRecording.value = RecordingState.Idle
                     return@withLock
                 }
-                val newRecorder = PcmRecorder(pcm) { scope.launch { finishRecording(onlyId = id) } }
+                val newRecorder = PcmRecorder(
+                    pcm,
+                    onFailure = { scope.launch { finishRecording(onlyId = id) } },
+                    onBlock = { samples, n -> mutableLevel.value = SoundLevel.of(samples, n) },
+                )
                 try {
                     newRecorder.start()
                 } catch (e: Throwable) {
@@ -204,6 +211,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
             } catch (e: Exception) {
                 // The row stays in the recording state with its file, and the next start queues it.
             } finally {
+                mutableLevel.value = 0f
                 mutableRecording.value = RecordingState.Idle
             }
         }

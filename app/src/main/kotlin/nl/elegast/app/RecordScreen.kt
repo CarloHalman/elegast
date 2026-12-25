@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -138,7 +139,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                     IconBtn(Icons.Sliders, "Settings", onSettings)
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
-                Meter(recording)
+                Meter(elegast, recording)
                 RecordSplitButton(recording, toggle)
             }
         }
@@ -208,17 +209,24 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
     }
 }
 
-/** The waveform and the timer. It keeps its height whether or not a note is recorded, so nothing moves. */
+/**
+ * The waveform and the timer. It keeps its height whether or not a note is recorded, so nothing moves. The sound level
+ * is read 20 times a second, and the newest levels make the bars.
+ */
 @Composable
-private fun Meter(state: RecordingState) {
+private fun Meter(elegast: Elegast, state: RecordingState) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val active = state is RecordingState.Recording
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val levels = remember { mutableStateListOf<Float>() }
     LaunchedEffect(state) {
+        levels.clear()
         while (state is RecordingState.Recording) {
             now = System.currentTimeMillis()
-            delay(250)
+            levels.add(elegast.inputLevel.value)
+            if (levels.size > MAX_LEVELS) levels.removeAt(0)
+            delay(50)
         }
     }
     val elapsed = if (state is RecordingState.Recording) (now - state.startedAtMillis).coerceAtLeast(0) else 0L
@@ -227,7 +235,7 @@ private fun Meter(state: RecordingState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Waveform(active, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.weight(1f).height(36.dp))
+        Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.weight(1f).height(36.dp))
         Text(
             clock(elapsed),
             Modifier.width(76.dp),
@@ -239,13 +247,19 @@ private fun Meter(state: RecordingState) {
     }
 }
 
+/** More than the widest row of bars needs. */
+private const val MAX_LEVELS = 120
+
+/** The height of a bar in silence, as a part of the full height. */
+private const val QUIET_BAR = 0.06f
+
 /**
- * A moving picture while a note is recorded, a flat line otherwise. The core gives no sound level yet, so the movement
- * only shows that the recording runs.
+ * A moving picture while a note is recorded, a flat line otherwise. The bars show the sound [levels], newest on the
+ * right; the dots and the line only show that the recording runs.
  */
 @Composable
-private fun Waveform(active: Boolean, style: WaveStyle, color: Color, modifier: Modifier) {
-    val phase = if (active) {
+private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, color: Color, modifier: Modifier) {
+    val phase = if (active && style != WaveStyle.BARS) {
         val transition = rememberInfiniteTransition(label = "wave")
         val value by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase")
         value
@@ -255,7 +269,7 @@ private fun Waveform(active: Boolean, style: WaveStyle, color: Color, modifier: 
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        fun level(i: Int): Float = if (!active) 0.06f else (0.18f + 0.82f * abs(sin(phase + i * 0.55f) * sin(phase * 0.5f + i * 0.21f)))
+        fun level(i: Int): Float = if (!active) QUIET_BAR else (0.18f + 0.82f * abs(sin(phase + i * 0.55f) * sin(phase * 0.5f + i * 0.21f)))
         when (style) {
             WaveStyle.BARS -> {
                 val gap = 5.dp.toPx()
@@ -263,7 +277,8 @@ private fun Waveform(active: Boolean, style: WaveStyle, color: Color, modifier: 
                 val count = ((w + gap) / (bar + gap)).toInt().coerceAtLeast(1)
                 val spacing = if (count > 1) (w - bar) / (count - 1) else 0f
                 for (i in 0 until count) {
-                    val bh = (h * level(i)).coerceAtLeast(bar)
+                    val heard = levels.getOrNull(levels.size - count + i) ?: 0f
+                    val bh = (h * (QUIET_BAR + (1 - QUIET_BAR) * heard)).coerceAtLeast(bar)
                     drawRoundRect(color, Offset(i * spacing, (h - bh) / 2), androidx.compose.ui.geometry.Size(bar, bh), androidx.compose.ui.geometry.CornerRadius(bar / 2))
                 }
             }

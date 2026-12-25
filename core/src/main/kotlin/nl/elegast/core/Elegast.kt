@@ -17,6 +17,9 @@ interface Elegast {
     /** The words heard so far in the running recording. Empty when nothing is shown. */
     val liveTranscript: StateFlow<String>
 
+    /** How loud the microphone is, from 0 for silence to 1 for full scale. About 20 updates a second while recording, 0 when idle. */
+    val inputLevel: StateFlow<Float>
+
     /**
      * Starts a quick note. An open tag step is closed without tags first. The result says why nothing started, for
      * example when the microphone permission is missing.

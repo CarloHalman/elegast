@@ -17,6 +17,8 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.log10
+import kotlin.math.sqrt
 
 internal object AudioConfig {
     const val SAMPLE_RATE = 16_000
@@ -25,9 +27,13 @@ internal object AudioConfig {
 
 /**
  * Records the microphone as 16 kHz mono 16 bit PCM into a file, on its own thread. [onFailure] runs on that thread when
- * the microphone or the file fails before [stop].
+ * the microphone or the file fails before [stop]. [onBlock] sees every block on that thread once it is in the file.
  */
-internal class PcmRecorder(private val file: File, private val onFailure: () -> Unit = {}) {
+internal class PcmRecorder(
+    private val file: File,
+    private val onFailure: () -> Unit = {},
+    private val onBlock: ((ShortArray, Int) -> Unit)? = null,
+) {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
 
@@ -63,16 +69,15 @@ internal class PcmRecorder(private val file: File, private val onFailure: () -> 
     }
 
     private fun readLoop(audioRecord: AudioRecord) {
-        val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 4)
-        val bytes = ByteBuffer.allocate(shorts.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        // A block of 50 ms gives the sound level about 20 times a second.
+        val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 20)
         try {
             PcmSink(file).use { sink ->
+                val writer = BlockWriter(sink, onBlock)
                 while (recording) {
                     val n = audioRecord.read(shorts, 0, shorts.size)
                     if (n < 0) throw IllegalStateException("The microphone stopped with error $n")
-                    bytes.clear()
-                    bytes.asShortBuffer().put(shorts, 0, n)
-                    sink.write(bytes.array(), n * 2)
+                    writer.write(shorts, n)
                     samplesWritten += n
                 }
             }
@@ -95,6 +100,46 @@ internal class PcmRecorder(private val file: File, private val onFailure: () -> 
         }
         record = null
         return samplesWritten
+    }
+}
+
+/**
+ * Puts each recorded block in the file first and only then shows it to [listener]. A listener that throws is dropped
+ * and the recording goes on: the file never depends on it.
+ */
+internal class BlockWriter(private val sink: PcmSink, private var listener: ((ShortArray, Int) -> Unit)?) {
+    private var bytes = ByteBuffer.allocate(0)
+
+    fun write(samples: ShortArray, n: Int) {
+        if (bytes.capacity() < n * 2) bytes = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.clear()
+        bytes.asShortBuffer().put(samples, 0, n)
+        sink.write(bytes.array(), n * 2)
+        val current = listener ?: return
+        try {
+            current(samples, n)
+        } catch (_: Throwable) {
+            listener = null
+        }
+    }
+}
+
+/** How loud a block is, for the waveform. */
+internal object SoundLevel {
+    /** Quieter than this many decibels below full scale counts as silence. */
+    private const val FLOOR_DB = 60f
+
+    /** The RMS of the first [n] samples on a decibel scale: 0 for silence or [FLOOR_DB] below full scale, 1 at full scale. */
+    fun of(samples: ShortArray, n: Int): Float {
+        if (n <= 0) return 0f
+        var sum = 0.0
+        for (i in 0 until n) {
+            val s = samples[i] / 32768.0
+            sum += s * s
+        }
+        val rms = sqrt(sum / n)
+        if (rms <= 0.0) return 0f
+        return ((20 * log10(rms).toFloat() + FLOOR_DB) / FLOOR_DB).coerceIn(0f, 1f)
     }
 }
 
