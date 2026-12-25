@@ -34,6 +34,8 @@ internal data class NoteEntity(
     val status: String,
     val error: String?,
     @ColumnInfo(name = "audio_removed", defaultValue = "0") val audioRemoved: Boolean = false,
+    /** Transcriptions started since the last success or retry. One that is still running at start was cut off. */
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
 )
 
 @Entity(
@@ -116,8 +118,13 @@ internal interface NoteDao {
     @Query("SELECT * FROM notes WHERE status IN (:statuses)")
     suspend fun withStatus(statuses: List<String>): List<NoteEntity>
 
-    @Query("UPDATE notes SET status = :to WHERE status = :from")
-    suspend fun moveStatus(from: String, to: String)
+    /** Zero when the note is gone or no longer pending. */
+    @Query("UPDATE notes SET status = 'transcribing', error = NULL, attempts = attempts + 1 WHERE id = :id AND status = 'pending'")
+    suspend fun startTranscribing(id: String): Int
+
+    /** Zero when the note is gone or not failed. */
+    @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = 0 WHERE id = :id AND status = 'failed'")
+    suspend fun retryFailed(id: String): Int
 
     @Query("SELECT COUNT(*) FROM notes WHERE status IN ('pending', 'transcribing')")
     fun observeQueueSize(): Flow<Int>
@@ -152,7 +159,7 @@ internal interface NoteDao {
     @Query("UPDATE notes SET pcm_path = NULL WHERE id = :id")
     suspend fun clearPcmPath(id: String)
 
-    @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL WHERE id = :id")
+    @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL, attempts = 0 WHERE id = :id")
     suspend fun markDone(id: String, language: String?, title: String)
 
     @Query("DELETE FROM segments WHERE note_id = :id")
@@ -247,10 +254,11 @@ internal class DropTagLinks : AutoMigrationSpec
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
         TagEntity::class, TagAliasEntity::class, NoteTagEntity::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
+        AutoMigration(from = 3, to = 4),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {

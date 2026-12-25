@@ -8,7 +8,9 @@ import java.sql.Connection
 import java.sql.DriverManager
 import nl.elegast.core.internal.ElegastDb_AutoMigration_1_2_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_2_3_Impl
+import nl.elegast.core.internal.ElegastDb_AutoMigration_3_4_Impl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -84,7 +86,25 @@ class MigrationTest {
     )
 
     @Test
+    fun everySchemaVersionHasAMigrationToTheNext() {
+        val versions = schemaDir.list()!!.map { it.removeSuffix(".json").toInt() }.sorted()
+        assertEquals((1..versions.last()).toList(), versions)
+        for (from in 1 until versions.last()) {
+            // Throws when a version has no migration, which would leave Room no way but to fail or wipe the notes.
+            Class.forName("nl.elegast.core.internal.ElegastDb_AutoMigration_${from}_${from + 1}_Impl")
+        }
+    }
+
+    @Test
+    fun theDatabaseIsNeverWipedOnAMissingMigration() {
+        val sources = File("src/main").walk().filter { it.isFile && it.extension == "kt" }.toList()
+        assertFalse(sources.isEmpty())
+        for (file in sources) assertFalse(file.path, file.readText().contains("fallbackToDestructiveMigration"))
+    }
+
+    @Test
     fun theSchemaFilesHoldTheTables() {
+        assertEquals(5, createStatements(4).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(3).count { it.startsWith("CREATE TABLE") })
         assertEquals(6, createStatements(2).count { it.startsWith("CREATE TABLE") })
         assertEquals(2, createStatements(1).count { it.startsWith("CREATE TABLE") })
@@ -140,6 +160,36 @@ class MigrationTest {
             assertEquals(listOf(listOf<Any?>("Home", ""), listOf<Any?>("Work", "paid things")), migrated.rows("SELECT label, about FROM tags ORDER BY label"))
             assertEquals(2, migrated.rows("SELECT * FROM tag_aliases").size)
             assertEquals(listOf(listOf<Any?>("n1", "t1")), migrated.rows("SELECT * FROM note_tags"))
+        } finally {
+            migrated.close()
+            fresh.close()
+        }
+    }
+
+    @Test
+    fun migratingVersionThreeAddsTheAttemptCounterAndKeepsTheNotes() {
+        val migrated = open()
+        val fresh = open()
+        try {
+            createStatements(3).forEach { migrated.exec(it) }
+            migrated.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0)")
+            migrated.exec("INSERT INTO notes VALUES ('n2', 2, 0, 3000, 'quick', NULL, '', NULL, '/n2.pcm', 'transcribing', NULL, 0)")
+            migrated.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 0, 'Hello')")
+            migrated.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
+            migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
+
+            ElegastDb_AutoMigration_3_4_Impl().migrate(migrated.asRoomConnection())
+
+            createStatements(4).forEach { fresh.exec(it) }
+            assertEquals(fresh.tableNames(), migrated.tableNames())
+            for (table in fresh.tableNames()) assertEquals(table, fresh.describe(table), migrated.describe(table))
+
+            assertEquals(
+                listOf(listOf<Any?>("n1", "done", "/a.ogg", "0"), listOf<Any?>("n2", "transcribing", null, "0")),
+                migrated.rows("SELECT id, status, audio_path, attempts FROM notes ORDER BY id"),
+            )
+            assertEquals(1, migrated.rows("SELECT * FROM segments").size)
+            assertEquals(1, migrated.rows("SELECT * FROM note_tags").size)
         } finally {
             migrated.close()
             fresh.close()

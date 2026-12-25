@@ -92,7 +92,8 @@ internal class NotePipeline(
 
     /**
      * Puts the notes that an earlier process left behind back in order: a recording that was cut off is queued, an
-     * interrupted transcription runs again. [activeId] is the note being recorded now, if any.
+     * interrupted transcription runs again, unless it was cut off before: then the note itself likely stops the app,
+     * and it is marked failed so it does not do that at every start. [activeId] is the note being recorded now, if any.
      *
      * A power loss can also undo the last database writes while the audio files stay. So the files are checked too: a
      * kept audio file the row lost is linked again, and audio without a row becomes a note again. A half written
@@ -114,7 +115,13 @@ internal class NotePipeline(
                 else -> dao.setStatus(note.id, NoteStatus.FAILED.id, "The recording was lost when the app stopped")
             }
         }
-        dao.moveStatus(NoteStatus.TRANSCRIBING.id, NoteStatus.PENDING.id)
+        for (note in dao.withStatus(listOf(NoteStatus.TRANSCRIBING.id))) {
+            if (note.attempts >= MAX_CUT_OFF_ATTEMPTS) {
+                dao.setStatus(note.id, NoteStatus.FAILED.id, "The transcription stopped the app ${note.attempts} times. Retry it, or delete the note.")
+            } else {
+                dao.setStatus(note.id, NoteStatus.PENDING.id, null)
+            }
+        }
         recoverFiles(activeId)
     }
 
@@ -193,7 +200,7 @@ internal class NotePipeline(
 
     /** Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. */
     suspend fun transcribe(note: NoteEntity, keepNoAudio: Boolean, read: suspend (File) -> TranscriptResult) {
-        dao.setStatus(note.id, NoteStatus.TRANSCRIBING.id, null)
+        if (dao.startTranscribing(note.id) == 0) return
         var decoded: File? = null
         try {
             val source = note.pcmPath?.let(::File)?.takeIf { it.isFile }
@@ -242,12 +249,7 @@ internal class NotePipeline(
     }
 
     /** Puts a failed note back in the queue. True when it was failed. */
-    suspend fun retry(id: String): Boolean {
-        val note = dao.getNote(id) ?: return false
-        if (note.status != NoteStatus.FAILED.id) return false
-        dao.setStatus(id, NoteStatus.PENDING.id, null)
-        return true
-    }
+    suspend fun retry(id: String): Boolean = dao.retryFailed(id) > 0
 
     /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
     suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
@@ -282,6 +284,7 @@ internal class NotePipeline(
     }
 
     private companion object {
+        const val MAX_CUT_OFF_ATTEMPTS = 2
         const val PART_EXTENSION = ".part"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         const val WAV_HEADER_BYTES = 44L

@@ -38,9 +38,11 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun withStatus(statuses: List<String>): List<NoteEntity> = notes.values.filter { it.status in statuses }
 
-    override suspend fun moveStatus(from: String, to: String) {
-        for (note in notes.values.toList()) if (note.status == from) notes[note.id] = note.copy(status = to)
-    }
+    override suspend fun startTranscribing(id: String): Int =
+        if (notes[id]?.status == "pending") update(id) { it.copy(status = "transcribing", error = null, attempts = it.attempts + 1) } else 0
+
+    override suspend fun retryFailed(id: String): Int =
+        if (notes[id]?.status == "failed") update(id) { it.copy(status = "pending", error = null, attempts = 0) } else 0
 
     override fun observeQueueSize(): Flow<Int> = throw UnsupportedOperationException()
 
@@ -81,7 +83,7 @@ internal class FakeNoteDao : NoteDao {
     }
 
     override suspend fun markDone(id: String, language: String?, title: String) {
-        update(id) { it.copy(language = language, title = title, status = "done", error = null) }
+        update(id) { it.copy(language = language, title = title, status = "done", error = null, attempts = 0) }
     }
 
     override suspend fun deleteSegments(id: String) {
