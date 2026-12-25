@@ -1,0 +1,68 @@
+package nl.elegast.app
+
+import nl.elegast.app.AudioLimits.orNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioLimitsTest {
+    private val gb = AudioLimits.BYTES_PER_GB
+
+    @Test
+    fun anEmptyFieldMeansNoLimit() {
+        assertEquals(LimitInput.NoLimit, AudioLimits.parseGb(""))
+        assertEquals(LimitInput.NoLimit, AudioLimits.parseGb("   "))
+        assertEquals(LimitInput.NoLimit, AudioLimits.parseMonths(""))
+        assertNull(AudioLimits.parseGb("").orNull())
+    }
+
+    @Test
+    fun sizeAcceptsWholeAndDecimalGigabytes() {
+        assertEquals(10 * gb, AudioLimits.parseGb("10").orNull())
+        assertEquals(gb / 2, AudioLimits.parseGb("0.5").orNull())
+        assertEquals(gb / 2, AudioLimits.parseGb("0,5").orNull())
+    }
+
+    @Test
+    fun sizeRejectsWordsAndNegatives() {
+        assertEquals(LimitInput.Invalid, AudioLimits.parseGb("ten"))
+        assertEquals(LimitInput.Invalid, AudioLimits.parseGb("-1"))
+        assertEquals(LimitInput.Invalid, AudioLimits.parseGb("1e30"))
+    }
+
+    @Test
+    fun monthsAreWholeAndAtLeastOne() {
+        assertEquals(6, AudioLimits.parseMonths("6").orNull())
+        assertEquals(LimitInput.Invalid, AudioLimits.parseMonths("0"))
+        assertEquals(LimitInput.Invalid, AudioLimits.parseMonths("1.5"))
+        assertEquals(LimitInput.Invalid, AudioLimits.parseMonths("-2"))
+    }
+
+    @Test
+    fun aLowerLimitIsStricterAndNoLimitIsTheLoosest() {
+        assertTrue(AudioLimits.isStricter(10 * gb, 5 * gb, 6, 6))
+        assertTrue(AudioLimits.isStricter(null, 5 * gb, null, null))
+        assertTrue(AudioLimits.isStricter(10 * gb, 10 * gb, 6, 3))
+        assertTrue(AudioLimits.isStricter(10 * gb, 10 * gb, null, 12))
+        assertFalse(AudioLimits.isStricter(10 * gb, 20 * gb, 6, 12))
+        assertFalse(AudioLimits.isStricter(10 * gb, null, 6, null))
+        assertFalse(AudioLimits.isStricter(10 * gb, 10 * gb, 6, 6))
+    }
+
+    @Test
+    fun sizeIsShownWithoutTrailingZeros() {
+        assertEquals("10", AudioLimits.formatGb(10 * gb))
+        assertEquals("0.5", AudioLimits.formatGb(gb / 2))
+        assertEquals("", AudioLimits.formatGb(null))
+    }
+
+    @Test
+    fun theSummaryNamesWhatIsKept() {
+        assertEquals("10 GB, 6 months", AudioLimits.summary(10 * gb, 6, false))
+        assertEquals("no size limit, 1 month", AudioLimits.summary(null, 1, false))
+        assertEquals("10 GB, no time limit", AudioLimits.summary(10 * gb, null, false))
+        assertEquals("Audio is not kept", AudioLimits.summary(10 * gb, 6, true))
+    }
+}

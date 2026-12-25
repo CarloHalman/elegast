@@ -1,0 +1,52 @@
+package nl.elegast.app
+
+import java.util.Locale
+
+/** What the user typed in a limit field. An empty field means no limit. */
+sealed interface LimitInput<out T> {
+    data object NoLimit : LimitInput<Nothing>
+    data object Invalid : LimitInput<Nothing>
+    data class Value<T>(val value: T) : LimitInput<T>
+}
+
+/** Reading and comparing the audio storage limits. Only audio is ever deleted for a limit, never a transcript. */
+object AudioLimits {
+    const val BYTES_PER_GB = 1024L * 1024 * 1024
+
+    /** Gigabytes, a comma or a point for decimals. Empty is no limit, a negative or unreadable number is invalid. */
+    fun parseGb(text: String): LimitInput<Long> {
+        val t = text.trim().replace(',', '.')
+        if (t.isEmpty()) return LimitInput.NoLimit
+        val gb = t.toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() } ?: return LimitInput.Invalid
+        val bytes = gb * BYTES_PER_GB
+        return if (bytes >= Long.MAX_VALUE) LimitInput.Invalid else LimitInput.Value(bytes.toLong())
+    }
+
+    /** Whole months, at least 1. Empty is no limit. */
+    fun parseMonths(text: String): LimitInput<Int> {
+        val t = text.trim()
+        if (t.isEmpty()) return LimitInput.NoLimit
+        val months = t.toIntOrNull()?.takeIf { it >= 1 } ?: return LimitInput.Invalid
+        return LimitInput.Value(months)
+    }
+
+    fun <T> LimitInput<T>.orNull(): T? = (this as? LimitInput.Value)?.value
+
+    /** True when the new limits can delete audio that the old ones keep. A missing limit is the loosest. */
+    fun isStricter(oldBytes: Long?, newBytes: Long?, oldMonths: Int?, newMonths: Int?): Boolean =
+        tighter(oldBytes, newBytes) || tighter(oldMonths?.toLong(), newMonths?.toLong())
+
+    private fun tighter(old: Long?, new: Long?): Boolean = new != null && (old == null || new < old)
+
+    /** For example `10` or `0.5`. Empty for no limit. */
+    fun formatGb(bytes: Long?): String =
+        bytes?.let { String.format(Locale.ROOT, "%.2f", it.toDouble() / BYTES_PER_GB).trimEnd('0').trimEnd('.') }.orEmpty()
+
+    /** For example `10 GB, 6 months`. */
+    fun summary(bytes: Long?, months: Int?, keepNoAudio: Boolean): String {
+        if (keepNoAudio) return "Audio is not kept"
+        val size = bytes?.let { formatGb(it) + " GB" } ?: "no size limit"
+        val age = months?.let { if (it == 1) "1 month" else "$it months" } ?: "no time limit"
+        return "$size, $age"
+    }
+}
