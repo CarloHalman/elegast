@@ -1,0 +1,56 @@
+package nl.elegast.app
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import nl.elegast.core.Elegast
+import nl.elegast.core.ShareExport
+
+/** The intent for the system share and save sheet. The file is readable by the app the user picks. */
+fun shareIntent(export: ShareExport, uri: Uri): Intent {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = export.mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TITLE, export.fileName)
+        clipData = ClipData.newRawUri(export.fileName, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return Intent.createChooser(send, "Export notes")
+}
+
+private fun open(context: Context, export: ShareExport, uri: String) {
+    val intent = shareIntent(export, Uri.parse(uri))
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+}
+
+/**
+ * Gives a function that exports notes through the standard share and save sheet. Pass the ids, or null for every note.
+ * [onMessage] gets a sentence when nothing could be exported.
+ */
+@Composable
+fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (List<String>?) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return remember(elegast, context) {
+        { ids ->
+            scope.launch {
+                val export = elegast.exportForShare(ids)
+                val uri = export.uri
+                if (uri == null) {
+                    onMessage(export.errors.joinToString("; ").ifEmpty { "Nothing was exported" })
+                } else {
+                    if (export.errors.isNotEmpty()) onMessage("Some problems: " + export.errors.joinToString("; "))
+                    open(context, export, uri)
+                }
+            }
+        }
+    }
+}

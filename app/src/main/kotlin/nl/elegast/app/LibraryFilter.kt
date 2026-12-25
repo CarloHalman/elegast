@@ -1,0 +1,74 @@
+package nl.elegast.app
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import nl.elegast.core.NoteFilter
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteSummary
+
+/** What the filter menu of the library holds. Every part is optional. */
+data class LibraryFilter(
+    val tagIds: Set<String> = emptySet(),
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val mode: NoteMode? = null,
+    /** A language code such as `en`. */
+    val language: String? = null,
+) {
+    /** How many parts are set. A date range counts as one. */
+    val activeCount: Int
+        get() = listOf(tagIds.isNotEmpty(), from != null || to != null, mode != null, language != null).count { it }
+
+    /** The part of the filter the core can apply. The language is applied by [matches]. */
+    fun toCore(zone: ZoneId): NoteFilter = NoteFilter(
+        fromMillis = from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(),
+        toMillis = to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()?.minus(1),
+        mode = mode,
+        tagIds = tagIds,
+    )
+
+    fun matches(note: NoteSummary): Boolean = language == null || note.language == language
+}
+
+/** The native name of a language code, for example `nl` becomes Nederlands. */
+fun languageName(code: String): String {
+    val locale = Locale.forLanguageTag(code)
+    val name = locale.getDisplayLanguage(locale)
+    return if (name.isBlank() || name == code) code.uppercase(Locale.ROOT) else name.replaceFirstChar { it.titlecase(locale) }
+}
+
+private val weekdayDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val dayOnly = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** Today, Yesterday, a weekday with date, or a full date for another year. Uses the zone the note was made in. */
+fun dayLabel(createdAtMillis: Long, utcOffsetSeconds: Int, now: Long, zone: ZoneId): String {
+    val made = Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).toLocalDate()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return when {
+        made == today -> "Today"
+        made == today.minusDays(1) -> "Yesterday"
+        made.year == today.year -> made.format(weekdayDay)
+        else -> made.format(dayOnly)
+    }
+}
+
+private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
+
+fun timeLabel(createdAtMillis: Long, utcOffsetSeconds: Int): String =
+    Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).format(hourMinute)
+
+/** A date shown for a filter field, for example `14 Dec 2026`. */
+fun filterDate(date: LocalDate?): String = date?.format(dayOnly) ?: "Any"
+
+/** The date picker works in UTC midnight. */
+fun LocalDate.toPickerMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+fun pickerMillisToDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** A range with its dates in order: when the end is before the start the two swap. */
+fun orderedRange(from: LocalDate?, to: LocalDate?): Pair<LocalDate?, LocalDate?> =
+    if (from != null && to != null && to < from) to to from else from to to

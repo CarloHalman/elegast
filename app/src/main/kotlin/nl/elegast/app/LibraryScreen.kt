@@ -1,0 +1,433 @@
+package nl.elegast.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+import java.time.ZoneId
+import nl.elegast.app.ui.Divider
+import nl.elegast.app.ui.ElegastButton
+import nl.elegast.app.ui.Field
+import nl.elegast.app.ui.IconBtn
+import nl.elegast.app.ui.Icons
+import nl.elegast.app.ui.LocalMetrics
+import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.TopBar
+import nl.elegast.app.ui.clock
+import nl.elegast.app.ui.ConfirmDialog
+import nl.elegast.app.ui.ellipsis
+import nl.elegast.core.Elegast
+import nl.elegast.core.NoteFilter
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
+import nl.elegast.core.NoteSummary
+
+private enum class FilterPage { MAIN, MODE, TAGS, LANGUAGE }
+
+/** Search by content, a filter menu and the list of notes. Long press selects notes for export or delete. */
+@Composable
+fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit, onExport: (List<String>?) -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val zone = remember { ZoneId.systemDefault() }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(LibraryFilter()) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(FilterPage.MAIN) }
+    var dateDialog by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    val allTags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val everyNote by remember { elegast.notes() }.collectAsStateWithLifecycle(emptyList())
+    val coreFilter: NoteFilter = remember(filter) { filter.toCore(zone) }
+    val found by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle(emptyList())
+    val notes = remember(found, filter) { found.filter(filter::matches) }
+    val languages = remember(everyNote) { everyNote.mapNotNull { it.language }.distinct().sorted() }
+    val selecting = selected.isNotEmpty()
+    // A note that is deleted or filtered away can no longer be selected, so a selection never holds hidden notes.
+    LaunchedEffect(notes) {
+        val shown = notes.map { it.id }.toSet()
+        selected.removeAll { it !in shown }
+    }
+
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        if (selecting) {
+            TopBar("${selected.size} selected", onBack = { selected.clear() }) {
+                IconBtn(Icons.Share, "Export selected notes", { onExport(selected.toList()) })
+                IconBtn(Icons.Trash, "Delete selected notes", { confirmDelete = true })
+            }
+        } else {
+            TopBar("Library", onBack)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Field(query, { query = it }, Modifier.weight(1f), placeholder = "Search notes", leading = Icons.Search)
+            Box {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp).clip(m.partShape).background(p.surface).clickable(role = Role.Button, onClickLabel = "Filter notes") {
+                    page = FilterPage.MAIN
+                    menuOpen = true
+                }) {
+                    Icon(Icons.ListFilter, "Filter notes", tint = p.text, modifier = Modifier.size(22.dp))
+                }
+                if (filter.activeCount > 0) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(p.accent),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(filter.activeCount.toString(), color = p.onAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+                FilterMenu(
+                    open = menuOpen,
+                    page = page,
+                    filter = filter,
+                    tags = allTags,
+                    languages = languages,
+                    onPage = { page = it },
+                    onChange = { filter = it },
+                    onDate = {
+                        menuOpen = false
+                        dateDialog = true
+                    },
+                    onDismiss = { menuOpen = false },
+                )
+            }
+        }
+        if (notes.isEmpty()) {
+            Text(
+                if (query.isBlank() && filter.activeCount == 0) "No notes yet." else "No notes match.",
+                Modifier.padding(m.d(16)),
+                color = p.muted,
+            )
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            items(notes, key = { it.id }) { note ->
+                NoteRow(
+                    note = note,
+                    selected = note.id in selected,
+                    selecting = selecting,
+                    onClick = { if (selecting) toggle(selected, note.id) else onOpen(note.id) },
+                    onLongClick = { toggle(selected, note.id) },
+                    onRetry = { elegast.retry(note.id) },
+                )
+            }
+        }
+    }
+
+    if (dateDialog) {
+        DateRangeDialog(
+            from = filter.from,
+            to = filter.to,
+            onApply = { from, to ->
+                val (start, end) = orderedRange(from, to)
+                filter = filter.copy(from = start, to = end)
+                dateDialog = false
+            },
+            onDismiss = { dateDialog = false },
+        )
+    }
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = if (selected.size == 1) "Delete this note?" else "Delete ${selected.size} notes?",
+            text = "The text, the tags and the audio of " + (if (selected.size == 1) "this note are" else "these notes are") + " deleted. This cannot be undone.",
+            confirm = "Delete",
+            onConfirm = {
+                elegast.delete(selected.toList())
+                selected.clear()
+                confirmDelete = false
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+private fun toggle(list: MutableList<String>, id: String) {
+    if (!list.remove(id)) list.add(id)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onRetry: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val now = remember { System.currentTimeMillis() }
+    Column(Modifier.background(if (selected) p.surface else p.bg.copy(alpha = 0f))) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = m.d(16), vertical = m.d(11)),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (selecting) {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .size(22.dp)
+                        .clip(m.partShape)
+                        .background(if (selected) p.accent else p.bg.copy(alpha = 0f))
+                        .border(BorderStroke(2.dp, if (selected) p.accent else p.muted), m.partShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (selected) Icon(Icons.Check, "Selected", tint = p.onAccent, modifier = Modifier.size(14.dp)) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(note.title.ifEmpty { if (note.status == NoteStatus.DONE) "(no words)" else "(recording)" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ModeMark(note.mode)
+                    Meta(clock(note.durationMs))
+                    Meta(dayLabel(note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
+                    note.language?.let { code ->
+                        Text(
+                            code.uppercase(),
+                            Modifier.border(BorderStroke(1.dp, p.border), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+                            color = p.muted,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
+                    if (note.audioRemoved) Meta("audio deleted")
+                }
+                if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
+                note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (note.status == NoteStatus.FAILED) {
+                ElegastButton("Retry", onRetry, ghost = true, icon = Icons.Retry)
+            }
+        }
+        Divider()
+    }
+}
+
+fun statusLabel(status: NoteStatus): String = when (status) {
+    NoteStatus.RECORDING -> "recording"
+    NoteStatus.PENDING -> "waiting to be transcribed"
+    NoteStatus.TRANSCRIBING -> "transcribing"
+    NoteStatus.DONE -> "done"
+    NoteStatus.FAILED -> "failed"
+}
+
+@Composable
+private fun Meta(text: String) {
+    Text(text, color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
+}
+
+/** A round marker for a quick note and a square one for a meeting, with its name. */
+@Composable
+fun ModeMark(mode: NoteMode) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(if (mode == NoteMode.QUICK) p.mark1 else p.mark2, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)),
+        )
+        Text(if (mode == NoteMode.QUICK) "Quick" else "Meeting", color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun FilterMenu(
+    open: Boolean,
+    page: FilterPage,
+    filter: LibraryFilter,
+    tags: List<nl.elegast.core.Tag>,
+    languages: List<String>,
+    onPage: (FilterPage) -> Unit,
+    onChange: (LibraryFilter) -> Unit,
+    onDate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val p = LocalPalette.current
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        when (page) {
+            FilterPage.MAIN -> {
+                FilterItem("Date", dateSummary(filter), onDate)
+                FilterItem("Mode", when (filter.mode) { null -> "Any"; NoteMode.QUICK -> "Quick"; NoteMode.MEETING -> "Meeting" }, { onPage(FilterPage.MODE) })
+                FilterItem("Tags", when (filter.tagIds.size) { 0 -> "Any"; 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: "1 tag"; else -> "${filter.tagIds.size} tags" }, { onPage(FilterPage.TAGS) })
+                FilterItem("Language", filter.language?.let(::languageName) ?: "Any", { onPage(FilterPage.LANGUAGE) })
+                Divider(Modifier.padding(vertical = 4.dp))
+                DropdownMenuItem(
+                    text = { Text("Clear filters", fontWeight = FontWeight.SemiBold) },
+                    enabled = filter.activeCount > 0,
+                    onClick = {
+                        onChange(LibraryFilter())
+                        onDismiss()
+                    },
+                )
+            }
+            FilterPage.MODE -> {
+                BackItem(onPage)
+                CheckItem("Any", filter.mode == null) { onChange(filter.copy(mode = null)); onPage(FilterPage.MAIN) }
+                CheckItem("Quick", filter.mode == NoteMode.QUICK) { onChange(filter.copy(mode = NoteMode.QUICK)); onPage(FilterPage.MAIN) }
+                CheckItem("Meeting", filter.mode == NoteMode.MEETING) { onChange(filter.copy(mode = NoteMode.MEETING)); onPage(FilterPage.MAIN) }
+            }
+            FilterPage.TAGS -> {
+                BackItem(onPage)
+                if (tags.isEmpty()) DropdownMenuItem(text = { Text("No tags yet", color = p.muted) }, enabled = false, onClick = { })
+                tags.forEach { tag ->
+                    CheckItem(tag.label, tag.id in filter.tagIds) {
+                        val next = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id
+                        onChange(filter.copy(tagIds = next))
+                    }
+                }
+            }
+            FilterPage.LANGUAGE -> {
+                BackItem(onPage)
+                CheckItem("Any", filter.language == null) { onChange(filter.copy(language = null)); onPage(FilterPage.MAIN) }
+                languages.forEach { code ->
+                    CheckItem(languageName(code), filter.language == code) { onChange(filter.copy(language = code)); onPage(FilterPage.MAIN) }
+                }
+            }
+        }
+    }
+}
+
+private fun dateSummary(filter: LibraryFilter): String = when {
+    filter.from == null && filter.to == null -> "Any"
+    filter.from != null && filter.to != null && filter.from == filter.to -> filterDate(filter.from)
+    else -> filterDate(filter.from).takeIf { filter.from != null }.orEmpty() + " to " + filterDate(filter.to).takeIf { filter.to != null }.orEmpty()
+}.trim()
+
+@Composable
+private fun FilterItem(name: String, value: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    DropdownMenuItem(
+        text = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(name, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(value, Modifier.padding(start = 16.dp), color = p.muted, maxLines = 1, overflow = ellipsis)
+                    Icon(Icons.ChevronRight, null, tint = p.muted, modifier = Modifier.size(18.dp))
+                }
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun BackItem(onPage: (FilterPage) -> Unit) {
+    DropdownMenuItem(
+        text = { Text("Filter", fontWeight = FontWeight.Bold) },
+        leadingIcon = { Icon(Icons.ArrowLeft, "Back", Modifier.size(18.dp)) },
+        onClick = { onPage(FilterPage.MAIN) },
+    )
+}
+
+@Composable
+private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    DropdownMenuItem(
+        text = { Text(label, fontWeight = FontWeight.SemiBold) },
+        trailingIcon = { if (checked) Icon(Icons.Check, "Selected", tint = p.accentText, modifier = Modifier.size(18.dp)) },
+        onClick = onClick,
+    )
+}
+
+/** Two date fields, a start and an end. Each opens a calendar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    var start by remember { mutableStateOf(from) }
+    var end by remember { mutableStateOf(to) }
+    var picking by remember { mutableStateOf<Boolean?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Date range") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DateField("Start date", start) { picking = true }
+                DateField("End date", end) { picking = false }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(start, end) }) { Text("Apply", color = p.accentText, fontWeight = FontWeight.Bold) } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { start = null; end = null }) { Text("Clear", color = p.text) }
+                TextButton(onClick = onDismiss) { Text("Cancel", color = p.text) }
+            }
+        },
+    )
+    picking?.let { isStart ->
+        val initial = (if (isStart) start else end) ?: (if (isStart) end else start) ?: LocalDate.now()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial.toPickerMillis())
+        DatePickerDialog(
+            onDismissRequest = { picking = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { millis -> if (isStart) start = pickerMillisToDate(millis) else end = pickerMillisToDate(millis) }
+                    picking = null
+                }) { Text("OK", color = p.accentText, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel", color = p.text) } },
+        ) { DatePicker(state) }
+    }
+}
+
+@Composable
+private fun DateField(label: String, date: LocalDate?, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(m.partShape)
+            .border(BorderStroke(1.5.dp, p.border), m.partShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(label, color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(filterDate(date), fontWeight = FontWeight.SemiBold)
+        }
+        Icon(Icons.Calendar, null, tint = p.muted, modifier = Modifier.size(18.dp))
+    }
+}
