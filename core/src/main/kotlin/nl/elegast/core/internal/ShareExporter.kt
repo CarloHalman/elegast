@@ -18,7 +18,7 @@ import nl.elegast.core.ShareExport
 /** One file that is ready to share: its name, type and content. */
 internal class ShareFile(val name: String, val mimeType: String, val bytes: ByteArray)
 
-/** Builds the content for the system share sheet. The markdown is the same as in the folder export. */
+/** Builds the content for the system share sheet. */
 internal object ShareBundle {
     private val zipDate = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 

@@ -43,13 +43,10 @@ interface Elegast {
 
     fun delete(ids: List<String>)
 
-    /** Exports the notes with these ids, or every note when [ids] is null, to the folder behind [treeUri]. */
-    suspend fun export(ids: List<String>?, treeUri: String): ExportResult
-
     /**
      * Writes the notes with these ids, or every note when [ids] is null, into the app cache as one file that can be handed
-     * to the system share sheet: a markdown file for one note, a zip of markdown files and a JSON index for more. The
-     * markdown is the same as in [export]. The file is readable through [ShareExport.uri] until the next call.
+     * to the system share sheet: a markdown file for one note, a zip of markdown files and a JSON index for more. The file
+     * is readable through [ShareExport.uri] until the next call.
      */
     suspend fun exportForShare(ids: List<String>?): ShareExport
 
@@ -73,9 +70,6 @@ interface Elegast {
 
     /** When true, the audio file of a note is deleted once the note is transcribed. The note then shows its audio is gone. */
     fun setKeepNoAudio(keepNoAudio: Boolean)
-
-    /** Remembers the export folder and keeps the permission to write to it. */
-    fun setExportFolder(treeUri: String?)
 
     /** Every tag, sorted by label. */
     fun tags(): Flow<List<Tag>>
@@ -163,7 +157,6 @@ sealed interface ModelState {
 
 data class Settings(
     val modelUrl: String = Elegast.DEFAULT_MODEL_URL,
-    val exportFolderUri: String? = null,
     /** Null means no limit. */
     val maxAudioBytes: Long? = Elegast.DEFAULT_MAX_AUDIO_BYTES,
     /** Null means no limit. */
@@ -209,12 +202,6 @@ data class Note(
     val summary: NoteSummary,
     val audioPath: String?,
     val segments: List<Segment>,
-)
-
-data class ExportResult(
-    val notesExported: Int,
-    val filesWritten: Int,
-    val errors: List<String>,
 )
 
 /** A file ready to share. [uri] is a content URI, null when nothing could be written, see [errors]. */

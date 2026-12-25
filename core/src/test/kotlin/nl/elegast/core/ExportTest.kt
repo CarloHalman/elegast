@@ -168,12 +168,4 @@ class ExportTest {
         assertEquals("notes-2026-12-25_1307.json", Export.jsonFileName(created, 0))
         assertEquals("notes-2026-12-25_1309.json", Export.jsonFileName(created + 120_000, 0))
     }
-
-    @Test
-    fun anExportInTheSameMinuteGetsANumber() {
-        val name = Export.jsonFileName(created, 0)
-        assertEquals(name, Export.freeName(name, emptySet()))
-        assertEquals("notes-2026-12-25_1307-2.json", Export.freeName(name, setOf(name)))
-        assertEquals("notes-2026-12-25_1307-3.json", Export.freeName(name, setOf(name, "notes-2026-12-25_1307-2.json")))
-    }
 }

@@ -2,10 +2,8 @@ package nl.elegast.core.internal
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.net.Uri
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.room.Room
@@ -28,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import nl.elegast.core.ExportResult
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
@@ -77,7 +74,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagService = TagService(RoomTagStore(db))
     private val prefs = context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE)
     private val models = ModelManager(context, scope)
-    private val exporter = SafExporter(context)
     private val shareExporter = ShareExporter(context)
     private val recordingsDir = File(context.filesDir, "recordings").also { it.mkdirs() }
     private val pipeline = NotePipeline(dao, recordingsDir, context.cacheDir, SystemAudioCodec)
@@ -120,7 +116,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val mutableSettings = MutableStateFlow(
         Settings(
             modelUrl = prefs.getString(KEY_MODEL_URL, null) ?: Elegast.DEFAULT_MODEL_URL,
-            exportFolderUri = prefs.getString(KEY_EXPORT_FOLDER, null),
             maxAudioBytes = if (prefs.contains(KEY_MAX_BYTES)) prefs.getLong(KEY_MAX_BYTES, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_BYTES,
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
             keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
@@ -413,13 +408,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Export
 
-    override suspend fun export(ids: List<String>?, treeUri: String): ExportResult {
-        val entities = if (ids == null) dao.getAllNotes() else dao.getNotes(ids)
-        val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.groupBy({ it.noteId }, { it.label })
-        val notes = entities.map { it.toNote(dao.getSegments(it.id), sortedLabels(labels[it.id])) }
-        return exporter.export(notes, treeUri)
-    }
-
     override suspend fun exportForShare(ids: List<String>?): ShareExport {
         val entities = if (ids == null) dao.getAllNotes() else dao.getNotes(ids)
         val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.groupBy({ it.noteId }, { it.label })
@@ -537,18 +525,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
         scope.launch { cleanupAudio() }
     }
 
-    override fun setExportFolder(treeUri: String?) {
-        val previous = mutableSettings.value.exportFolderUri
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        try {
-            if (treeUri != null) context.contentResolver.takePersistableUriPermission(Uri.parse(treeUri), flags)
-            if (previous != null && previous != treeUri) context.contentResolver.releasePersistableUriPermission(Uri.parse(previous), flags)
-        } catch (_: SecurityException) {
-        }
-        prefs.edit().putString(KEY_EXPORT_FOLDER, treeUri).apply()
-        mutableSettings.value = mutableSettings.value.copy(exportFolderUri = treeUri)
-    }
-
     private fun NoteEntity.toSummary(tags: List<String>) = NoteSummary(
         id = id,
         title = title,
@@ -571,7 +547,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     companion object {
         private const val KEY_MODEL_URL = "model_url"
-        private const val KEY_EXPORT_FOLDER = "export_folder"
         private const val KEY_MAX_BYTES = "max_audio_bytes"
         private const val KEY_MAX_MONTHS = "max_audio_age_months"
         private const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
