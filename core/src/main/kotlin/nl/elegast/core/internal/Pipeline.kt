@@ -249,6 +249,8 @@ internal class NotePipeline(
             val source = note.pcmPath?.let(::File)?.takeIf { it.isFile }
                 ?: withContext(Dispatchers.IO) { decodeKeptAudio(note) }?.also { decoded = it }
                 ?: throw IllegalStateException("The audio to read is missing")
+            // A note recovered from its kept audio alone has no length yet.
+            if (note.durationMs == 0L) dao.setDuration(note.id, AudioFiles.durationMs(withContext(Dispatchers.IO) { source.length() } / 2))
             val result = read(source)
             val paragraphs = splitParagraphs(result.words)
             val segments = paragraphs.mapIndexed { i, paragraph ->

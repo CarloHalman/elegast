@@ -37,6 +37,17 @@ class OrphanRecoveryTest {
     }
 
     @Test
+    fun keptAudioWhoseRowWasLostGetsItsLengthOnceItIsRead() = runBlocking {
+        f.opus("lost", seconds = 3)
+        f.pipeline.recover(activeId = null)
+
+        f.pipeline.transcribe(f.dao.note("lost"), keepNoAudio = false) { PipelineFixture.SPEECH }
+
+        assertEquals("done", f.status("lost"))
+        assertEquals(3000L, f.dao.note("lost").durationMs)
+    }
+
+    @Test
     fun aRecordingRowThatLostItsRawAudioUsesTheKeptAudio() = runBlocking {
         // The row went back to recording, but the audio was already encoded and the raw file deleted.
         val opus = f.opus("n1")

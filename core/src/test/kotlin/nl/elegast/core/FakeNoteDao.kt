@@ -80,6 +80,10 @@ internal class FakeNoteDao : NoteDao {
         update(id) { it.copy(durationMs = durationMs, status = status) }
     }
 
+    override suspend fun setDuration(id: String, durationMs: Long) {
+        update(id) { it.copy(durationMs = durationMs) }
+    }
+
     override suspend fun setAudioPath(id: String, audioPath: String?): Int = update(id) { it.copy(audioPath = audioPath) }
 
     /** In recording order, as the rows were inserted. */
