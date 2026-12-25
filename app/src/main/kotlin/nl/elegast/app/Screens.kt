@@ -267,11 +267,15 @@ private fun AudioLimits(elegast: Elegast, settings: Settings) {
     var noAgeLimit by remember(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths == null) }
     var ageText by remember(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths?.toString().orEmpty()) }
     val bytes = if (noSizeLimit) null else sizeText.toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * gib).toLong() }
-    val months = if (noAgeLimit) null else ageText.toIntOrNull()?.takeIf { it >= 0 }
+    val months = if (noAgeLimit) null else ageText.toIntOrNull()?.takeIf { it >= 1 }
     val valid = (noSizeLimit || bytes != null) && (noAgeLimit || months != null)
 
     Text("Audio storage", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     Text("When a limit is passed, the oldest audio files are deleted. Notes, text and tags stay.")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(settings.keepNoAudio, { elegast.setKeepNoAudio(it) })
+        Text("Keep no audio: delete it once the note is transcribed")
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(sizeText, { sizeText = it }, Modifier.weight(1f), label = { Text("Largest total size, GB") }, singleLine = true, enabled = !noSizeLimit)
         Checkbox(noSizeLimit, { noSizeLimit = it })

@@ -49,8 +49,11 @@ interface Elegast {
 
     fun setModelUrl(url: String)
 
-    /** Sets the audio limits. A null value means no limit. Audio past a limit is deleted, oldest first. */
+    /** Sets the audio limits. A null value means no limit. Audio past a limit is deleted, oldest first. [maxAgeMonths] is at least 1. */
     fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?)
+
+    /** When true, the audio file of a note is deleted once the note is transcribed. The note then shows its audio is gone. */
+    fun setKeepNoAudio(keepNoAudio: Boolean)
 
     /** Remembers the export folder and keeps the permission to write to it. */
     fun setExportFolder(treeUri: String?)
@@ -132,6 +135,8 @@ data class Settings(
     val maxAudioBytes: Long? = Elegast.DEFAULT_MAX_AUDIO_BYTES,
     /** Null means no limit. */
     val maxAudioAgeMonths: Int? = Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
+    /** Delete the audio of every note as soon as it is transcribed. */
+    val keepNoAudio: Boolean = false,
 )
 
 /** Date range in epoch milliseconds, both ends inclusive and optional, an optional mode and tags: a note matches when it has any of them. */

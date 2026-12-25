@@ -16,7 +16,7 @@ Private Android dictation app. Quick notes are recorded, transcribed on the phon
 - Room schema files in `core/schemas/` are generated and kept. A schema change needs a new database version and a migration. The versions so far use automatic migrations; `MigrationTest` runs each on SQLite through the JDBC driver and compares it with the newer schema.
 - Paragraph splitting and file naming have tuning constants (`Splitting` in `Transcript.kt`). One `Segment` is one paragraph: a pause over 5 seconds starts the next. The database column `paragraph_break` is kept but always true.
 - Tags: logic is in `TagService` over the `TagStore` interface, so it is tested without a database. Every label is also an alias, and aliases are unique by `Tags.fold` (NFKC, case fold, NFKC), also enforced by the primary key of `tag_aliases`. Do not write alias rows around `TagService`.
-- Audio is deleted only by `Engine.cleanupAudio` (limits in `Retention`). Only notes with status done may lose audio. The raw PCM is deleted after transcription, and also after a failed one when the Opus file exists; a retry decodes the Opus file.
+- Audio is deleted only by `Engine.cleanupAudio` (limits in `Retention`). Only notes with status done may lose audio. With `keepNoAudio` every done note loses its audio. The raw PCM is deleted after transcription, and also after a failed one when the Opus file exists; a retry decodes the Opus file.
 - `stop(withTagStep = true)` is what the screens call. The notification stop button does not ask for tags.
 
 ## Building and tests

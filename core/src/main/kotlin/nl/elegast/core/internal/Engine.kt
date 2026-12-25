@@ -90,6 +90,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
             exportFolderUri = prefs.getString(KEY_EXPORT_FOLDER, null),
             maxAudioBytes = if (prefs.contains(KEY_MAX_BYTES)) prefs.getLong(KEY_MAX_BYTES, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_BYTES,
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
+            keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
         ),
     )
     override val settings: StateFlow<Settings> = mutableSettings
@@ -262,17 +263,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Audio retention
 
-    /** Deletes the oldest audio files until the size and age limits hold. The notes keep their text and tags. */
+    /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
     suspend fun cleanupAudio() = retentionLock.withLock {
         val limits = mutableSettings.value
-        if (limits.maxAudioBytes == null && limits.maxAudioAgeMonths == null) return@withLock
+        if (limits.maxAudioBytes == null && limits.maxAudioAgeMonths == null && !limits.keepNoAudio) return@withLock
         val finished = NoteStatus.DONE.name.lowercase()
         val notes = dao.withAudio().associateBy { it.id }
         val files = withContext(Dispatchers.IO) {
             notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath!!).length(), it.status == finished) }
         }
         val cutoff = limits.maxAudioAgeMonths?.let { Retention.cutoff(System.currentTimeMillis(), it, ZoneId.systemDefault()) }
-        for (id in Retention.select(files, limits.maxAudioBytes, cutoff)) {
+        for (id in Retention.select(files, limits.maxAudioBytes, cutoff, limits.keepNoAudio)) {
             withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath!!).delete() }
             dao.markAudioRemoved(id)
         }
@@ -489,8 +490,16 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     override fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {
-        prefs.edit().putLong(KEY_MAX_BYTES, maxBytes ?: -1).putInt(KEY_MAX_MONTHS, maxAgeMonths ?: -1).apply()
-        mutableSettings.value = mutableSettings.value.copy(maxAudioBytes = maxBytes, maxAudioAgeMonths = maxAgeMonths)
+        val bytes = maxBytes?.coerceAtLeast(0)
+        val months = maxAgeMonths?.coerceAtLeast(1)
+        prefs.edit().putLong(KEY_MAX_BYTES, bytes ?: -1).putInt(KEY_MAX_MONTHS, months ?: -1).apply()
+        mutableSettings.value = mutableSettings.value.copy(maxAudioBytes = bytes, maxAudioAgeMonths = months)
+        scope.launch { cleanupAudio() }
+    }
+
+    override fun setKeepNoAudio(keepNoAudio: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_NO_AUDIO, keepNoAudio).apply()
+        mutableSettings.value = mutableSettings.value.copy(keepNoAudio = keepNoAudio)
         scope.launch { cleanupAudio() }
     }
 
@@ -531,6 +540,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         private const val KEY_EXPORT_FOLDER = "export_folder"
         private const val KEY_MAX_BYTES = "max_audio_bytes"
         private const val KEY_MAX_MONTHS = "max_audio_age_months"
+        private const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
         private const val OPUS_EXTENSION = ".ogg"
         private const val CLIP_MIN_SAMPLES = AudioConfig.SAMPLE_RATE / 4
         private const val TITLE_WORDS = 6

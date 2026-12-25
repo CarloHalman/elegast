@@ -9,10 +9,12 @@ internal data class AudioFile(val id: String, val createdAtMillis: Long, val siz
 internal object Retention {
     /**
      * The ids to delete, oldest first. A deletable file older than [oldestAllowedMillis] goes first, then the oldest
-     * deletable files go until the total is within [maxTotalBytes]. A null limit means no limit.
+     * deletable files go until the total is within [maxTotalBytes]. A null limit means no limit. With [keepNoAudio]
+     * every deletable file goes.
      */
-    fun select(files: List<AudioFile>, maxTotalBytes: Long?, oldestAllowedMillis: Long?): List<String> {
+    fun select(files: List<AudioFile>, maxTotalBytes: Long?, oldestAllowedMillis: Long?, keepNoAudio: Boolean = false): List<String> {
         val oldestFirst = files.sortedBy { it.createdAtMillis }
+        if (keepNoAudio) return oldestFirst.filter { it.deletable }.map { it.id }
         val doomed = LinkedHashSet<String>()
         if (oldestAllowedMillis != null) {
             oldestFirst.filter { it.deletable && it.createdAtMillis < oldestAllowedMillis }.forEach { doomed.add(it.id) }

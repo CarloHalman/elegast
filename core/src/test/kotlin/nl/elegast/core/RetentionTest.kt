@@ -53,6 +53,19 @@ class RetentionTest {
     }
 
     @Test
+    fun keepNoAudioDeletesEveryDeletableFileWhateverTheLimits() {
+        assertEquals(listOf("a", "b", "c", "d"), Retention.select(files, null, null, keepNoAudio = true))
+        assertEquals(listOf("a", "b", "c", "d"), Retention.select(files, 1_000_000, 0, keepNoAudio = true))
+        val mixed = listOf(file("a", 1, 100, deletable = false), file("b", 2, 100))
+        assertEquals(listOf("b"), Retention.select(mixed, null, null, keepNoAudio = true))
+    }
+
+    @Test
+    fun keepNoAudioOffChangesNothing() {
+        assertEquals(emptyList<String>(), Retention.select(files, null, null, keepNoAudio = false))
+    }
+
+    @Test
     fun cutoffIsSixCalendarMonthsBack() {
         val utc = ZoneId.of("UTC")
         val now = 1_798_204_053_000L // 2026-12-25T13:07:33Z
