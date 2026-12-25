@@ -3,6 +3,7 @@ package nl.elegast.core
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -32,6 +33,30 @@ class TagStepTest {
 
         assertEquals(listOf(Triple("n1", listOf("work", "home"), listOf("t1"))), saved)
         assertEquals(null, step.prompt.value)
+    }
+
+    @Test
+    fun theStepClosesWhenTheSaveFails() = runBlocking {
+        val logged = ArrayList<Throwable>()
+        val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, e -> synchronized(logged) { logged.add(e) } })
+        val failing = TagStep(scope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io)
+        failing.open("n1")
+
+        failing.finish("n1", "work", emptyList()).join()
+
+        assertEquals(null, failing.prompt.value)
+        assertEquals(1, synchronized(logged) { logged.size })
+    }
+
+    @Test
+    fun aFailedSaveLeavesTheStepOfANewerNoteOpen() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
+        val failing = TagStep(scope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io)
+        failing.open("n2")
+
+        failing.finish("n1", "work", emptyList()).join()
+
+        assertEquals("n2", failing.prompt.value)
     }
 
     @Test

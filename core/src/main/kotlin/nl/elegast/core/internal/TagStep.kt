@@ -27,10 +27,14 @@ internal class TagStep(
 
     /**
      * Saves the tags in the engine's scope and returns at once, so the save does not depend on the caller: it still
-     * happens when the sheet leaves the screen right after OK.
+     * happens when the sheet leaves the screen right after OK. The step also closes when the save fails, such as on a
+     * full storage: the sheet has handed over its entry and would otherwise stay open with nothing left to do.
      */
     fun finish(noteId: String, typed: String, pickedTagIds: List<String>): Job = scope.launch(io) {
-        tagNote(noteId, Tags.typedWords(typed), pickedTagIds)
-        if (mutablePrompt.value == noteId) mutablePrompt.value = null
+        try {
+            tagNote(noteId, Tags.typedWords(typed), pickedTagIds)
+        } finally {
+            mutablePrompt.compareAndSet(noteId, null)
+        }
     }
 }
