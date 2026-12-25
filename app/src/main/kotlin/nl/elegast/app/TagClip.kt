@@ -14,7 +14,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import nl.elegast.core.Elegast
 import nl.elegast.core.StartResult
 import nl.elegast.core.TagClipResult
 
@@ -71,7 +70,7 @@ internal class TagClip(
 
 /** Holds the [TagClip] of one note, so it lives as long as the screen, not as long as one build of it. */
 internal class TagClipModel(application: Application) : AndroidViewModel(application) {
-    private val elegast = Elegast.get(application)
+    private val elegast = ElegastSource.get(application)
     val clip = TagClip(viewModelScope, elegast::startTagClip, elegast::finishTagClip, elegast::cancelTagClip)
 
     override fun onCleared() = clip.close()
