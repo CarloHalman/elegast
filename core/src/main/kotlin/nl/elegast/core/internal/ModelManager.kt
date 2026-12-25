@@ -36,7 +36,15 @@ internal class ModelManager(private val context: Context, private val scope: Cor
 
     fun download(url: String) = start(ModelState.Downloading(0, 0)) {
         val archive = fetch(url)
-        archive.inputStream().use { unpack(it, archive.length()) }
+        try {
+            archive.inputStream().use { unpack(it, archive.length()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // A broken archive would otherwise be resumed and fail again at every try.
+            archive.delete()
+            throw e
+        }
         archive.delete()
     }
 
