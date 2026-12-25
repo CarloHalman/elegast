@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -47,10 +49,7 @@ internal class RecordingService : Service() {
         lastStartId = startId
         when (intent?.action) {
             ACTION_STOP -> engine.stop()
-            ACTION_RECORD -> {
-                show(HostStatus(RecordingState.Starting, 0, engine.modelState.value))
-                engine.beginRecording()
-            }
+            ACTION_RECORD -> if (show(HostStatus(RecordingState.Starting, 0, engine.modelState.value))) engine.beginRecording()
             // Background work can start while a recording runs: the recording keeps the microphone type.
             else -> show(HostStatus(engine.recordingState.value, 1, engine.modelState.value))
         }
@@ -68,15 +67,41 @@ internal class RecordingService : Service() {
         if (status.busy) show(status) else stopSelf(lastStartId)
     }
 
-    /** Enters the foreground only when the type changes: each call checks the type again, so a status update only redraws the notification. */
-    private fun show(status: HostStatus) {
+    /**
+     * Enters the foreground only when the type changes: each call checks the type again, so a status update only redraws
+     * the notification. False when Android refuses the foreground: the work that needed it is called off, and the status
+     * that follows stops the service.
+     */
+    private fun show(status: HostStatus): Boolean {
         val type = status.foregroundType
         if (type == foregroundType) {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(status))
-            return
+            return true
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), type)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), type)
+        } catch (e: RuntimeException) {
+            // Android 15 refuses data sync once its daily time is used up, and the microphone is refused from the background.
+            Log.w(TAG, "The foreground was refused", e)
+            val engine = Engine.get(applicationContext)
+            if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) engine.cancelStart() else engine.pauseBackgroundWork()
+            return false
+        }
         foregroundType = type
+        return true
+    }
+
+    /**
+     * Android 15 ends data sync work after about 6 hours a day and wants the service stopped within seconds. The note
+     * being read goes back to the queue, and the queue goes on when the user next records, retries or loads the model.
+     * A recording holds the microphone type, which has no such limit.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        if (foregroundType == ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) return
+        Engine.get(applicationContext).pauseBackgroundWork()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        foregroundType = 0
+        stopSelf(lastStartId)
     }
 
     private fun notification(status: HostStatus): Notification {
@@ -118,6 +143,7 @@ internal class RecordingService : Service() {
     }
 
     companion object {
+        private const val TAG = "Elegast"
         private const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_RECORD = "nl.elegast.core.RECORD"

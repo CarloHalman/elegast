@@ -54,11 +54,13 @@ internal data class HostStatus(
     val recording: RecordingState,
     val queued: Int,
     val model: ModelState,
+    /** Android ended the time for background work: queued notes and the model wait, a recording still runs. */
+    val paused: Boolean = false,
 ) {
     private val modelBusy get() = model is ModelState.Downloading || model is ModelState.Unpacking
 
     val busy: Boolean
-        get() = recording != RecordingState.Idle || modelBusy || (queued > 0 && model is ModelState.Ready)
+        get() = recording != RecordingState.Idle || (!paused && (modelBusy || (queued > 0 && model is ModelState.Ready)))
 
     /** A recording holds the microphone type whatever else runs: without it the microphone records silence once the screen is off. */
     val foregroundType: Int
@@ -126,7 +128,13 @@ internal class Engine private constructor(private val context: Context) : Elegas
     )
     override val settings: StateFlow<Settings> = mutableSettings
 
-    val hostStatus: Flow<HostStatus> = combine(mutableRecording, dao.observeQueueSize(), models.state, ::HostStatus)
+    /**
+     * True once Android ended the time for background work (the data sync limit of Android 15). The note being read goes
+     * back to the queue and the queue waits until the user starts something: a recording, a retry or a model download.
+     */
+    private val paused = MutableStateFlow(false)
+
+    val hostStatus: Flow<HostStatus> = combine(mutableRecording, dao.observeQueueSize(), models.state, paused, ::HostStatus)
 
     init {
         // A voice clip an earlier process left behind holds speech.
@@ -151,6 +159,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         val clip = synchronized(this) {
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
+            paused.value = false
             tagStep.close()
             stopRequested = false
             tagAfterStop = false
@@ -168,6 +177,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
             mutableRecording.value = RecordingState.Idle
             StartResult.NOT_ALLOWED
         }
+    }
+
+    /** Called by the service when Android refuses it the microphone: the recording cannot start. */
+    fun cancelStart() = synchronized(this) {
+        if (mutableRecording.value == RecordingState.Starting) mutableRecording.value = RecordingState.Idle
+    }
+
+    /** Called by the service when Android ends or refuses the time for background work. A download resumes from its part file next time. */
+    fun pauseBackgroundWork() {
+        paused.value = true
+        if (models.state.value.let { it is ModelState.Downloading || it is ModelState.Unpacking }) models.cancel()
     }
 
     /**
@@ -281,15 +301,15 @@ internal class Engine private constructor(private val context: Context) : Elegas
             if (!recovered) recoverAfterRestart()
             queueLock.withLock {
                 try {
-                    if (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null)) {
+                    if (!paused.value && (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null))) {
                         RecordingService.ensureRunning(context)
                     }
                     // A note stopped while another one is read is encoded before it is read too.
                     while (true) {
                         pipeline.encodeAll()
-                        if (!models.isReady) break
+                        if (!models.isReady || paused.value) break
                         val note = pipeline.nextPending() ?: break
-                        pipeline.transcribe(note, mutableSettings.value.keepNoAudio, ::readFile)
+                        pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { readFile(it, stopWhenPaused = true) }
                     }
                 } finally {
                     // A running live transcript keeps the model; the queue run after the recording stops releases it.
@@ -323,9 +343,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
         block(engine)
     }
 
-    /** Reads a recorded file with the one loaded model, holding it one piece of speech at a time. */
-    private suspend fun readFile(pcm: File): TranscriptResult = withContext(Dispatchers.Default) {
-        SileroCutter(context).use { cutter -> transcribeSpeech(pcm, cutter) { speech -> withTranscriber { it.read(speech) } } }
+    /**
+     * Reads a recorded file with the one loaded model, holding it one piece of speech at a time. With [stopWhenPaused]
+     * it stops between two pieces once background work is paused, and the note goes back to the queue.
+     */
+    private suspend fun readFile(pcm: File, stopWhenPaused: Boolean = false): TranscriptResult = withContext(Dispatchers.Default) {
+        SileroCutter(context).use { cutter ->
+            transcribeSpeech(pcm, cutter) { speech ->
+                if (stopWhenPaused && paused.value) throw TranscriptionStopped("Android paused the background work")
+                withTranscriber { it.read(speech) }
+            }
+        }
     }
 
     private suspend fun releaseTranscriber() = recognizerLock.withLock {
@@ -340,6 +368,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     override fun retry(id: String) {
+        paused.value = false
         scope.launch {
             if (pipeline.retry(id)) kickQueue()
         }
@@ -471,6 +500,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Model and settings
 
     override fun downloadModel() {
+        paused.value = false
         models.download(mutableSettings.value.modelUrl)
         RecordingService.ensureRunning(context)
     }
@@ -478,6 +508,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun cancelModelDownload() = models.cancel()
 
     override fun importModel(archiveUri: String) {
+        paused.value = false
         models.import(archiveUri)
         RecordingService.ensureRunning(context)
     }
