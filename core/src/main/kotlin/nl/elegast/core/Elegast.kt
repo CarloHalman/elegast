@@ -40,6 +40,13 @@ interface Elegast {
     /** Exports the notes with these ids, or every note when [ids] is null, to the folder behind [treeUri]. */
     suspend fun export(ids: List<String>?, treeUri: String): ExportResult
 
+    /**
+     * Writes the notes with these ids, or every note when [ids] is null, into the app cache as one file that can be handed
+     * to the system share sheet: a markdown file for one note, a zip of markdown files and a JSON index for more. The
+     * markdown is the same as in [export]. The file is readable through [ShareExport.uri] until the next call.
+     */
+    suspend fun exportForShare(ids: List<String>?): ShareExport
+
     /** Downloads the transcription model from [Settings.modelUrl]. */
     fun downloadModel()
 
@@ -184,6 +191,15 @@ data class Note(
 data class ExportResult(
     val notesExported: Int,
     val filesWritten: Int,
+    val errors: List<String>,
+)
+
+/** A file ready to share. [uri] is a content URI, null when nothing could be written, see [errors]. */
+data class ShareExport(
+    val uri: String?,
+    val mimeType: String,
+    val fileName: String,
+    val notesExported: Int,
     val errors: List<String>,
 )
 

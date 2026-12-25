@@ -13,5 +13,15 @@
             android:name=".internal.RecordingService"
             android:exported="false"
             android:foregroundServiceType="microphone|dataSync" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.elegast.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/elegast_share_paths" />
+        </provider>
     </application>
 </manifest>

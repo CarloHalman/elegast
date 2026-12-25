@@ -35,6 +35,7 @@ import nl.elegast.core.NoteSummary
 import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
 import nl.elegast.core.Settings
+import nl.elegast.core.ShareExport
 import nl.elegast.core.StartResult
 import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
@@ -60,6 +61,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val prefs = context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE)
     private val models = ModelManager(context, scope)
     private val exporter = SafExporter(context)
+    private val shareExporter = ShareExporter(context)
     private val recordingsDir = File(context.filesDir, "recordings").also { it.mkdirs() }
     private val queueLock = Mutex()
     private val recordLock = Mutex()
@@ -395,6 +397,13 @@ internal class Engine private constructor(private val context: Context) : Elegas
         val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.groupBy({ it.noteId }, { it.label })
         val notes = entities.map { it.toNote(dao.getSegments(it.id), sortedLabels(labels[it.id])) }
         return exporter.export(notes, treeUri)
+    }
+
+    override suspend fun exportForShare(ids: List<String>?): ShareExport {
+        val entities = if (ids == null) dao.getAllNotes() else dao.getNotes(ids)
+        val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.groupBy({ it.noteId }, { it.label })
+        val notes = entities.map { it.toNote(dao.getSegments(it.id), sortedLabels(labels[it.id])) }
+        return shareExporter.export(notes)
     }
 
     // Tags
