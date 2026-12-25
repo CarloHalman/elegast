@@ -25,6 +25,7 @@ class CrashLoopTest {
                     throw ProcessKilled()
                 }
             } catch (_: ProcessKilled) {
+                // The simulated kill ends this run, as a real kill would.
             }
             current = current.restartWith(killed!!)
             current.pipeline.recover(activeId = null)

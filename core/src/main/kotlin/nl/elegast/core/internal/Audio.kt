@@ -80,6 +80,7 @@ internal class PcmRecorder(
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         } catch (_: RuntimeException) {
+            // Some devices refuse the audio priority: the recording then runs at normal priority.
         }
         // A block of 50 ms gives the sound level about 20 times a second.
         val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 20)
@@ -107,6 +108,7 @@ internal class PcmRecorder(
             try {
                 it.stop()
             } catch (_: IllegalStateException) {
+                // The recorder was never started or is stopped already: release below still runs.
             }
             it.release()
         }
@@ -341,12 +343,14 @@ internal object OpusEncoder {
             try {
                 codec.stop()
             } catch (_: IllegalStateException) {
+                // The codec is stopped already or broke: release below still runs, and a muxer error above still reaches the caller.
             }
             codec.release()
             if (muxer != null) {
                 try {
                     if (muxerStarted) muxer.stop()
                 } catch (_: IllegalStateException) {
+                    // The muxer error that matters was thrown above; here the file is only closed.
                 }
                 muxer.release()
             }
@@ -418,6 +422,7 @@ internal object OpusDecoder {
             try {
                 codec?.stop()
             } catch (_: IllegalStateException) {
+                // The codec is stopped already or broke: release below still runs.
             }
             codec?.release()
             extractor.release()

@@ -117,6 +117,7 @@ internal class LiveTranscript(
                 try {
                     cutter?.close()
                 } catch (_: Throwable) {
+                    // The preview is over; a failing close cannot touch the recording or its note.
                 }
             }
         }

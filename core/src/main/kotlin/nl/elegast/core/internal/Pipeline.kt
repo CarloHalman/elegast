@@ -221,6 +221,7 @@ internal class NotePipeline(
                 if (part.renameTo(target)) return target
             }
         } catch (_: Throwable) {
+            // A failed write leaves no file under the final name: the caller sees null and keeps the raw recording.
         } finally {
             part.delete()
         }

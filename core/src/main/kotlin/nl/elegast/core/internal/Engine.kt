@@ -135,6 +135,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 try {
                     db.optimizeSearch()
                 } catch (_: Exception) {
+                    // The notes are gone already; a failed optimize only leaves the index a little larger.
                 }
             }
             // The space freed may let a queue that stopped on a full storage go on.
