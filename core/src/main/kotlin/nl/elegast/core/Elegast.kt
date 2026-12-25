@@ -103,7 +103,7 @@ interface Elegast {
 
     suspend fun renameTag(id: String, label: String): TagResult
 
-    suspend fun setTagAbout(id: String, about: String)
+    suspend fun setTagAbout(id: String, about: String): TagResult
 
     suspend fun addTagAlias(id: String, alias: String): TagResult
 

@@ -28,6 +28,16 @@ internal class TagService(
     private val store: TagStore,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
+    /**
+     * Runs a change in one transaction. A failed database write, such as on a full storage, refuses the change with the
+     * reason instead of ending the app: the tag screens call this straight from a button.
+     */
+    private inline fun write(crossinline block: () -> TagResult): TagResult = try {
+        store.inTransaction { block() }
+    } catch (e: RuntimeException) {
+        TagResult.Refused("The tag could not be saved: ${e.message ?: e.javaClass.simpleName}")
+    }
+
     /** The tag a word means: the exact label first, then an alias. A word that matches nothing makes a new tag. */
     fun resolve(word: String): String? {
         val clean = word.trim()
@@ -50,7 +60,7 @@ internal class TagService(
     fun add(label: String): TagResult {
         val clean = label.trim()
         if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
-        return store.inTransaction {
+        return write {
             val owner = store.aliasOwner(Tags.fold(clean))
             if (owner != null) {
                 taken(clean, owner)
@@ -72,9 +82,9 @@ internal class TagService(
     fun rename(id: String, label: String): TagResult {
         val clean = label.trim()
         if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
-        return store.inTransaction {
-            val current = store.tag(id) ?: return@inTransaction TagResult.Refused("The tag no longer exists")
-            if (current.label == clean) return@inTransaction TagResult.Ok
+        return write {
+            val current = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists")
+            if (current.label == clean) return@write TagResult.Ok
             when (val taken = claimAlias(id, clean)) {
                 is TagResult.Refused -> taken
                 TagResult.Ok -> {
@@ -88,7 +98,7 @@ internal class TagService(
     fun addAlias(id: String, alias: String): TagResult {
         val clean = alias.trim()
         if (clean.isEmpty()) return TagResult.Refused("An alias cannot be empty")
-        return store.inTransaction {
+        return write {
             if (store.tag(id) == null) TagResult.Refused("The tag no longer exists") else claimAlias(id, clean)
         }
     }
@@ -112,8 +122,8 @@ internal class TagService(
 
     fun removeAlias(id: String, alias: String): TagResult {
         val fold = Tags.fold(alias)
-        return store.inTransaction {
-            val tag = store.tag(id) ?: return@inTransaction TagResult.Refused("The tag no longer exists")
+        return write {
+            val tag = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists")
             if (Tags.fold(tag.label) == fold) {
                 TagResult.Refused("The main label always stays an alias")
             } else {
@@ -123,14 +133,17 @@ internal class TagService(
         }
     }
 
-    fun setAbout(id: String, about: String) = store.inTransaction { store.setAbout(id, about.trim()) }
+    fun setAbout(id: String, about: String): TagResult = write {
+        store.setAbout(id, about.trim())
+        TagResult.Ok
+    }
 
     /** The label and aliases of [mergedId] become aliases of [keepId], its notes move over, and it is removed. */
     fun merge(keepId: String, mergedId: String): TagResult {
         if (keepId == mergedId) return TagResult.Refused("Choose two different tags")
-        return store.inTransaction {
-            val keep = store.tag(keepId) ?: return@inTransaction TagResult.Refused("The tag no longer exists")
-            val merged = store.tag(mergedId) ?: return@inTransaction TagResult.Refused("The tag no longer exists")
+        return write {
+            val keep = store.tag(keepId) ?: return@write TagResult.Refused("The tag no longer exists")
+            val merged = store.tag(mergedId) ?: return@write TagResult.Refused("The tag no longer exists")
             val names = (store.aliases(mergedId) + merged.label).distinctBy { Tags.fold(it) }
             store.clearAliases(mergedId)
             for (name in names) {
@@ -145,8 +158,8 @@ internal class TagService(
     }
 
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
-    fun delete(id: String): TagResult = store.inTransaction {
-        if (store.tag(id) == null) return@inTransaction TagResult.Refused("The tag no longer exists")
+    fun delete(id: String): TagResult = write {
+        if (store.tag(id) == null) return@write TagResult.Refused("The tag no longer exists")
         store.deleteTag(id)
         TagResult.Ok
     }

@@ -166,7 +166,13 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
             return
         }
         scope.launch {
-            if (about.trim() != current.about) elegast.setTagAbout(id, about)
+            if (about.trim() != current.about) {
+                val result = elegast.setTagAbout(id, about)
+                if (result is TagResult.Refused) {
+                    message = result.message
+                    return@launch
+                }
+            }
             if (label.trim() != current.label && label.isNotBlank()) {
                 val result = elegast.renameTag(id, label)
                 if (result is TagResult.Refused) {

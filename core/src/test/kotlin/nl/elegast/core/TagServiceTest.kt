@@ -1,6 +1,8 @@
 package nl.elegast.core
 
+import nl.elegast.core.internal.TagRecord
 import nl.elegast.core.internal.TagService
+import nl.elegast.core.internal.TagStore
 import nl.elegast.core.internal.Tags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -210,5 +212,22 @@ class TagServiceTest {
     @Test
     fun deletingATagThatIsGoneIsRefused() {
         assertEquals("The tag no longer exists", refusal(service.delete("missing")))
+    }
+
+    @Test
+    fun aFailedDatabaseWriteRefusesTheChangeInsteadOfThrowing() {
+        val id = service.resolve("Work")!!
+        val full = object : TagStore by store {
+            override fun insertTag(tag: TagRecord) = throw IllegalStateException("database or disk is full")
+            override fun addAlias(tagId: String, alias: String, fold: String) = throw IllegalStateException("database or disk is full")
+            override fun setAbout(id: String, about: String) = throw IllegalStateException("database or disk is full")
+            override fun deleteTag(id: String) = throw IllegalStateException("database or disk is full")
+        }
+        val failing = TagService(full) { "t${++counter}" }
+
+        for (result in listOf(failing.add("Home"), failing.addAlias(id, "job"), failing.setAbout(id, "paid things"), failing.delete(id))) {
+            assertEquals("The tag could not be saved: database or disk is full", refusal(result))
+        }
+        assertEquals(listOf("Work"), store.aliases(id))
     }
 }
