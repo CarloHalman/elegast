@@ -46,6 +46,9 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun startTranscribing(id: String): Int =
         if (notes[id]?.status == "pending") update(id) { it.copy(status = "transcribing", error = null, attempts = it.attempts + 1) } else 0
 
+    override suspend fun requeue(id: String): Int =
+        if (notes[id]?.status == "transcribing") update(id) { it.copy(status = "pending", error = null, attempts = maxOf(it.attempts - 1, 0)) } else 0
+
     override suspend fun retryFailed(id: String): Int =
         if (notes[id]?.status == "failed") update(id) { it.copy(status = "pending", error = null, attempts = 0) } else 0
 

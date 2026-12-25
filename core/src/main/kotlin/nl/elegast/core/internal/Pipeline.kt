@@ -249,10 +249,10 @@ internal class NotePipeline(
             }
         } catch (e: CancellationException) {
             // A call in a cancelled coroutine throws before it runs, so these writes must not be cancellable.
-            withContext(NonCancellable) { dao.setStatus(note.id, NoteStatus.PENDING.id, null) }
+            withContext(NonCancellable) { dao.requeue(note.id) }
             throw e
         } catch (e: TranscriptionStopped) {
-            dao.setStatus(note.id, NoteStatus.PENDING.id, null)
+            dao.requeue(note.id)
             throw e
         } catch (e: Throwable) {
             dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)

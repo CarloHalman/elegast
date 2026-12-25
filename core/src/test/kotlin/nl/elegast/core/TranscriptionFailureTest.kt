@@ -6,7 +6,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import nl.elegast.core.internal.TranscriptionStopped
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -109,6 +111,32 @@ class TranscriptionFailureTest {
 
         // Left as transcribing, the note would wait until the next start and count as cut off.
         assertEquals("pending", f.status("n1"))
+        assertTrue(pcm.isFile)
+    }
+
+    @Test
+    fun aCancelledTranscriptionDoesNotCountAsCutOff() {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+
+        cancelWhileReading("n1")
+
+        // Two counted attempts mark a note failed, so a stop must not look like the app being cut off.
+        assertEquals(0, f.dao.note("n1").attempts)
+    }
+
+    @Test
+    fun aStoppedTranscriptionWaitsInTheQueueWithItsRecording() {
+        val pcm = f.pcm("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+
+        assertThrows(TranscriptionStopped::class.java) {
+            runBlocking {
+                f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) { throw TranscriptionStopped("The model went away") }
+            }
+        }
+
+        assertEquals("pending", f.status("n1"))
+        assertEquals(0, f.dao.note("n1").attempts)
         assertTrue(pcm.isFile)
     }
 

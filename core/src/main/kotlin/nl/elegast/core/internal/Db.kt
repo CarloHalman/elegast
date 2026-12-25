@@ -132,6 +132,10 @@ internal interface NoteDao {
     @Query("UPDATE notes SET status = 'transcribing', error = NULL, attempts = attempts + 1 WHERE id = :id AND status = 'pending'")
     suspend fun startTranscribing(id: String): Int
 
+    /** Puts a note that was being read back in the queue without counting the attempt: it was stopped, not cut off. */
+    @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = MAX(attempts - 1, 0) WHERE id = :id AND status = 'transcribing'")
+    suspend fun requeue(id: String): Int
+
     /** Zero when the note is gone or not failed. */
     @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = 0 WHERE id = :id AND status = 'failed'")
     suspend fun retryFailed(id: String): Int
