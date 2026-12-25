@@ -241,16 +241,13 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
             enabled = speaking == Speaking.IDLE,
         )
         RecordSplitButton(recording, { recording ->
-            // Starting the next note closes this step. What was entered is saved first, then the note starts.
+            // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
+            // and the note starts at once while this screen is still visible.
             val result = session.take()
-            if (result == null || result.isEmpty) {
-                onRecordToggle(recording)
-            } else {
-                Background.scope.launch {
-                    withContext(NonCancellable) { elegast.finishTagging(noteId, result.typed, result.pickedTagIds) }
-                    withContext(Dispatchers.Main) { onRecordToggle(recording) }
-                }
+            if (result != null && !result.isEmpty) {
+                Background.scope.launch { withContext(NonCancellable) { elegast.finishTagging(noteId, result.typed, result.pickedTagIds) } }
             }
+            onRecordToggle(recording)
         })
     }
 }
