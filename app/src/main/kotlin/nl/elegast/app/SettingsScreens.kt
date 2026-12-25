@@ -29,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -364,7 +366,15 @@ private fun LimitField(label: String, unit: String, value: String, onChange: (St
 fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val settings by elegast.settings.collectAsStateWithLifecycle()
-    var url by remember(settings.modelUrl) { mutableStateOf(settings.modelUrl) }
+    var url by remember { mutableStateOf(settings.modelUrl) }
+
+    // Saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
+    fun saveUrl() {
+        if (url == settings.modelUrl) return
+        elegast.setModelUrl(url)
+        url = elegast.settings.value.modelUrl
+    }
+    DisposableEffect(Unit) { onDispose { saveUrl() } }
     var confirmDelete by remember { mutableStateOf(false) }
     val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) elegast.importModel(uri.toString())
@@ -382,10 +392,10 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel("Download address")
-            Field(url, { url = it; elegast.setModelUrl(it) }, Modifier.fillMaxWidth(), enabled = !busy)
+            Field(url, { url = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !busy, onDone = ::saveUrl)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ElegastButton("Download", { elegast.downloadModel() }, Modifier.weight(1f), enabled = !busy && model !is ModelState.Ready)
+            ElegastButton("Download", { saveUrl(); elegast.downloadModel() }, Modifier.weight(1f), enabled = !busy && model !is ModelState.Ready)
             ElegastButton("Cancel", { elegast.cancelModelDownload() }, Modifier.weight(1f), enabled = busy, ghost = true)
         }
         ElegastButton("Import a file", { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !busy && model !is ModelState.Ready, ghost = true)
