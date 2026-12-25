@@ -228,7 +228,17 @@ class TagStepTest {
         fake.start(nl.elegast.core.NoteMode.QUICK)
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "late", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals("no dictation ran, so none is cancelled", 0, fake.tagClipCancels)
+    }
+
+    @Test fun aStepRemovedFromOutsideCancelsADictationThatRecords() {
+        showStep()
+        rule.onNodeWithContentDescription("Dictate tags").performClick()
+        rule.waitForIdle()
+        fake.start(nl.elegast.core.NoteMode.QUICK)
+        rule.waitForIdle()
         assertEquals(1, fake.tagClipCancels)
+        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
     }
 
     @Test fun aNewNoteStartsWithAnEmptyStep() {
