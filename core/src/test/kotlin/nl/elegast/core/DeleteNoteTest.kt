@@ -70,11 +70,11 @@ class DeleteNoteTest {
             throw ProcessKilled()
         }
 
-        try {
+        // The simulated kill ends the delete halfway, as a real kill would.
+        val thrown = runCatching {
             f.pipeline.delete(listOf("n1"), activeId = null)
-        } catch (_: ProcessKilled) {
-            // The simulated kill ends the delete halfway, as a real kill would.
-        }
+        }.exceptionOrNull()
+        assertTrue("the simulated kill happened", thrown is ProcessKilled)
         val restarted = f.restartWith(killed!!)
         restarted.pipeline.recover(activeId = null)
 

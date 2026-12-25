@@ -30,6 +30,9 @@ import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
 import nl.elegast.core.TagResult
 
+/** The tag of every log line of the core. Log lines carry errors only, never note text. */
+internal const val LOG_TAG = "Elegast"
+
 /**
  * The front of the core: it wires the parts together and hands each call to the part that owns it.
  * Lock order: the recording lock in [Recorder], the queue lock in [QueueRunner], then the model lock in the
@@ -134,8 +137,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
             withContext(Dispatchers.IO) {
                 try {
                     db.optimizeSearch()
-                } catch (_: Exception) {
-                    // The notes are gone already; a failed optimize only leaves the index a little larger.
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "The notes are gone already; a failed optimize only leaves the index a little larger.", e)
                 }
             }
             // The space freed may let a queue that stopped on a full storage go on.

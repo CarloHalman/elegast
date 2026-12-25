@@ -1,5 +1,6 @@
 package nl.elegast.core.internal
 
+import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
 import java.time.Instant
@@ -220,8 +221,8 @@ internal class NotePipeline(
                 RandomAccessFile(part, "rw").use { it.fd.sync() }
                 if (part.renameTo(target)) return target
             }
-        } catch (_: Throwable) {
-            // A failed write leaves no file under the final name: the caller sees null and keeps the raw recording.
+        } catch (e: Throwable) {
+            Log.d(LOG_TAG, "A failed write leaves no file under the final name: the caller sees null and keeps the raw recording.", e)
         } finally {
             part.delete()
         }

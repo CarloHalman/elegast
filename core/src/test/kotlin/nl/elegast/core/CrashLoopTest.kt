@@ -19,13 +19,11 @@ class CrashLoopTest {
         // The recogniser takes the whole process down while it reads this note, twice.
         repeat(2) { round ->
             var killed: FakeNoteDao? = null
-            try {
-                current.pipeline.transcribe(current.pipeline.nextPending()!!, keepNoAudio = false) {
-                    killed = current.dao.copy()
-                    throw ProcessKilled()
-                }
-            } catch (_: ProcessKilled) {
-                // The simulated kill ends this run, as a real kill would.
+            // The kill is the snapshot taken inside the read: whatever the pipeline writes after it is lost with the
+            // process, so the restart starts from that snapshot.
+            current.pipeline.transcribe(current.pipeline.nextPending()!!, keepNoAudio = false) {
+                killed = current.dao.copy()
+                throw ProcessKilled()
             }
             current = current.restartWith(killed!!)
             current.pipeline.recover(activeId = null)

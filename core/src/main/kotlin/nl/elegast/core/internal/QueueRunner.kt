@@ -115,8 +115,8 @@ internal class QueueRunner(
             cleanupAudio()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: TranscriptionStopped) {
-            // The note waits in the queue for the model.
+        } catch (e: TranscriptionStopped) {
+            Log.d(TAG, "The note waits in the queue for the model.", e)
         } catch (e: Exception) {
             stuckRows = true
             Log.w(TAG, "The queue stopped and runs again at the next kick", e)

@@ -1,5 +1,6 @@
 package nl.elegast.core.internal
 
+import android.util.Log
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -110,14 +111,14 @@ internal class LiveTranscript(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
-                // The preview ends here. The recording and its note never depend on it.
+            } catch (e: Throwable) {
+                Log.d(LOG_TAG, "The preview ends here. The recording and its note never depend on it.", e)
             } finally {
                 blocks.cancel()
                 try {
                     cutter?.close()
-                } catch (_: Throwable) {
-                    // The preview is over; a failing close cannot touch the recording or its note.
+                } catch (e: Throwable) {
+                    Log.d(LOG_TAG, "The preview is over; a failing close cannot touch the recording or its note.", e)
                 }
             }
         }

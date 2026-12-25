@@ -1,5 +1,6 @@
 package nl.elegast.core.internal
 
+import android.util.Log
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -79,8 +80,8 @@ internal class PcmRecorder(
         // The live transcript reads speech on the other cores while this thread records: it must always come first.
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        } catch (_: RuntimeException) {
-            // Some devices refuse the audio priority: the recording then runs at normal priority.
+        } catch (e: RuntimeException) {
+            Log.d(LOG_TAG, "Some devices refuse the audio priority: the recording then runs at normal priority.", e)
         }
         // A block of 50 ms gives the sound level about 20 times a second.
         val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 20)
@@ -107,8 +108,8 @@ internal class PcmRecorder(
         record?.let {
             try {
                 it.stop()
-            } catch (_: IllegalStateException) {
-                // The recorder was never started or is stopped already: release below still runs.
+            } catch (e: IllegalStateException) {
+                Log.d(LOG_TAG, "The recorder was never started or is stopped already: release below still runs.", e)
             }
             it.release()
         }
@@ -342,15 +343,15 @@ internal object OpusEncoder {
         } finally {
             try {
                 codec.stop()
-            } catch (_: IllegalStateException) {
-                // The codec is stopped already or broke: release below still runs, and a muxer error above still reaches the caller.
+            } catch (e: IllegalStateException) {
+                Log.d(LOG_TAG, "The codec is stopped already or broke: release below still runs, and a muxer error above still reaches the caller.", e)
             }
             codec.release()
             if (muxer != null) {
                 try {
                     if (muxerStarted) muxer.stop()
-                } catch (_: IllegalStateException) {
-                    // The muxer error that matters was thrown above; here the file is only closed.
+                } catch (e: IllegalStateException) {
+                    Log.d(LOG_TAG, "The muxer error that matters was thrown above; here the file is only closed.", e)
                 }
                 muxer.release()
             }
@@ -421,8 +422,8 @@ internal object OpusDecoder {
         } finally {
             try {
                 codec?.stop()
-            } catch (_: IllegalStateException) {
-                // The codec is stopped already or broke: release below still runs.
+            } catch (e: IllegalStateException) {
+                Log.d(LOG_TAG, "The codec is stopped already or broke: release below still runs.", e)
             }
             codec?.release()
             extractor.release()
