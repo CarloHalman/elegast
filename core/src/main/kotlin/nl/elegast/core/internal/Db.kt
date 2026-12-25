@@ -55,7 +55,7 @@ internal data class SegmentEntity(
     val text: String,
 )
 
-/** A note's kept audio file, and whether the note has text, for the audio limits. */
+/** A note's kept audio file, and whether the note has text, for the audio limits. Listed in recording order. */
 internal data class KeptAudio(
     val id: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
@@ -164,7 +164,7 @@ internal interface NoteDao {
     @Query(
         "SELECT id, created_at, audio_path, status, " +
             "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = notes.id AND segments.text <> '') AS has_text " +
-            "FROM notes WHERE audio_path IS NOT NULL",
+            "FROM notes WHERE audio_path IS NOT NULL ORDER BY rowid",
     )
     suspend fun keptAudio(): List<KeptAudio>
 

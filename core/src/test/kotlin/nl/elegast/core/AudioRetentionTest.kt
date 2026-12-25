@@ -94,4 +94,42 @@ class AudioRetentionTest {
         assertEquals(null, f.dao.note("n1").pcmPath)
         assertEquals("done", f.status("n1"))
     }
+
+    private fun doneWithText(id: String, createdAt: Long) {
+        f.row(id, NoteStatus.DONE, audio = f.opus(id), createdAt = createdAt)
+        runBlocking { f.dao.insertSegments(listOf(nl.elegast.core.internal.SegmentEntity(noteId = id, index = 0, startMs = 0, endMs = 1, speaker = null, paragraphBreak = true, text = "text $id"))) }
+    }
+
+    @Test
+    fun aClockSetAheadKeepsFreshAudio() = runBlocking {
+        doneWithText("fresh", PipelineFixture.NOW - PipelineFixture.DAY)
+        f.now = PipelineFixture.NOW + 2 * 365 * PipelineFixture.DAY
+
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = false)
+
+        assertTrue(f.file("fresh.ogg").isFile)
+    }
+
+    @Test
+    fun aNoteRecordedWhileTheClockWasBehindKeepsItsAudio() = runBlocking {
+        doneWithText("before", PipelineFixture.NOW - 10 * PipelineFixture.DAY)
+        // Recorded after the note above, with a clock three years behind.
+        doneWithText("after", PipelineFixture.NOW - 3 * 365 * PipelineFixture.DAY)
+
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = false)
+
+        assertTrue(f.file("after.ogg").isFile)
+        assertTrue(f.file("before.ogg").isFile)
+    }
+
+    @Test
+    fun theAgeLimitStillDeletesAudioOlderThanTheNewestNoteByTheLimit() = runBlocking {
+        doneWithText("old", PipelineFixture.NOW - 200 * PipelineFixture.DAY)
+        doneWithText("new", PipelineFixture.NOW - 2 * PipelineFixture.DAY)
+
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = false)
+
+        assertFalse(f.file("old.ogg").exists())
+        assertTrue(f.file("new.ogg").isFile)
+    }
 }

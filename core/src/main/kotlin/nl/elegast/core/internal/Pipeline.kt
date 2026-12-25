@@ -289,15 +289,24 @@ internal class NotePipeline(
     /**
      * Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes
      * keep their text and tags. Only a transcribed note with text loses its audio: without text the audio is the note.
+     *
+     * The age holds up when the clock was set wrong. In recording order a note is never older than one recorded before
+     * it, so a clock set back while it was recorded does not make it old. Age counts up to the newest note at most, so a
+     * clock set ahead does not make fresh audio old.
      */
     suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
         if (maxBytes == null && maxAgeMonths == null && !keepNoAudio) return
         val finished = NoteStatus.DONE.id
         val notes = dao.keptAudio().associateBy { it.id }
+        if (notes.isEmpty()) return
+        var newest = Long.MIN_VALUE
         val files = withContext(Dispatchers.IO) {
-            notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath).length(), it.status == finished && it.hasText) }
+            notes.values.map {
+                newest = maxOf(newest, it.createdAt)
+                AudioFile(it.id, newest, File(it.audioPath).length(), it.status == finished && it.hasText)
+            }
         }
-        val cutoff = maxAgeMonths?.let { Retention.cutoff(now(), it, zone()) }
+        val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(now(), newest), it, zone()) }
         for (id in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
             // A stopped worker stops between two files, never between a file and its row.
             currentCoroutineContext().ensureActive()
