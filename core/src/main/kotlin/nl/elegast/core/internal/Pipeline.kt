@@ -141,14 +141,15 @@ internal class NotePipeline(
                 if (note.audioPath == null && kept != null && !note.audioRemoved) dao.setAudioPath(id, kept.path)
                 continue
             }
-            val pcm = pcmFile(id).takeIf { it.length() > 0 }
+            val pcmBytes = withContext(Dispatchers.IO) { pcmFile(id).length() }
+            val pcm = pcmFile(id).takeIf { pcmBytes > 0 }
             val source = pcm ?: kept
             if (source == null) {
                 withContext(Dispatchers.IO) { NOTE_FILE_EXTENSIONS.forEach { File(recordingsDir, "$id.$it").delete() } }
                 continue
             }
-            val durationMs = pcm?.let { AudioFiles.durationMs(it.length() / 2) } ?: 0L
-            val createdAt = source.lastModified() - durationMs
+            val durationMs = AudioFiles.durationMs(pcmBytes / 2)
+            val createdAt = withContext(Dispatchers.IO) { source.lastModified() } - durationMs
             dao.insertNote(
                 NoteEntity(
                     id = id,
