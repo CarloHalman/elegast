@@ -33,7 +33,11 @@ class QuickNoteActivity : ComponentActivity() {
     /** The note whose tag step this screen showed last. */
     private var shownNoteId: String? = null
 
+    /** True while the microphone permission request is open. */
+    private var askingPermission = false
+
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        askingPermission = false
         if (granted) start()
         finish()
     }
@@ -41,7 +45,9 @@ class QuickNoteActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
-            hostTagStep()
+            askingPermission = savedInstanceState.getBoolean(KEY_ASKING_PERMISSION)
+            // A rebuilt screen still gets the answer to an open request in askPermission, so it waits for it.
+            if (!askingPermission) hostTagStep()
             return
         }
         val state = elegast.recordingState.value
@@ -55,6 +61,7 @@ class QuickNoteActivity : ComponentActivity() {
                 finish()
             }
             WidgetTap.START -> if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
+                askingPermission = true
                 askPermission.launch(Manifest.permission.RECORD_AUDIO)
             } else {
                 finish()
@@ -84,6 +91,11 @@ class QuickNoteActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_ASKING_PERMISSION, askingPermission)
+    }
+
     override fun onDestroy() {
         if (isFinishing) shownNoteId?.let(elegast::dismissTagPrompt)
         super.onDestroy()
@@ -94,6 +106,8 @@ class QuickNoteActivity : ComponentActivity() {
     companion object {
         /** True when the widget showed a running note at the tap. */
         const val EXTRA_SHOWN_RECORDING = "nl.elegast.app.extra.SHOWN_RECORDING"
+
+        private const val KEY_ASKING_PERMISSION = "askingPermission"
     }
 }
 
