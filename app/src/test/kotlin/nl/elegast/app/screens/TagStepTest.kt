@@ -1,0 +1,309 @@
+package nl.elegast.app.screens
+
+import nl.elegast.app.*
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.NoteStatus
+import nl.elegast.core.RecordingState
+import nl.elegast.core.StartResult
+import nl.elegast.core.TagClipResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TagStepTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val fake = FakeElegast()
+
+    @Before fun setUp() {
+        grantRecordPermissions()
+        fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = ""))
+        fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
+    }
+
+    /** The record screen with a note that waits for its tags. */
+    private fun showStep(noteId: String = "note-1") {
+        fake.setPrompt(noteId)
+        rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
+        rule.waitForIdle()
+    }
+
+    private fun field() = rule.onNode(hasSetTextAction())
+
+    private fun back() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    @Test fun theStepShowsItsPartsAndTheTags() {
+        showStep()
+        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        rule.onNodeWithText("Closes in 5 s").assertIsDisplayed()
+        rule.onNodeWithText("Type or speak tags").assertIsDisplayed()
+        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText("2 notes").assertIsDisplayed()
+        rule.onNodeWithText("work").assertIsDisplayed()
+        rule.onNodeWithText("OK").assertIsDisplayed()
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+    }
+
+    @Test fun withoutTagsTheStepSaysWordsBecomeTags() {
+        fake.setTags()
+        showStep()
+        rule.onNodeWithText("No tags yet. A word you type here becomes a tag.").assertIsDisplayed()
+    }
+
+    @Test fun typedWordsAndPickedTagsAreSavedOnOk() {
+        showStep()
+        field().performTextInput("plumber, urgent")
+        rule.onNodeWithText("work").performClick()
+        rule.onNodeWithText("home").performClick()
+        rule.onNodeWithText("home").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "plumber, urgent", listOf("b"))), fake.finishTaggingCalls)
+        assertEquals(null, fake.tagPrompt.value)
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
+    }
+
+    @Test fun okTappedTwiceFastSavesOnce() {
+        showStep()
+        field().performTextInput("once")
+        val ok = rule.onNodeWithText("OK")
+        rule.tapAtOnce(ok, ok, ok)
+        assertEquals(1, fake.finishTaggingCalls.size)
+    }
+
+    @Test fun okOnAnEmptyStepClosesItWithoutTags() {
+        showStep()
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(null, fake.tagPrompt.value)
+    }
+
+    @Test fun theCountdownRunsDown() {
+        showStep()
+        rule.passTime(2_100)
+        rule.settle()
+        rule.onNodeWithText("Closes in 3 s").assertIsDisplayed()
+    }
+
+    @Test fun theStepClosesByItselfAfterFiveSecondsAndSavesWhatWasTyped() {
+        showStep()
+        field().performTextInput("idea")
+        rule.passTime(5_600)
+        rule.settle()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "idea", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(null, fake.tagPrompt.value)
+        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
+    }
+
+    @Test fun anEmptyStepClosesByItselfToo() {
+        showStep()
+        rule.passTime(5_600)
+        rule.settle()
+        rule.waitForIdle()
+        assertEquals(1, fake.finishTaggingCalls.size)
+        assertEquals(null, fake.tagPrompt.value)
+    }
+
+    @Test fun typingKeepsTheStepOpen() {
+        showStep()
+        for (i in 1..6) {
+            rule.passTime(2_000)
+            rule.settle()
+            field().performTextReplacement("word$i")
+        }
+        rule.settle()
+        assertTrue("twelve seconds of typing never closed the step", fake.finishTaggingCalls.isEmpty())
+        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        rule.passTime(5_600)
+        rule.settle()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "word6", emptyList<String>())), fake.finishTaggingCalls)
+    }
+
+    @Test fun tickingATagKeepsTheStepOpen() {
+        showStep()
+        rule.passTime(4_000)
+        rule.settle()
+        rule.onNodeWithText("work").performClick()
+        rule.passTime(4_000)
+        rule.settle()
+        assertTrue(fake.finishTaggingCalls.isEmpty())
+        rule.passTime(1_800)
+        rule.settle()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "", listOf("b"))), fake.finishTaggingCalls)
+    }
+
+    @Test fun okAndTheTimerInTheSameMomentSaveOnce() {
+        showStep()
+        field().performTextInput("same")
+        rule.passTime(4_900)
+        rule.tapAtOnce(rule.onNodeWithText("OK"))
+        rule.passTime(1_000)
+        rule.waitForIdle()
+        assertEquals(1, fake.finishTaggingCalls.size)
+        assertEquals("same", fake.finishTaggingCalls.single().second)
+    }
+
+    @Test fun recordAndOkTappedTogetherSaveOnceAndStartOneNote() {
+        showStep()
+        field().performTextInput("together")
+        rule.tapAtOnce(rule.onNodeWithText("OK"), rule.onNodeWithText("Quick note"))
+        assertEquals(listOf(Triple("note-1", "together", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(1, fake.recordingsStarted)
+        assertTrue(fake.recordingState.value is RecordingState.Recording)
+        rule.onNodeWithText("Stop").assertIsDisplayed()
+        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
+    }
+
+    @Test fun recordThenOkTappedTogetherSaveOnceAndStartOneNote() {
+        showStep()
+        field().performTextInput("together")
+        rule.tapAtOnce(rule.onNodeWithText("Quick note"), rule.onNodeWithText("OK"))
+        assertEquals(listOf(Triple("note-1", "together", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(1, fake.recordingsStarted)
+        rule.onNodeWithText("Stop").assertIsDisplayed()
+    }
+
+    @Test fun recordOnAnEmptyStepStartsTheNextNoteWithoutSavingTags() {
+        showStep()
+        rule.onNodeWithText("Quick note").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.finishTaggingCalls.isEmpty())
+        assertEquals(1, fake.recordingsStarted)
+        rule.onNodeWithText("Stop").assertIsDisplayed()
+        assertEquals(null, fake.tagPrompt.value)
+    }
+
+    @Test fun recordTappedTwiceFastInTheStepStartsOneNote() {
+        showStep()
+        val record = rule.onNodeWithText("Quick note")
+        rule.tapAtOnce(record, record)
+        assertEquals(1, fake.recordingsStarted)
+        assertEquals(listOf(StartResult.STARTED), fake.startResults)
+        rule.onNodeWithText("Stop").assertIsDisplayed()
+    }
+
+    @Test fun backSavesWhatWasEntered() {
+        showStep()
+        field().performTextInput("by back")
+        back()
+        assertEquals(listOf(Triple("note-1", "by back", emptyList<String>())), fake.finishTaggingCalls)
+        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
+    }
+
+    @Test fun backOnAnEmptyStepClosesItAndSavesNothingTwice() {
+        showStep()
+        back()
+        assertEquals(1, fake.finishTaggingCalls.size)
+        assertEquals(null, fake.tagPrompt.value)
+    }
+
+    @Test fun aStepRemovedFromOutsideSavesWhatWasTypedOnce() {
+        showStep()
+        field().performTextInput("late")
+        fake.start(nl.elegast.core.NoteMode.QUICK)
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "late", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(1, fake.tagClipCancels)
+    }
+
+    @Test fun aNewNoteStartsWithAnEmptyStep() {
+        showStep()
+        field().performTextInput("first")
+        fake.stop(withTagStep = false)
+        fake.start(nl.elegast.core.NoteMode.QUICK)
+        rule.waitForIdle()
+        fake.stop(withTagStep = true)
+        rule.waitForIdle()
+        field().assertFieldText("")
+    }
+
+    @Test fun dictationAddsWordsAndKeepsTheStepOpen() {
+        fake.clipResult = TagClipResult(listOf("call", "plumber"))
+        showStep()
+        field().performTextInput("urgent")
+        rule.onNodeWithContentDescription("Dictate tags").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.tagClipStarts)
+        rule.onNodeWithContentDescription("Stop dictating tags").assertIsDisplayed()
+        rule.onNodeWithText("OK").assertIsNotEnabled()
+        rule.passTime(9_000)
+        rule.settle()
+        assertTrue("speaking keeps the step open", fake.finishTaggingCalls.isEmpty())
+        rule.onNodeWithContentDescription("Stop dictating tags").performClick()
+        rule.waitForIdle()
+        field().assertFieldText("urgent call plumber")
+    }
+
+    @Test fun aDictationThatFailsShowsItsError() {
+        fake.clipResult = TagClipResult(emptyList(), "Nothing was heard")
+        showStep()
+        rule.onNodeWithContentDescription("Dictate tags").performClick()
+        rule.onNodeWithContentDescription("Stop dictating tags").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Nothing was heard").assertIsDisplayed()
+    }
+
+    @Test fun aMicrophoneThatCannotStartShowsAMessage() {
+        fake.clipStartResult = StartResult.NOT_ALLOWED
+        showStep()
+        rule.onNodeWithContentDescription("Dictate tags").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("The microphone could not start").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Dictate tags").assertIsDisplayed()
+    }
+
+    @Test fun veryLongTagTextIsSavedWhole() {
+        showStep()
+        val long = (1..800).joinToString(" ") { "tag$it" }
+        field().performTextInput(long)
+        rule.waitForIdle()
+        field().assertFieldText(long)
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(long, fake.finishTaggingCalls.single().second)
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+    }
+
+    @Test fun oneVeryLongWordWithoutSpacesIsSavedWhole() {
+        showStep()
+        val long = "x".repeat(20_000)
+        field().performTextInput(long)
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(long, fake.finishTaggingCalls.single().second)
+    }
+
+    @Test fun quotesSymbolsAndEmojiAreSavedAsTyped() {
+        showStep()
+        val text = "\"quoted\" it's 50% \uD83D\uDE00 <b> a/b\\c \u202Eabc"
+        field().performTextInput(text)
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(text, fake.finishTaggingCalls.single().second)
+    }
+}
