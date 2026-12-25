@@ -56,6 +56,9 @@ fun dayLabel(createdAtMillis: Long, utcOffsetSeconds: Int, now: Long, zone: Zone
 
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
 
+/** For example `1 note` or `3 notes`. */
+fun noteCount(count: Int): String = if (count == 1) "1 note" else "$count notes"
+
 /** The title of a note in the list, or what the note waits for while it has none. */
 fun listTitle(title: String, status: NoteStatus): String = title.ifEmpty {
     when (status) {

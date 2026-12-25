@@ -203,7 +203,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tag.label, fontWeight = FontWeight.SemiBold)
-                                Text("${tag.noteCount} notes", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(noteCount(tag.noteCount), color = p.muted, style = MaterialTheme.typography.bodySmall)
                             }
                             Box(
                                 Modifier

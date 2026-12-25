@@ -91,7 +91,7 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(tag.label, fontWeight = FontWeight.SemiBold)
                             Text(
-                                listOf(tag.about.takeIf { it.isNotBlank() }, if (tag.noteCount == 1) "1 note" else "${tag.noteCount} notes").filterNotNull().joinToString(", "),
+                                listOf(tag.about.takeIf { it.isNotBlank() }, noteCount(tag.noteCount)).filterNotNull().joinToString(", "),
                                 color = p.muted,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,

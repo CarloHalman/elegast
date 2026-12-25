@@ -68,6 +68,13 @@ class LibraryFilterTest {
     }
 
     @Test
+    fun oneNoteIsSingular() {
+        assertEquals("0 notes", noteCount(0))
+        assertEquals("1 note", noteCount(1))
+        assertEquals("2 notes", noteCount(2))
+    }
+
+    @Test
     fun aNoteWithoutTitleSaysWhatItWaitsFor() {
         assertEquals("Plan for the week", listTitle("Plan for the week", NoteStatus.PENDING))
         assertEquals("(recording)", listTitle("", NoteStatus.RECORDING))
