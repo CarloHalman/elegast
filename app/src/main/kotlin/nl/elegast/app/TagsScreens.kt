@@ -1,9 +1,7 @@
 package nl.elegast.app
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,7 +45,6 @@ import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
-import nl.elegast.app.ui.NavRow
 import nl.elegast.app.ui.SectionLabel
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.ellipsis

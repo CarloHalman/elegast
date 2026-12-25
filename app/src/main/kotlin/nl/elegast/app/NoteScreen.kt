@@ -31,9 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
-import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ConfirmDialog
-import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
