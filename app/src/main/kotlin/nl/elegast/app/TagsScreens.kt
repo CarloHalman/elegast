@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,12 +55,31 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.Tag
 import nl.elegast.core.TagResult
 
-/** Every tag, sorted by label. */
+/** Every tag, sorted by label, and a button that makes a new one. */
 @Composable
 fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val scope = rememberCoroutineScope()
+    var adding by remember { mutableStateOf(false) }
+    var newLabel by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(adding) { if (adding) focus.requestFocus() }
+
+    fun add() {
+        if (newLabel.isBlank()) return
+        scope.launch {
+            when (val result = elegast.createTag(newLabel)) {
+                TagResult.Ok -> {
+                    newLabel = ""
+                    adding = false
+                }
+                is TagResult.Refused -> message = result.message
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar("Tags", onBack)
         if (tags.isEmpty()) Text("No tags yet. A word you type in the tag step becomes a tag.", Modifier.padding(m.d(16)), color = p.muted)
@@ -85,6 +106,28 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
                     Divider()
                 }
             }
+            item {
+                Column(Modifier.padding(vertical = m.d(16)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (adding) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Field(
+                                newLabel,
+                                {
+                                    newLabel = it
+                                    message = null
+                                },
+                                Modifier.weight(1f).focusRequester(focus),
+                                placeholder = "Label of the new tag",
+                                onDone = ::add,
+                            )
+                            ElegastButton("Add", ::add, enabled = newLabel.isNotBlank())
+                        }
+                        message?.let { Text(it, color = p.mark2) }
+                    } else {
+                        ElegastButton("New tag", { adding = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Plus)
+                    }
+                }
+            }
         }
     }
 }
@@ -105,15 +148,24 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     var newAlias by remember { mutableStateOf("") }
     var label by remember(tag?.label) { mutableStateOf(tag?.label.orEmpty()) }
     var about by remember(tag?.about) { mutableStateOf(tag?.about.orEmpty()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var closed by remember { mutableStateOf(false) }
+
+    /** Leaves the page once, also when the tag list and the delete both ask for it. */
+    fun close() {
+        if (closed) return
+        closed = true
+        onBack()
+    }
 
     // The tag is gone, for example after a merge.
-    LaunchedEffect(tags, tag) { if (tags.isNotEmpty() && tag == null) onBack() }
+    LaunchedEffect(tags, tag) { if (tags.isNotEmpty() && tag == null) close() }
 
     /** Saves the two text fields, then leaves. A refused label keeps the page open with the reason. */
     fun leave() {
         val current = tag
         if (current == null) {
-            onBack()
+            close()
             return
         }
         scope.launch {
@@ -125,7 +177,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                     return@launch
                 }
             }
-            onBack()
+            close()
         }
     }
     BackHandler { leave() }
@@ -181,6 +233,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                     }
                 }
             }
+            ElegastButton("Delete tag", { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
         }
     }
     mergeWith?.let { other ->
@@ -193,6 +246,30 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                 scope.launch { message = (elegast.mergeTags(id, other.id) as? TagResult.Refused)?.message }
             },
             onDismiss = { mergeWith = null },
+        )
+    }
+    if (confirmDelete) {
+        val name = tag?.label.orEmpty()
+        val count = tag?.noteCount ?: 0
+        val notes = when (count) {
+            0 -> "No note has it."
+            1 -> "It is taken off 1 note. The note and its text stay."
+            else -> "It is taken off $count notes. The notes and their text stay."
+        }
+        ConfirmDialog(
+            title = "Delete $name?",
+            text = "The tag and its aliases are removed. $notes This cannot be undone.",
+            confirm = "Delete",
+            onConfirm = {
+                confirmDelete = false
+                scope.launch {
+                    when (val result = elegast.deleteTag(id)) {
+                        TagResult.Ok -> close()
+                        is TagResult.Refused -> message = result.message
+                    }
+                }
+            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

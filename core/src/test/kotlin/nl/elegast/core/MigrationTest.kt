@@ -15,7 +15,8 @@ import org.junit.Test
 
 /**
  * Runs the migrations on a real SQLite database (the JDBC driver) built from the exported schema files, and compares
- * the result with a database built straight from the newer schema.
+ * the result with a database built straight from the newer schema. It also checks what a delete in the newest schema
+ * takes along.
  */
 class MigrationTest {
     private val schemaDir = File("schemas/nl.elegast.core.internal.ElegastDb")
@@ -193,6 +194,32 @@ class MigrationTest {
         } finally {
             migrated.close()
             fresh.close()
+        }
+    }
+
+    @Test
+    fun deletingATagKeepsItsNotesAndTheirText() {
+        val db = open()
+        try {
+            createStatements(4).forEach { db.exec(it) }
+            db.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0, 0)")
+            db.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 1, 'Hello')")
+            db.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
+            db.exec("INSERT INTO tags VALUES ('t2', 'Home', '')")
+            db.exec("INSERT INTO tag_aliases VALUES ('work', 'Work', 't1')")
+            db.exec("INSERT INTO tag_aliases VALUES ('home', 'Home', 't2')")
+            db.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
+            db.exec("INSERT INTO note_tags VALUES ('n1', 't2')")
+
+            // The query of TagDao.deleteTag.
+            db.exec("DELETE FROM tags WHERE id = 't1'")
+
+            assertEquals(listOf(listOf<Any?>("n1", "Hello")), db.rows("SELECT id, title FROM notes"))
+            assertEquals(listOf(listOf<Any?>("Hello")), db.rows("SELECT text FROM segments"))
+            assertEquals(listOf(listOf<Any?>("n1", "t2")), db.rows("SELECT * FROM note_tags"))
+            assertEquals(listOf(listOf<Any?>("home")), db.rows("SELECT alias_fold FROM tag_aliases"))
+        } finally {
+            db.close()
         }
     }
 }

@@ -97,6 +97,9 @@ interface Elegast {
 
     fun cancelTagClip()
 
+    /** Makes a tag with this label. Refused when the label is empty or already a name of a tag. */
+    suspend fun createTag(label: String): TagResult
+
     suspend fun renameTag(id: String, label: String): TagResult
 
     suspend fun setTagAbout(id: String, about: String)
@@ -107,6 +110,9 @@ interface Elegast {
 
     /** Moves the label, aliases and notes of [mergedId] to [keepId] and removes [mergedId]. */
     suspend fun mergeTags(keepId: String, mergedId: String): TagResult
+
+    /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
+    suspend fun deleteTag(id: String): TagResult
 
     companion object {
         /** 10 GiB. */

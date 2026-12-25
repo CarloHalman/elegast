@@ -170,4 +170,45 @@ class TagServiceTest {
         assertTrue(service.merge(a, "missing") is TagResult.Refused)
         assertEquals(1, store.records.size)
     }
+
+    @Test
+    fun aNewTagHasItsLabelAsAlias() {
+        assertEquals(TagResult.Ok, service.add("  Garden "))
+        val id = store.records.values.single { it.label == "Garden" }.id
+        assertEquals(listOf("Garden"), store.aliases(id))
+        assertEquals(id, service.resolve("garden"))
+    }
+
+    @Test
+    fun aNewTagNeedsAFreeLabel() {
+        val work = service.resolve("Work")!!
+        service.addAlias(work, "job")
+
+        assertEquals("\"JOB\" is taken: it is already a name of the tag \"Work\"", refusal(service.add("JOB")))
+        assertTrue(service.add("work") is TagResult.Refused)
+        assertEquals("A tag needs a label", refusal(service.add("   ")))
+        assertEquals(1, store.records.size)
+    }
+
+    @Test
+    fun deletingATagTakesItOffItsNotesOnly() {
+        service.tagNote("n1", listOf("Work", "Home"), emptyList())
+        service.tagNote("n2", listOf("Work"), emptyList())
+        val work = service.resolve("Work")!!
+        val home = service.resolve("Home")!!
+        service.addAlias(work, "job")
+
+        assertEquals(TagResult.Ok, service.delete(work))
+
+        assertNull(store.tag(work))
+        assertEquals(setOf("n1" to home), store.noteTags)
+        assertEquals(listOf("Home"), store.aliasRows.values.map { it.second })
+        // Its names are free again.
+        assertNotEquals(work, service.resolve("job"))
+    }
+
+    @Test
+    fun deletingATagThatIsGoneIsRefused() {
+        assertEquals("The tag no longer exists", refusal(service.delete("missing")))
+    }
 }

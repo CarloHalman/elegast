@@ -383,6 +383,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         scope.launch { queueLock.withLock { if (!live.running) releaseTranscriber() } }
     }
 
+    override suspend fun createTag(label: String): TagResult = withContext(Dispatchers.IO) { tagService.add(label) }
+
     override suspend fun renameTag(id: String, label: String): TagResult = withContext(Dispatchers.IO) { tagService.rename(id, label) }
 
     override suspend fun setTagAbout(id: String, about: String) = withContext(Dispatchers.IO) { tagService.setAbout(id, about) }
@@ -392,6 +394,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override suspend fun removeTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.removeAlias(id, alias) }
 
     override suspend fun mergeTags(keepId: String, mergedId: String): TagResult = withContext(Dispatchers.IO) { tagService.merge(keepId, mergedId) }
+
+    override suspend fun deleteTag(id: String): TagResult = withContext(Dispatchers.IO) { tagService.delete(id) }
 
     // Model and settings
 

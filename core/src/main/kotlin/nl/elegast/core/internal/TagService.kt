@@ -23,7 +23,7 @@ internal interface TagStore {
     fun deleteTag(id: String)
 }
 
-/** The tag rules: resolving words, labels and aliases, and merging. */
+/** The tag rules: resolving words, labels and aliases, adding, merging and deleting. */
 internal class TagService(
     private val store: TagStore,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -44,6 +44,21 @@ internal class TagService(
         store.insertTag(TagRecord(id, label, ""))
         store.addAlias(id, label, Tags.fold(label))
         return id
+    }
+
+    /** Makes a tag with [label]. Refused when the label is empty or already a name of a tag. */
+    fun add(label: String): TagResult {
+        val clean = label.trim()
+        if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
+        return store.inTransaction {
+            val owner = store.aliasOwner(Tags.fold(clean))
+            if (owner != null) {
+                taken(clean, owner)
+            } else {
+                create(clean)
+                TagResult.Ok
+            }
+        }
     }
 
     /** Adds the picked tags and the tags of the words to the note. */
@@ -88,9 +103,12 @@ internal class TagService(
                 TagResult.Ok
             }
             owner == id -> TagResult.Ok
-            else -> TagResult.Refused("\"$alias\" is taken: it is already a name of the tag \"${store.tag(owner)?.label}\"")
+            else -> taken(alias, owner)
         }
     }
+
+    private fun taken(name: String, owner: String) =
+        TagResult.Refused("\"$name\" is taken: it is already a name of the tag \"${store.tag(owner)?.label}\"")
 
     fun removeAlias(id: String, alias: String): TagResult {
         val fold = Tags.fold(alias)
@@ -124,5 +142,12 @@ internal class TagService(
             store.deleteTag(mergedId)
             TagResult.Ok
         }
+    }
+
+    /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
+    fun delete(id: String): TagResult = store.inTransaction {
+        if (store.tag(id) == null) return@inTransaction TagResult.Refused("The tag no longer exists")
+        store.deleteTag(id)
+        TagResult.Ok
     }
 }
