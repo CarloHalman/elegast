@@ -50,8 +50,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
     private val live = LiveTranscript(scope, { SileroCutter(context) }, ::readLive)
-    private val queue: QueueRunner = QueueRunner(context, scope, pipeline, speech, store, live) { block -> recorder.holdingRecording(block) }
-    private val recorder = Recorder(context, scope, pipeline, speech, live, tagStep, queue)
+    private val recordLock = RecordLock()
+    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live)
+    private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
 
     override val tagPrompt: StateFlow<String?> = tagStep.prompt
     override val liveTranscript: StateFlow<String> = live.text
@@ -128,7 +129,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
      */
     override fun delete(ids: List<String>) {
         scope.launch {
-            recorder.holdingRecording { activeId -> pipeline.delete(ids, activeId) }
+            recordLock.holding { activeId -> pipeline.delete(ids, activeId) }
             // Only tidies the search index: the notes are already gone when it fails.
             withContext(Dispatchers.IO) {
                 try {

@@ -22,11 +22,27 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.TagClipResult
 
 /**
+ * The recording lock, first in the lock order, and the note being recorded under it. The recorder and the queue share
+ * it, so each can be built without the other.
+ */
+internal class RecordLock {
+    @PublishedApi
+    internal val mutex = Mutex()
+
+    /** The note being recorded, if any. Read and changed with the lock held. */
+    var activeId: String? = null
+
+    /** Runs [block] with the lock held, giving it the id of the note being recorded, if any. */
+    suspend inline fun <T> holding(block: (activeId: String?) -> T): T = mutex.withLock { block(activeId) }
+}
+
+/**
  * Starts and stops the recording of a note and the short spoken clip of tag words. [recordLock] guards the recorder and
- * the note it records, and is first in the lock order.
+ * the note it records.
  */
 internal class Recorder(
     private val context: Context,
+    private val recordLock: RecordLock,
     private val scope: CoroutineScope,
     private val pipeline: NotePipeline,
     private val speech: SpeechEngine,
@@ -34,11 +50,9 @@ internal class Recorder(
     private val tagStep: TagStep,
     private val queue: QueueRunner,
 ) {
-    private val recordLock = Mutex()
     private val clipFile = File(context.cacheDir, "tag-clip.pcm")
     private var clipRecorder: PcmRecorder? = null
     private var recorder: PcmRecorder? = null
-    private var recordingNoteId: String? = null
 
     /** The mode of the recording that is starting. Set with this object locked, before the service begins it. */
     @Volatile
@@ -60,9 +74,6 @@ internal class Recorder(
         // A voice clip an earlier process left behind holds speech.
         clipFile.delete()
     }
-
-    /** Runs [block] with the recording lock held, giving it the id of the note being recorded, if any. */
-    suspend fun holdingRecording(block: suspend (activeId: String?) -> Unit) = recordLock.withLock { block(recordingNoteId) }
 
     private fun hasMicrophone() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -109,8 +120,8 @@ internal class Recorder(
     fun begin() {
         scope.launch {
             var stopNow = false
-            recordLock.withLock {
-                if (recorder != null) return@withLock
+            recordLock.holding {
+                if (recorder != null) return@holding
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
                 val mode = startingMode
@@ -118,7 +129,7 @@ internal class Recorder(
                     pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000, mode)
                 } catch (e: Exception) {
                     mutableState.value = RecordingState.Idle
-                    return@withLock
+                    return@holding
                 }
                 val preview = live.start()
                 val newRecorder = PcmRecorder(
@@ -137,10 +148,10 @@ internal class Recorder(
                     // Idle first: a failing database write must not leave the screen saying it is starting.
                     mutableState.value = RecordingState.Idle
                     pipeline.markFailed(id, e.message ?: "The recording could not start")
-                    return@withLock
+                    return@holding
                 }
                 recorder = newRecorder
-                recordingNoteId = id
+                recordLock.activeId = id
                 synchronized(this@Recorder) {
                     mutableState.value = RecordingState.Recording(id, now, mode)
                     stopNow = stopRequested
@@ -163,12 +174,12 @@ internal class Recorder(
 
     /** Stops the recording, or only the recording of note [onlyId] when given. */
     private suspend fun finish(onlyId: String? = null) {
-        recordLock.withLock {
+        recordLock.holding { activeId ->
             val active = recorder ?: return
-            val id = recordingNoteId ?: return
+            val id = activeId ?: return
             if (onlyId != null && onlyId != id) return
             recorder = null
-            recordingNoteId = null
+            recordLock.activeId = null
             val withTags = tagAfterStop
             tagAfterStop = false
             try {

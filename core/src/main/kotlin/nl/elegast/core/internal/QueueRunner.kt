@@ -12,18 +12,17 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Encodes and transcribes the waiting notes, after putting back in order what an earlier process left behind, and then
- * applies the audio limits. [queueLock] is second in the lock order: [holdingRecording] takes the recording lock, which
- * comes before it, and the speech engine's model lock comes after it.
+ * applies the audio limits. [queueLock] is second in the lock order: [recordLock] comes before it, and the speech
+ * engine's model lock comes after it.
  */
 internal class QueueRunner(
     private val context: Context,
+    private val recordLock: RecordLock,
     private val scope: CoroutineScope,
     private val pipeline: NotePipeline,
     private val speech: SpeechEngine,
     private val settings: SettingsStore,
     private val live: LiveTranscript,
-    /** Runs a block with the recording lock held, giving it the id of the note being recorded, if any. */
-    private val holdingRecording: suspend (suspend (activeId: String?) -> Unit) -> Unit,
 ) {
     private val queueLock = Mutex()
     private val retentionLock = Mutex()
@@ -57,7 +56,7 @@ internal class QueueRunner(
      * meanwhile is either not there yet or known as the active one, and the queue lock, so no transcription of this
      * process is mistaken for a dead one.
      */
-    private suspend fun recoverAfterRestart() = holdingRecording { activeId ->
+    private suspend fun recoverAfterRestart() = recordLock.holding { activeId ->
         queueLock.withLock {
             if (!recovered) {
                 pipeline.recover(activeId)
