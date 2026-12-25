@@ -172,6 +172,9 @@ internal interface NoteDao {
     )
     suspend fun keptAudio(): List<KeptAudio>
 
+    @Query("SELECT DISTINCT language FROM notes WHERE language IS NOT NULL ORDER BY language")
+    fun observeLanguages(): Flow<List<String>>
+
     @Query("SELECT audio_path FROM notes WHERE audio_path IS NOT NULL")
     fun observeAudioPaths(): Flow<List<String>>
 

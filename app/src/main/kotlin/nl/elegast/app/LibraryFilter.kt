@@ -8,7 +8,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
-import nl.elegast.core.NoteSummary
 
 /** What the filter menu of the library holds. Every part is optional. */
 data class LibraryFilter(
@@ -23,15 +22,13 @@ data class LibraryFilter(
     val activeCount: Int
         get() = listOf(tagIds.isNotEmpty(), from != null || to != null, mode != null, language != null).count { it }
 
-    /** The part of the filter the core can apply. The language is applied by [matches]. */
     fun toCore(zone: ZoneId): NoteFilter = NoteFilter(
         fromMillis = from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(),
         toMillis = to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()?.minus(1),
         mode = mode,
         tagIds = tagIds,
+        language = language,
     )
-
-    fun matches(note: NoteSummary): Boolean = language == null || note.language == language
 }
 
 /** The native name of a language code, for example `nl` becomes Nederlands. */

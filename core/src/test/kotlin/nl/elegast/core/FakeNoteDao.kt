@@ -56,6 +56,8 @@ internal class FakeNoteDao : NoteDao {
 
     override fun observeAudioPaths(): Flow<List<String>> = throw UnsupportedOperationException()
 
+    override fun observeLanguages(): Flow<List<String>> = throw UnsupportedOperationException()
+
     override fun observeSegments(noteId: String): Flow<List<SegmentEntity>> = throw UnsupportedOperationException()
 
     override suspend fun getSegments(noteId: String): List<SegmentEntity> = segments.filter { it.noteId == noteId }.sortedBy { it.index }

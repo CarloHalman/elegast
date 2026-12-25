@@ -74,4 +74,11 @@ class SearchQueryTest {
         assertTrue(built.sql.contains("AND mode = ? AND id IN (SELECT note_id FROM note_tags"))
         assertEquals(listOf<Any>("\"hello*\"", "quick", "t1"), built.args)
     }
+
+    @Test
+    fun languageFilterMatchesTheCodeOnly() {
+        val built = SearchQuery.notes("", NoteFilter(language = "nl"))
+        assertEquals("SELECT * FROM notes WHERE language = ? ORDER BY created_at DESC", built.sql)
+        assertEquals(listOf<Any>("nl"), built.args)
+    }
 }

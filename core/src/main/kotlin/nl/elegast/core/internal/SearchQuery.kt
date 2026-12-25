@@ -12,7 +12,7 @@ internal object SearchQuery {
     fun matchTerms(query: String): List<String> =
         Regex("[\\p{L}\\p{N}]+").findAll(query).map { "\"${it.value}*\"" }.toList()
 
-    /** The SQL for the note list: newest first, narrowed by the words, the date range, the mode and the tags. */
+    /** The SQL for the note list: newest first, narrowed by the words, the date range, the mode, the tags and the language. */
     fun notes(query: String, filter: NoteFilter): BuiltQuery {
         val where = ArrayList<String>()
         val args = ArrayList<Any>()
@@ -36,6 +36,10 @@ internal object SearchQuery {
         if (filter.tagIds.isNotEmpty()) {
             where.add("id IN (SELECT note_id FROM note_tags WHERE tag_id IN (${filter.tagIds.joinToString(",") { "?" }}))")
             args.addAll(filter.tagIds)
+        }
+        filter.language?.let {
+            where.add("language = ?")
+            args.add(it)
         }
         val clause = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
         return BuiltQuery("SELECT * FROM notes$clause ORDER BY created_at DESC", args)

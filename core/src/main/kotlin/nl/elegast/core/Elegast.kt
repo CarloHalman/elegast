@@ -40,6 +40,9 @@ interface Elegast {
 
     fun note(id: String): Flow<Note?>
 
+    /** The language codes of all notes, sorted, each once. */
+    fun languages(): Flow<List<String>>
+
     /** Puts a failed note back in the transcription queue. */
     fun retry(id: String)
 
@@ -171,12 +174,17 @@ data class Settings(
     val keepNoAudio: Boolean = false,
 )
 
-/** Date range in epoch milliseconds, both ends inclusive and optional, an optional mode and tags: a note matches when it has any of them. */
+/**
+ * Date range in epoch milliseconds, both ends inclusive and optional, an optional mode, tags (a note matches when it
+ * has any of them) and an optional language.
+ */
 data class NoteFilter(
     val fromMillis: Long? = null,
     val toMillis: Long? = null,
     val mode: NoteMode? = null,
     val tagIds: Set<String> = emptySet(),
+    /** A language code such as `en`. */
+    val language: String? = null,
 )
 
 data class NoteSummary(

@@ -120,6 +120,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
             note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id])
         }
 
+    override fun languages(): Flow<List<String>> = dao.observeLanguages()
+
     /**
      * Holds the recording lock, so the restart recovery never sees a deleted row whose files are still there, and the
      * note being recorded is known and left out.

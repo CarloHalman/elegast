@@ -3,26 +3,17 @@ package nl.elegast.app
 import java.time.LocalDate
 import java.time.ZoneId
 import nl.elegast.core.NoteMode
-import nl.elegast.core.NoteStatus
-import nl.elegast.core.NoteSummary
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryFilterTest {
     private val zone = ZoneId.of("Europe/Amsterdam")
 
-    private fun note(language: String?, created: Long = 0) =
-        NoteSummary("id", "t", created, 3600, 1000, NoteMode.QUICK, language, NoteStatus.DONE, null)
-
     @Test
     fun anEmptyFilterHasNothingActive() {
         val f = LibraryFilter()
         assertEquals(0, f.activeCount)
-        assertTrue(f.matches(note("en")))
-        assertTrue(f.matches(note(null)))
     }
 
     @Test
@@ -56,11 +47,8 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun languageFiltersTheList() {
-        val f = LibraryFilter(language = "nl")
-        assertTrue(f.matches(note("nl")))
-        assertFalse(f.matches(note("en")))
-        assertFalse(f.matches(note(null)))
+    fun languageGoesToTheCore() {
+        assertEquals("nl", LibraryFilter(language = "nl").toCore(zone).language)
     }
 
     @Test

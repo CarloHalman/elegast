@@ -80,11 +80,9 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
     var confirmDelete by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     val allTags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val everyNote by remember { elegast.notes() }.collectAsStateWithLifecycle(emptyList())
     val coreFilter: NoteFilter = remember(filter) { filter.toCore(zone) }
-    val found by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle(emptyList())
-    val notes = remember(found, filter) { found.filter(filter::matches) }
-    val languages = remember(everyNote) { everyNote.mapNotNull { it.language }.distinct().sorted() }
+    val notes by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle(emptyList())
+    val languages by remember { elegast.languages() }.collectAsStateWithLifecycle(emptyList())
     val selecting = selected.isNotEmpty()
     // A note that is deleted or filtered away can no longer be selected, so a selection never holds hidden notes.
     LaunchedEffect(notes) {
