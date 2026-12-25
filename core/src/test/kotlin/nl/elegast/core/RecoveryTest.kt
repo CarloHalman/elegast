@@ -3,11 +3,13 @@ package nl.elegast.core
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** What a new process finds after the old one was killed while recording or transcribing. */
 class RecoveryTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun aCutOffRecordingIsQueuedWithItsAudio() = runBlocking {

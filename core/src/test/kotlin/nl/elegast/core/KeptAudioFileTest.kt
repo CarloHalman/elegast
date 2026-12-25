@@ -4,11 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** The kept audio file is only used once it is complete. */
 class KeptAudioFileTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun aGoodOpusFileBecomesTheAudio() = runBlocking {

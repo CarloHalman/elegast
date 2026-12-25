@@ -17,10 +17,14 @@ import org.junit.Test
 
 class TagStepTest {
     private val saved = ArrayList<Triple<String, List<String>, List<String>>>()
+    private val savedOnce = CountDownLatch(1)
     private val executor = Executors.newSingleThreadExecutor()
     private val io = executor.asCoroutineDispatcher()
     private val engineScope = CoroutineScope(SupervisorJob())
-    private val step = TagStep(engineScope, { id, words, picked -> synchronized(saved) { saved.add(Triple(id, words, picked)) } }, io)
+    private val step = TagStep(engineScope, { id, words, picked ->
+        synchronized(saved) { saved.add(Triple(id, words, picked)) }
+        savedOnce.countDown()
+    }, io)
 
     @Test
     fun typedAndPickedTagsAreSavedAndTheStepCloses() = runBlocking {
@@ -45,8 +49,7 @@ class TagStepTest {
         busy.countDown()
         save.join()
 
-        val deadline = System.currentTimeMillis() + 5_000
-        while (synchronized(saved) { saved.isEmpty() } && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(savedOnce.await(5, TimeUnit.SECONDS))
         assertEquals(listOf(Triple("n1", listOf("work"), emptyList<String>())), synchronized(saved) { saved.toList() })
     }
 

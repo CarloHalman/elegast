@@ -10,6 +10,7 @@ import nl.elegast.core.internal.NoteEntity
 import nl.elegast.core.internal.NotePipeline
 import nl.elegast.core.internal.TranscriptResult
 import nl.elegast.core.internal.Word
+import org.junit.rules.ExternalResource
 
 /** Pretends to be the system codecs: an "Opus" file is the PCM behind an Ogg marker. Each step can be replaced. */
 internal class FakeCodec : AudioCodec {
@@ -32,12 +33,12 @@ internal class FakeCodec : AudioCodec {
     }
 }
 
-/** A pipeline over the fake database and a temporary folder. */
+/** A pipeline over the fake database and a temporary folder. As a test rule it deletes the folder after each test. */
 internal class PipelineFixture(
     val dao: FakeNoteDao = FakeNoteDao(),
     val root: File = Files.createTempDirectory("elegast-test").toFile(),
     val codec: FakeCodec = FakeCodec(),
-) {
+) : ExternalResource() {
     val recordings = File(root, "recordings").also { it.mkdirs() }
     val cache = File(root, "cache").also { it.mkdirs() }
     var now = NOW
@@ -79,6 +80,10 @@ internal class PipelineFixture(
     }
 
     fun status(id: String): String = dao.note(id).status
+
+    override fun after() {
+        root.deleteRecursively()
+    }
 
     companion object {
         // 2026-12-25T13:07:33Z

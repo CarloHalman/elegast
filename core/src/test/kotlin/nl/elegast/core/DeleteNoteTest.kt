@@ -4,11 +4,13 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Rule
 import org.junit.Test
 
 /** Deleting a note removes its files. A file left behind would come back as a note at the next start. */
 class DeleteNoteTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun deleteRemovesEveryFileOfTheNoteAndNothingElse() = runBlocking {

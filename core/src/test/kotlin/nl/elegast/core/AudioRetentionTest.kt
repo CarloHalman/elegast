@@ -4,11 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** Audio retention and keep no audio delete only audio, and only of notes whose text is saved. */
 class AudioRetentionTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun keepNoAudioWaitsUntilTheTranscriptIsSaved() = runBlocking {

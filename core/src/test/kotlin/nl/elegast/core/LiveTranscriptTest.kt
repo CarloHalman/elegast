@@ -19,11 +19,16 @@ import nl.elegast.core.internal.SpeechCutter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** The live transcript is a preview: it shows what was said, and nothing about the note depends on it. */
 class LiveTranscriptTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     /** 50 ms of sound, the block the recorder hands over. */
     private val block = ShortArray(800) { (it % 50).toShort() }
@@ -119,14 +124,19 @@ class LiveTranscriptTest {
     @Test
     fun aReadingThatFallsBehindNeverHoldsUpTheRecorder() {
         val gate = CompletableDeferred<Unit>()
+        val reading = CompletableDeferred<Unit>()
         val cutter = FakeCutter((1..1000).associateWith { it to 1 })
-        val live = LiveTranscript(scope, { cutter }, { gate.await(); "words" }, bufferBlocks = 4)
+        val live = LiveTranscript(scope, { cutter }, {
+            reading.complete(Unit)
+            gate.await()
+            "words"
+        }, bufferBlocks = 4)
         val session = live.start()
+        feed(session, 1)
+        runBlocking { withTimeout(5_000) { reading.await() } }
 
-        val started = System.nanoTime()
+        // The reading is held up the whole time: getting past this line shows that offering never waits for it.
         feed(session, 2_000)
-        val tookMs = (System.nanoTime() - started) / 1_000_000
-        assertTrue("offering took $tookMs ms", tookMs < 2_000)
 
         gate.complete(Unit)
         runBlocking { withTimeout(5_000) { cutter.closed.await() } }
@@ -138,7 +148,8 @@ class LiveTranscriptTest {
     fun aReadingThatEndsAfterTheStopAddsNothing() {
         val gate = CompletableDeferred<Unit>()
         val reading = CompletableDeferred<Unit>()
-        val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, {
+        val first = FakeCutter(mapOf(1 to (0 to 1)))
+        val live = LiveTranscript(scope, { if (first.windows == 0) first else FakeCutter(emptyMap()) }, {
             reading.complete(Unit)
             // Like the native reading, it cannot be stopped half way.
             withContext(NonCancellable) { gate.await() }
@@ -150,14 +161,15 @@ class LiveTranscriptTest {
         live.stop()
         live.start()
         gate.complete(Unit)
-        Thread.sleep(100)
+        // The old session closes its detector only after the late reading came back and was offered.
+        runBlocking { withTimeout(5_000) { first.closed.await() } }
 
         assertEquals("", live.text.value)
     }
 
     @Test
     fun aFailingPreviewDoesNotTouchTheRecordingOrTheNote() = runBlocking {
-        val f = PipelineFixture()
+        val f = PipelineFixture(root = tmp.root)
         val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0)
         val cutter = FakeCutter(mapOf(1 to (0 to 1)))
         val live = LiveTranscript(scope, { cutter }, { throw IllegalStateException("The model could not be loaded") })

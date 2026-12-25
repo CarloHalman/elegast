@@ -4,11 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** What is kept when the recorder stops. */
 class RecordingStopTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun onlyAnEmptyRecordingIsDropped() = runBlocking {

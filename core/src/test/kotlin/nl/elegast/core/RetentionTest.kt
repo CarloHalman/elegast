@@ -1,14 +1,18 @@
 package nl.elegast.core
 
 import java.io.File
-import java.nio.file.Files
 import java.time.ZoneId
 import nl.elegast.core.internal.AudioFile
 import nl.elegast.core.internal.Retention
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class RetentionTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private fun file(id: String, day: Int, size: Long, deletable: Boolean = true) = AudioFile(id, day * 86_400_000L, size, deletable)
 
     private val files = listOf(file("c", 3, 100), file("a", 1, 100), file("d", 4, 100), file("b", 2, 100))
@@ -76,7 +80,7 @@ class RetentionTest {
 
     @Test
     fun theAudioInUseIsTheSizeOfTheKeptFilesTogether() {
-        val dir = Files.createTempDirectory("elegast-audio").toFile()
+        val dir = tmp.root
         val ogg = File(dir, "n1.ogg").also { it.writeBytes(ByteArray(3_000)) }
         val wav = File(dir, "n2.wav").also { it.writeBytes(ByteArray(44 + 1_000)) }
         val lost = File(dir, "n3.ogg")

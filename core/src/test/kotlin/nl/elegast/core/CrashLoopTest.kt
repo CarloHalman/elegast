@@ -3,11 +3,13 @@ package nl.elegast.core
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** A note whose transcription takes the whole app down must not do that at every start. */
 class CrashLoopTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun aNoteThatKeepsStoppingTheAppEndsUpFailedAndRetryable() = runBlocking {

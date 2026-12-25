@@ -4,11 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** A power loss can undo the last database writes while the audio files are already on disk. */
 class OrphanRecoveryTest {
-    private val f = PipelineFixture()
+    @get:Rule
+    internal val f = PipelineFixture()
 
     @Test
     fun aRecordingWhoseRowWasLostBecomesANoteAgain() = runBlocking {
