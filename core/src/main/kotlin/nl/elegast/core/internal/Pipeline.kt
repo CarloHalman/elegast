@@ -13,9 +13,6 @@ import kotlinx.coroutines.withContext
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 
-/** The value of [NoteStatus] in the database. */
-internal val NoteStatus.id: String get() = name.lowercase()
-
 /** Encoding and decoding of the kept audio: the system codecs in the app, a fake in the tests. */
 internal interface AudioCodec {
     /** Compresses a 16 kHz mono PCM file to Opus in an Ogg file. */
@@ -291,6 +288,8 @@ internal class NotePipeline(
             dao.clearPcmPath(id)
         }
     }
+
+    suspend fun markFailed(id: String, error: String) = dao.setStatus(id, NoteStatus.FAILED.id, error)
 
     /** Puts a failed note back in the queue. True when it was failed. */
     suspend fun retry(id: String): Boolean = dao.retryFailed(id) > 0

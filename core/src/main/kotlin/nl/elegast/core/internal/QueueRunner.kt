@@ -1,0 +1,126 @@
+package nl.elegast.core.internal
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Encodes and transcribes the waiting notes, after putting back in order what an earlier process left behind, and then
+ * applies the audio limits. [queueLock] is second in the lock order: [holdingRecording] takes the recording lock, which
+ * comes before it, and the speech engine's model lock comes after it.
+ */
+internal class QueueRunner(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val pipeline: NotePipeline,
+    private val speech: SpeechEngine,
+    private val settings: SettingsStore,
+    private val live: LiveTranscript,
+    /** Runs a block with the recording lock held, giving it the id of the note being recorded, if any. */
+    private val holdingRecording: suspend (suspend (activeId: String?) -> Unit) -> Unit,
+) {
+    private val queueLock = Mutex()
+    private val retentionLock = Mutex()
+
+    /** True once the notes an earlier process left behind are put back in order. Changed with the queue lock held. */
+    @Volatile
+    private var recovered = false
+
+    private val mutablePaused = MutableStateFlow(false)
+
+    /**
+     * True once Android ended the time for background work (the data sync limit of Android 15). The note being read goes
+     * back to the queue and the queue waits until the user starts something: a recording, a retry or a model download.
+     */
+    val paused: StateFlow<Boolean> = mutablePaused
+
+    fun pause() {
+        mutablePaused.value = true
+    }
+
+    fun resume() {
+        mutablePaused.value = false
+    }
+
+    fun kick() {
+        scope.launch { run() }
+    }
+
+    /**
+     * Runs once per process, before the first queue run. It holds the recording lock, so a recording that starts
+     * meanwhile is either not there yet or known as the active one, and the queue lock, so no transcription of this
+     * process is mistaken for a dead one.
+     */
+    private suspend fun recoverAfterRestart() = holdingRecording { activeId ->
+        queueLock.withLock {
+            if (!recovered) {
+                pipeline.recover(activeId)
+                recovered = true
+            }
+        }
+    }
+
+    /**
+     * Recovers once, then encodes and transcribes the waiting notes. A failure, such as a full storage, is logged and
+     * the whole run, recovery included, is tried again at the next kick: a stop, retry, delete, model download or start.
+     */
+    private suspend fun run() {
+        try {
+            if (!recovered) recoverAfterRestart()
+            queueLock.withLock {
+                try {
+                    if (!paused.value && (pipeline.needsEncoding() || (speech.ready() && pipeline.nextPending() != null))) {
+                        RecordingService.ensureRunning(context)
+                    }
+                    // A note stopped while another one is read is encoded before it is read too.
+                    while (true) {
+                        pipeline.encodeAll()
+                        if (!speech.ready() || paused.value) break
+                        val note = pipeline.nextPending() ?: break
+                        pipeline.transcribe(note, settings.value.keepNoAudio) { pcm ->
+                            speech.transcribe(pcm) { if (paused.value) throw TranscriptionStopped("Android paused the background work") }
+                        }
+                    }
+                } finally {
+                    // A running live transcript keeps the model; the queue run after the recording stops releases it.
+                    if (!live.running) speech.release()
+                }
+            }
+            cleanupAudio()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TranscriptionStopped) {
+            // The note waits in the queue for the model.
+        } catch (e: Exception) {
+            Log.w(TAG, "The queue stopped and runs again at the next kick", e)
+        }
+    }
+
+    /** Lets go of the model once nothing reads with it, such as after a spoken tag. */
+    fun releaseWhenIdle() {
+        scope.launch { queueLock.withLock { if (!live.running) speech.release() } }
+    }
+
+    fun retry(id: String) {
+        resume()
+        scope.launch {
+            if (pipeline.retry(id)) kick()
+        }
+    }
+
+    /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
+    suspend fun cleanupAudio() = retentionLock.withLock {
+        val limits = settings.value
+        pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
+    }
+
+    private companion object {
+        const val TAG = "Elegast"
+    }
+}

@@ -20,8 +20,31 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import nl.elegast.core.ModelState
 import nl.elegast.core.R
 import nl.elegast.core.RecordingState
+
+/**
+ * What the foreground service shows: it keeps running while any of this is going on. Queued notes count only while a
+ * model is there or on its way: without one they wait in the database, and a service kept for them would run for days
+ * until the system stops it, which can also block the next recording from starting.
+ */
+internal data class HostStatus(
+    val recording: RecordingState,
+    val queued: Int,
+    val model: ModelState,
+    /** Android ended the time for background work: queued notes and the model wait, a recording still runs. */
+    val paused: Boolean = false,
+) {
+    private val modelBusy get() = model is ModelState.Downloading || model is ModelState.Unpacking
+
+    val busy: Boolean
+        get() = recording != RecordingState.Idle || (!paused && (modelBusy || (queued > 0 && model is ModelState.Ready)))
+
+    /** A recording holds the microphone type whatever else runs: without it the microphone records silence once the screen is off. */
+    val foregroundType: Int
+        get() = if (recording != RecordingState.Idle) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+}
 
 /**
  * Keeps the app in the foreground while it records, transcribes or fetches the model, and stops itself when that is
