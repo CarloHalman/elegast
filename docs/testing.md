@@ -4,7 +4,7 @@
 ./test.sh
 ```
 
-It runs the unit tests (`gradle test`). They are plain JVM tests: no phone or emulator is needed.
+It runs the unit tests (`gradle test`). They are JVM tests: no phone or emulator is needed.
 
 ## On a machine with a JDK and the Android SDK
 
@@ -19,3 +19,11 @@ It copies the files that git knows into a container through stdin, runs the test
 It fails when a test fails, when a file cannot be read for the copy, and when Gradle passes without running a single test. The last line before the result counts the test runs over all variants, so a test that runs for debug and release counts twice.
 
 The first run downloads the image parts, the Gradle plugins, the libraries and the speech engine, so it takes a few minutes. Later runs reuse the image and download the libraries again. Set `DOCKER_HOST` when Docker does not sit on the default socket.
+
+## Screen tests
+
+The tests in `app/src/test/kotlin/nl/elegast/app/screens` start the real screens and the real activity on the JVM with Robolectric and the Compose test rules. They give the app an in memory `Elegast` (`FakeElegast`), so the speech engine is never loaded. They need the debug app, which holds the test activity of the Compose rules.
+
+Robolectric needs a copy of the Android framework (`android-all`, about 220 MB). It downloads it from Maven Central at the first test run and keeps it in `~/.m2`. So these tests need network access once per machine. In the Docker run the container is removed afterwards, so each run downloads it again, as it already does for the Gradle libraries. The test JVM gets 1 GB of heap and runs one fork.
+
+To run only them: `./gradlew :app:testDebugUnitTest --tests 'nl.elegast.app.screens.*'`.
