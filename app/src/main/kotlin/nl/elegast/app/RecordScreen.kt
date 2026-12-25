@@ -139,7 +139,6 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val toggle = rememberRecordToggle(elegast)
-    val p = LocalPalette.current
     val step = prompt
 
     Box(Modifier.fillMaxSize()) {

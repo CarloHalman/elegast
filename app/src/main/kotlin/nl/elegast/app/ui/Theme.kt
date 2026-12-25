@@ -48,7 +48,6 @@ class Metrics(val density: Float, val box: Dp, val button: Dp, val part: Dp) {
     fun d(value: Int): Dp = (value * density).dp
 
     val boxShape get() = RoundedCornerShape(box)
-    val buttonShape get() = RoundedCornerShape(button)
     val partShape get() = RoundedCornerShape(part)
 }
 

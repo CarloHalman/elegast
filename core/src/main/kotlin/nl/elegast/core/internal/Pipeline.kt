@@ -258,9 +258,9 @@ internal class NotePipeline(
         }
     }
 
-    /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
     private fun decodedFile(id: String) = File(cacheDir, "$DECODED_PREFIX$id.pcm")
 
+    /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
     private fun decodeKeptAudio(note: NoteEntity): File? {
         val audio = note.audioPath?.let(::File)?.takeIf { it.isFile } ?: return null
         val target = decodedFile(note.id)

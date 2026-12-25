@@ -222,7 +222,6 @@ data class ShareExport(
     val uri: String?,
     val mimeType: String,
     val fileName: String,
-    val notesExported: Int,
     val errors: List<String>,
 )
 

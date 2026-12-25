@@ -52,7 +52,7 @@ internal class ShareExporter(private val context: Context) {
     suspend fun export(notes: List<Note>): ShareExport = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val file = ShareBundle.build(notes, now, TimeZone.getDefault().getOffset(now) / 1000)
-            ?: return@withContext ShareExport(null, "text/markdown", "", 0, listOf("There are no notes to export"))
+            ?: return@withContext ShareExport(null, "text/markdown", "", listOf("There are no notes to export"))
         try {
             val folder = File(context.cacheDir, FOLDER)
             folder.deleteRecursively()
@@ -60,9 +60,9 @@ internal class ShareExporter(private val context: Context) {
             val target = File(folder, file.name)
             target.writeBytes(file.bytes)
             val uri = FileProvider.getUriForFile(context, authority(context), target)
-            ShareExport(uri.toString(), file.mimeType, file.name, notes.size, emptyList())
+            ShareExport(uri.toString(), file.mimeType, file.name, emptyList())
         } catch (e: Exception) {
-            ShareExport(null, file.mimeType, file.name, 0, listOf(e.message ?: e.javaClass.simpleName))
+            ShareExport(null, file.mimeType, file.name, listOf(e.message ?: e.javaClass.simpleName))
         }
     }
 
