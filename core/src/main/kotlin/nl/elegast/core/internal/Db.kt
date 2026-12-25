@@ -177,8 +177,9 @@ internal interface NoteDao {
     @Query("UPDATE notes SET pcm_path = NULL WHERE id = :id")
     suspend fun clearPcmPath(id: String)
 
+    /** Zero when the note is gone. */
     @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL, attempts = 0 WHERE id = :id")
-    suspend fun markDone(id: String, language: String?, title: String)
+    suspend fun markDone(id: String, language: String?, title: String): Int
 
     @Query("DELETE FROM segments WHERE note_id = :id")
     suspend fun deleteSegments(id: String)
@@ -198,11 +199,16 @@ internal interface NoteDao {
     @Query("SELECT * FROM notes WHERE pcm_path IS NOT NULL AND audio_path IS NULL AND status != 'recording'")
     suspend fun needingEncoding(): List<NoteEntity>
 
+    /**
+     * Saves nothing and gives false when the note was deleted while it was read. One transaction, as the delete is, so
+     * the two never mix: either the delete comes later and removes the text, or the note is gone and no text is saved.
+     */
     @Transaction
-    suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>) {
+    suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
+        if (markDone(id, language, title) == 0) return false
         deleteSegments(id)
         insertSegments(segments)
-        markDone(id, language, title)
+        return true
     }
 }
 

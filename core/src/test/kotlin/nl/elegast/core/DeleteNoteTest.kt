@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -29,5 +30,20 @@ class DeleteNoteTest {
         assertFalse(File(f.cache, "decoded-n1.pcm").exists())
         assertFalse(File(f.cache, "share").exists())
         assertEquals(setOf("n2"), f.dao.notes.keys)
+    }
+
+    @Test
+    fun aNoteDeletedWhileItIsReadGetsNoText() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) {
+            f.pipeline.delete(listOf("n1"))
+            PipelineFixture.SPEECH
+        }
+
+        assertEquals(emptySet<String>(), f.dao.notes.keys)
+        assertTrue(f.dao.segments.isEmpty())
+        assertEquals(emptyList<String>(), f.recordings.list()!!.toList())
+        assertFalse(f.dao.saveTranscript("n1", "en", "Buy milk", emptyList()))
     }
 }

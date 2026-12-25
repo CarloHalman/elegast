@@ -232,8 +232,9 @@ internal class NotePipeline(
                 SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = null, paragraphBreak = true, text = paragraph.text)
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
-            dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)
-            dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
+            if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
+                dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
+            }
         } catch (e: CancellationException) {
             dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             throw e

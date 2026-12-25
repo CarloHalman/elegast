@@ -85,9 +85,8 @@ internal class FakeNoteDao : NoteDao {
         update(id) { it.copy(pcmPath = null) }
     }
 
-    override suspend fun markDone(id: String, language: String?, title: String) {
+    override suspend fun markDone(id: String, language: String?, title: String): Int =
         update(id) { it.copy(language = language, title = title, status = "done", error = null, attempts = 0) }
-    }
 
     override suspend fun deleteSegments(id: String) {
         segments.removeAll { it.noteId == id }
@@ -105,11 +104,11 @@ internal class FakeNoteDao : NoteDao {
         notes.values.filter { it.pcmPath != null && it.audioPath == null && it.status != "recording" }
 
     /** Like the Room transaction: nothing of it stays when a step fails. */
-    override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>) {
+    override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
         val notesBefore = LinkedHashMap(notes)
         val segmentsBefore = ArrayList(this.segments)
         try {
-            super.saveTranscript(id, language, title, segments)
+            return super.saveTranscript(id, language, title, segments)
         } catch (e: Throwable) {
             notes.clear()
             notes.putAll(notesBefore)
