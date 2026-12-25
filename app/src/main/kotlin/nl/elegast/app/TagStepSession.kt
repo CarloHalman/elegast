@@ -3,6 +3,7 @@ package nl.elegast.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 
 /** What the tag step hands to the core: the typed words and the tags that were ticked. */
@@ -21,6 +22,9 @@ class TagStepSession(startMs: Long, private val autoCloseMs: Long = AUTO_CLOSE_M
     val picked = mutableStateListOf<String>()
     private var lastTouchMs = startMs
     private var taken = false
+
+    /** The session as plain values that survive a rotation and the app being stopped in the background. */
+    fun toSaved(): List<Any> = listOf(typed, ArrayList(picked), lastTouchMs, taken)
 
     fun touch(nowMs: Long) {
         lastTouchMs = nowMs
@@ -58,5 +62,15 @@ class TagStepSession(startMs: Long, private val autoCloseMs: Long = AUTO_CLOSE_M
 
     companion object {
         const val AUTO_CLOSE_MS = 5000L
+
+        /** Gives back a session from [toSaved]. */
+        fun fromSaved(saved: List<Any?>, autoCloseMs: Long = AUTO_CLOSE_MS): TagStepSession =
+            TagStepSession(saved[2] as Long, autoCloseMs).apply {
+                typed = saved[0] as String
+                picked.addAll((saved[1] as List<*>).filterIsInstance<String>())
+                taken = saved[3] as Boolean
+            }
+
+        val Saver = listSaver<TagStepSession, Any>(save = { it.toSaved() }, restore = { fromSaved(it) })
     }
 }

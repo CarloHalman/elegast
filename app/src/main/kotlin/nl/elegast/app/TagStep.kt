@@ -1,6 +1,7 @@
 package nl.elegast.app
 
 import android.Manifest
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,7 +75,8 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val session = remember { TagStepSession(System.currentTimeMillis()) }
+    val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(System.currentTimeMillis()) }
+    val activity = LocalContext.current as? Activity
     var secondsLeft by remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
     var speaking by remember { mutableStateOf(Speaking.IDLE) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -85,11 +89,14 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     }
 
     // The screen can be removed from outside, for example when a new note starts. Whatever was entered is still saved.
+    // A rotation or theme switch rebuilds the screen with the same session, so nothing is saved then.
     DisposableEffect(Unit) {
         onDispose {
             elegast.cancelTagClip()
-            val result = session.take()
-            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+            if (activity?.isChangingConfigurations != true) {
+                val result = session.take()
+                if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+            }
         }
     }
 

@@ -72,4 +72,27 @@ class TagStepSessionTest {
         assertTrue(TagStepResult("  ", emptyList()).isEmpty)
         assertFalse(TagStepResult("", listOf("t")).isEmpty)
     }
+
+    @Test
+    fun aRotationKeepsTheEntryAndTheCountdown() {
+        val s = TagStepSession(startMs = 0)
+        s.type("kitch", 1_000)
+        s.toggle("t2", 2_000)
+
+        val restored = TagStepSession.fromSaved(s.toSaved())
+
+        assertEquals("kitch", restored.typed)
+        assertEquals(listOf("t2"), restored.picked.toList())
+        assertEquals(s.remainingMs(4_000), restored.remainingMs(4_000))
+        assertEquals(TagStepResult("kitch", listOf("t2")), restored.take())
+    }
+
+    @Test
+    fun aRotationAfterTheSaveDoesNotSaveAgain() {
+        val s = TagStepSession(startMs = 0)
+        s.type("home", 0)
+        s.take()
+
+        assertNull(TagStepSession.fromSaved(s.toSaved()).take())
+    }
 }
