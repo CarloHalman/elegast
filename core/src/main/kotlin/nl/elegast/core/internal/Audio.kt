@@ -23,8 +23,11 @@ internal object AudioConfig {
     const val OPUS_BITRATE = 24_000
 }
 
-/** Records the microphone as 16 kHz mono 16 bit PCM into a file, on its own thread. */
-internal class PcmRecorder(private val file: File) {
+/**
+ * Records the microphone as 16 kHz mono 16 bit PCM into a file, on its own thread. [onFailure] runs on that thread when
+ * the microphone or the file fails before [stop].
+ */
+internal class PcmRecorder(private val file: File, private val onFailure: () -> Unit = {}) {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
 
@@ -75,6 +78,7 @@ internal class PcmRecorder(private val file: File) {
             }
         } catch (e: Throwable) {
             failure = e
+            if (recording) onFailure()
         }
     }
 

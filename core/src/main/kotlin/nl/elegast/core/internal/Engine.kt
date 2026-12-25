@@ -128,9 +128,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
             tagStep.close()
+            stopRequested = false
+            tagAfterStop = false
         }
-        stopRequested = false
-        tagAfterStop = false
         return try {
             ContextCompat.startForegroundService(context, RecordingService.recordIntent(context))
             StartResult.STARTED
@@ -140,14 +140,24 @@ internal class Engine private constructor(private val context: Context) : Elegas
         }
     }
 
-    /** Called by the service once it is in the foreground. */
+    /**
+     * Called by the service once it is in the foreground. When the microphone or the storage fails during the recording,
+     * the recording stops by itself, so what was recorded is saved and the screen no longer says it is recording.
+     */
     fun beginRecording() {
         scope.launch {
+            var stopNow = false
             recordLock.withLock {
+                if (recorder != null) return@withLock
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
-                val pcm = pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000)
-                val newRecorder = PcmRecorder(pcm)
+                val pcm = try {
+                    pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000)
+                } catch (e: Exception) {
+                    mutableRecording.value = RecordingState.Idle
+                    return@withLock
+                }
+                val newRecorder = PcmRecorder(pcm) { scope.launch { finishRecording(onlyId = id) } }
                 try {
                     newRecorder.start()
                 } catch (e: Throwable) {
@@ -158,32 +168,44 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 }
                 recorder = newRecorder
                 recordingNoteId = id
-                mutableRecording.value = RecordingState.Recording(id, now)
+                synchronized(this@Engine) {
+                    mutableRecording.value = RecordingState.Recording(id, now)
+                    stopNow = stopRequested
+                }
             }
-            if (stopRequested) stop()
+            if (stopNow) stop()
         }
     }
 
     override fun stop(withTagStep: Boolean) {
-        if (withTagStep) tagAfterStop = true
-        if (mutableRecording.value == RecordingState.Starting) {
-            stopRequested = true
-            return
+        synchronized(this) {
+            if (withTagStep) tagAfterStop = true
+            if (mutableRecording.value == RecordingState.Starting) {
+                stopRequested = true
+                return
+            }
         }
         scope.launch { finishRecording() }
     }
 
-    private suspend fun finishRecording() {
+    /** Stops the recording, or only the recording of note [onlyId] when given. */
+    private suspend fun finishRecording(onlyId: String? = null) {
         recordLock.withLock {
             val active = recorder ?: return
             val id = recordingNoteId ?: return
+            if (onlyId != null && onlyId != id) return
             recorder = null
             recordingNoteId = null
             val withTags = tagAfterStop
             tagAfterStop = false
-            withContext(Dispatchers.IO) { active.stop() }
-            if (pipeline.finishRecording(id, active.failure) && withTags) tagStep.open(id)
-            mutableRecording.value = RecordingState.Idle
+            try {
+                withContext(Dispatchers.IO) { active.stop() }
+                if (pipeline.finishRecording(id, active.failure) && withTags) tagStep.open(id)
+            } catch (e: Exception) {
+                // The row stays in the recording state with its file, and the next start queues it.
+            } finally {
+                mutableRecording.value = RecordingState.Idle
+            }
         }
         kickQueue()
     }
