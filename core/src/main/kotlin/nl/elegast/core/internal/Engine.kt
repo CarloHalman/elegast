@@ -195,7 +195,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         RecordingService.ensureRunning(context)
     }
 
-    override fun deleteModel() = models.delete()
+    override fun deleteModel() = models.delete { deleteFiles -> speech.release(deleteFiles) }
 
     override fun setModelUrl(url: String) = store.setModelUrl(url)
 

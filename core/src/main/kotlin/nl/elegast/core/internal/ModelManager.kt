@@ -66,12 +66,24 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         mutableState.value = if (files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing
     }
 
-    fun delete() {
-        job?.cancel()
-        job = null
-        files.dir.deleteRecursively()
-        partFile.delete()
+    /**
+     * Stops a download or unpack and deletes the model. The state says missing at once, so no new reading loads it. The
+     * files go inside [unloaded], which must run them once the loaded model is let go and with the model lock held: a
+     * reading that loads files while they disappear can stop the app.
+     */
+    fun delete(unloaded: suspend (deleteFiles: () -> Unit) -> Unit) {
+        val running = job
+        running?.cancel()
         mutableState.value = ModelState.Missing
+        job = scope.launch(Dispatchers.IO) {
+            running?.join()
+            // A job that was past its last check when it was cancelled may have said ready.
+            mutableState.value = ModelState.Missing
+            unloaded {
+                files.dir.deleteRecursively()
+                partFile.delete()
+            }
+        }
     }
 
     private fun start(initial: ModelState, block: suspend () -> Unit) {

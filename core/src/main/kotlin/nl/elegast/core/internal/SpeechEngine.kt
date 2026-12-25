@@ -34,8 +34,11 @@ internal interface SpeechEngine {
      */
     suspend fun transcribe(pcm: File, beforeEachPiece: () -> Unit = {}): TranscriptResult
 
-    /** Lets go of the loaded model. The next reading loads it again. */
-    suspend fun release()
+    /**
+     * Lets go of the loaded model. The next reading loads it again. [whileReleased] runs after that with the model lock
+     * still held, so no reading loads the model while it runs.
+     */
+    suspend fun release(whileReleased: () -> Unit = {})
 }
 
 /** The files of the unpacked model that the recogniser needs. The weights file must sit next to the encoder. */
@@ -89,9 +92,10 @@ internal class ParakeetEngine(private val context: Context, private val models: 
         }
     }
 
-    override suspend fun release() = recognizerLock.withLock {
+    override suspend fun release(whileReleased: () -> Unit) = recognizerLock.withLock {
         recognizer?.release()
         recognizer = null
+        whileReleased()
     }
 
     /** Reads one piece of speech: its words, timed from the start of the recording, and its language when the model gives one. */
