@@ -18,6 +18,9 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -53,14 +56,13 @@ internal class PcmRecorder(
     fun start() {
         val minBuffer = AudioRecord.getMinBufferSize(AudioConfig.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minBuffer > 0) { "The microphone does not support 16 kHz mono" }
-        val bufferBytes = maxOf(minBuffer, AudioConfig.SAMPLE_RATE * 2)
-        val audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            AudioConfig.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferBytes,
-        )
+        // The microphone fills this buffer while a write to the file stalls: a stall shorter than it costs no audio.
+        var audioRecord = open(maxOf(minBuffer, BUFFER_BYTES))
+        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+            // A phone that refuses the large buffer still records with a small one.
+            audioRecord.release()
+            audioRecord = open(maxOf(minBuffer, AudioConfig.SAMPLE_RATE * 2))
+        }
         check(audioRecord.state == AudioRecord.STATE_INITIALIZED) { "The microphone could not be opened" }
         audioRecord.startRecording()
         check(audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "The microphone is in use by another app" }
@@ -68,6 +70,10 @@ internal class PcmRecorder(
         recording = true
         thread = Thread({ readLoop(audioRecord) }, "pcm-recorder").also { it.start() }
     }
+
+    @SuppressLint("MissingPermission")
+    private fun open(bufferBytes: Int) =
+        AudioRecord(MediaRecorder.AudioSource.MIC, AudioConfig.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferBytes)
 
     private fun readLoop(audioRecord: AudioRecord) {
         // The live transcript reads speech on the other cores while this thread records: it must always come first.
@@ -106,6 +112,11 @@ internal class PcmRecorder(
         }
         record = null
         return samplesWritten
+    }
+
+    private companion object {
+        /** Eight seconds of 16 kHz mono 16 bit audio. */
+        const val BUFFER_BYTES = 8 * AudioConfig.SAMPLE_RATE * 2
     }
 }
 
@@ -151,32 +162,57 @@ internal object SoundLevel {
 
 /**
  * Writes the recorded PCM blocks to the file. Each block goes to the system at once, so a killed app loses at most the
- * block it was reading. A sync every few seconds puts the audio on the storage, so a power loss costs at most that.
+ * block it was reading. About every 5 seconds a sync puts the audio on the storage, so a power loss costs at most that.
+ * The sync runs on [syncThread]: a slow storage holds up neither the recording thread nor the microphone. A failed sync
+ * fails the next write, so the recording stops as it does when a write fails.
  */
 internal class PcmSink(
     file: File,
     private val syncEveryBytes: Long = SYNC_EVERY_BYTES,
     private val sync: (FileOutputStream) -> Unit = { it.fd.sync() },
+    private val syncThread: Executor = SYNC_THREAD,
 ) : Closeable {
     private val out = FileOutputStream(file)
     private var unsynced = 0L
+    private val syncWaiting = AtomicBoolean(false)
+
+    /** Guarded by [out], so no sync runs on a closed file. */
+    private var closed = false
+
+    @Volatile
+    private var syncFailure: Throwable? = null
 
     fun write(bytes: ByteArray, length: Int) {
+        syncFailure?.let { throw IOException("The recording could not be synced to the storage", it) }
         out.write(bytes, 0, length)
         unsynced += length
         if (unsynced >= syncEveryBytes) {
-            sync(out)
             unsynced = 0
+            // At most one sync waits, so a slow storage does not pile them up.
+            if (syncWaiting.compareAndSet(false, true)) syncThread.execute(::syncNow)
         }
     }
 
-    override fun close() {
-        out.use { if (unsynced > 0) sync(it) }
+    private fun syncNow() {
+        try {
+            synchronized(out) { if (!closed) sync(out) }
+        } catch (e: Throwable) {
+            syncFailure = e
+        } finally {
+            syncWaiting.set(false)
+        }
+    }
+
+    override fun close() = synchronized(out) {
+        closed = true
+        out.use(sync)
     }
 
     companion object {
         /** Five seconds of 16 kHz mono 16 bit audio. */
         const val SYNC_EVERY_BYTES = 5L * AudioConfig.SAMPLE_RATE * 2
+
+        private val SYNC_THREAD: Executor = Executors.newSingleThreadExecutor { Thread(it, "pcm-sync").apply { isDaemon = true } }
     }
 }
 
