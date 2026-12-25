@@ -116,6 +116,8 @@ internal class ModelManager(private val context: Context, private val scope: Cor
                 HttpURLConnection.HTTP_OK -> offset = 0
                 HttpURLConnection.HTTP_PARTIAL -> Unit
                 416 -> {
+                    // A process stopped after the last byte and before the unpack left the whole file.
+                    if (ModelArchive.isWholeFile(connection.getHeaderField("Content-Range"), offset)) return partFile
                     partFile.delete()
                     throw IOException("The partial download no longer fits the server file, try again")
                 }
@@ -206,6 +208,10 @@ internal object ModelArchive {
     val PINS = mapOf(
         Elegast.DEFAULT_MODEL_URL to ArchivePin(488_140_948, "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d"),
     )
+
+    /** True when the Content-Range header of a 416 answer gives the size of the server file as [partBytes]. */
+    fun isWholeFile(contentRange: String?, partBytes: Long): Boolean =
+        partBytes > 0 && contentRange?.trim()?.let { Regex("bytes \\*/(\\d+)").matchEntire(it) }?.groupValues?.get(1)?.toLongOrNull() == partBytes
 
     /** Refuses a file whose size or SHA-256 differs from [pin]. */
     fun verify(file: File, pin: ArchivePin) {
