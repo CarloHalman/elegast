@@ -55,12 +55,15 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 
 - `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `Elegast` interface.
 - `app`: the screens and the widget. It only uses the `core` API.
+- `docker`: the image `test.sh` runs the unit tests in when the machine has no JDK or Android SDK. It is a top level folder so the image build context stays small.
 
 ## Tests
 
 ```
 ./test.sh
 ```
+
+It runs the unit tests (`gradle test`). On a machine with a JDK 17 or newer, the Android SDK and the Gradle wrapper jar it runs `./gradlew` there, under `flock` when `GRADLE_LOCK` names a lock file. On any other machine, such as the pull request CI, it needs Docker instead. It builds the image in `docker/test.Dockerfile` (a JDK, the SDK packages for the compile SDK and Gradle at the version of the wrapper), copies the files that git knows into a container, runs the tests there and removes the container. The wrapper jar is not needed for that. The first run downloads the image parts, the Gradle plugins, the libraries and the speech engine, so it takes a few minutes. Later runs reuse the image and download the libraries again. Set `DOCKER_HOST` when Docker does not sit on the default socket.
 
 ## Licence
 
