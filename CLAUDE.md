@@ -27,7 +27,6 @@ Private Android dictation app. Quick notes are recorded, transcribed on the phon
 
 ## Building and tests
 
-- On the shared workspace every Gradle command runs under `flock` on the workspace lock file, with `--max-workers=4`, and `./gradlew --stop` follows a build session. `./test.sh` does this.
+- Gradle runs with `--max-workers=4`, and `./gradlew --stop` follows a build session. To run it under `flock`, set `GRADLE_LOCK`, which `test.sh` uses.
 - `./gradlew test assembleDebug` must pass. The unit tests are plain JVM tests in `core/src/test`.
-- Do not start an Android emulator or use adb without the owner's go.
-- Versions are X.Y.Z, set in `app/build.gradle.kts`.
+- The version is set in `app/build.gradle.kts`.
