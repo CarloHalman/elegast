@@ -17,6 +17,7 @@ import androidx.room.RawQuery
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -282,4 +283,14 @@ internal abstract class ElegastDb : RoomDatabase() {
     abstract fun notes(): NoteDao
 
     abstract fun tags(): TagDao
+
+    /** Merges the search index, so the words of deleted notes do not stay in its older parts. */
+    fun optimizeSearch() = openHelper.writableDatabase.execSQL("INSERT INTO segments_fts(segments_fts) VALUES('optimize')")
+
+    /** Overwrites deleted text in the database file instead of only marking its space free. Set on the write connection. */
+    object SecureDelete : Callback() {
+        override fun onOpen(db: SupportSQLiteDatabase) {
+            db.query("PRAGMA secure_delete = ON").close()
+        }
+    }
 }

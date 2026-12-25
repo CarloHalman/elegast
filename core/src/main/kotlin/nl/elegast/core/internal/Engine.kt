@@ -60,7 +60,7 @@ internal data class HostStatus(
 
 internal class Engine private constructor(private val context: Context) : Elegast {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db").build()
+    private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db").addCallback(ElegastDb.SecureDelete).build()
     private val dao = db.notes()
     private val tagDao = db.tags()
     private val tagService = TagService(RoomTagStore(db))
@@ -310,7 +310,16 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     /** Holds the recording lock, so the restart recovery never sees a deleted row whose files are still there. */
     override fun delete(ids: List<String>) {
-        scope.launch { recordLock.withLock { pipeline.delete(ids) } }
+        scope.launch {
+            recordLock.withLock { pipeline.delete(ids) }
+            // Only tidies the search index: the notes are already gone when it fails.
+            withContext(Dispatchers.IO) {
+                try {
+                    db.optimizeSearch()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     // Export
