@@ -321,10 +321,13 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     private fun sortedLabels(labels: List<String>?): List<String> = labels.orEmpty().sortedBy { Tags.fold(it) }
 
-    /** Holds the recording lock, so the restart recovery never sees a deleted row whose files are still there. */
+    /**
+     * Holds the recording lock, so the restart recovery never sees a deleted row whose files are still there, and the
+     * note being recorded is known and left out.
+     */
     override fun delete(ids: List<String>) {
         scope.launch {
-            recordLock.withLock { pipeline.delete(ids) }
+            recordLock.withLock { pipeline.delete(ids, recordingNoteId) }
             // Only tidies the search index: the notes are already gone when it fails.
             withContext(Dispatchers.IO) {
                 try {

@@ -90,7 +90,7 @@ class KeptAudioFileTest {
         val encode = f.codec.opus
         f.codec.opus = { pcm, target ->
             encode(pcm, target)
-            runBlocking { f.pipeline.delete(listOf("n1")) }
+            runBlocking { f.pipeline.delete(listOf("n1"), activeId = null) }
         }
 
         f.pipeline.encode(note)

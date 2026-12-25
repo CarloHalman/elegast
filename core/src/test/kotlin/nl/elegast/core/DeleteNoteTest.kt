@@ -24,7 +24,7 @@ class DeleteNoteTest {
         File(f.cache, "share").mkdirs()
         File(f.cache, "share/n1.md").writeText("Buy milk")
 
-        f.pipeline.delete(listOf("n1"))
+        f.pipeline.delete(listOf("n1"), activeId = null)
 
         assertEquals(listOf("n2.ogg"), f.recordings.list()!!.toList())
         assertFalse(File(f.cache, "decoded-n1.pcm").exists())
@@ -37,7 +37,7 @@ class DeleteNoteTest {
         f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
 
         f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) {
-            f.pipeline.delete(listOf("n1"))
+            f.pipeline.delete(listOf("n1"), activeId = null)
             PipelineFixture.SPEECH
         }
 
@@ -45,5 +45,19 @@ class DeleteNoteTest {
         assertTrue(f.dao.segments.isEmpty())
         assertEquals(emptyList<String>(), f.recordings.list()!!.toList())
         assertFalse(f.dao.saveTranscript("n1", "en", "Buy milk", emptyList()))
+    }
+
+    @Test
+    fun theNoteBeingRecordedIsLeftOut() = runBlocking {
+        // Deleting its file mid recording loses what is recorded after it: the recorder writes on into a file that is gone.
+        val recording = f.pcm("rec")
+        f.row("rec", NoteStatus.RECORDING, pcm = recording)
+        f.row("old", NoteStatus.DONE, audio = f.opus("old"))
+
+        f.pipeline.delete(listOf("rec", "old"), activeId = "rec")
+
+        assertTrue(recording.isFile)
+        assertEquals(setOf("rec"), f.dao.notes.keys)
+        assertFalse(f.file("old.ogg").exists())
     }
 }

@@ -311,9 +311,12 @@ internal class NotePipeline(
     /**
      * Deletes the notes with their text, tags and every file of theirs: the files the row names, and any other file of
      * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
-     * at the next start. The last shared file goes too, as it may hold their text.
+     * at the next start. The last shared file goes too, as it may hold their text. The note being recorded, [activeId],
+     * is left out: its file is still being written, and the note can be deleted once it is stopped.
      */
-    suspend fun delete(ids: List<String>) {
+    suspend fun delete(requested: List<String>, activeId: String?) {
+        val ids = requested.filter { it != activeId }
+        if (ids.isEmpty()) return
         val notes = dao.getNotes(ids)
         dao.deleteNotes(ids)
         withContext(Dispatchers.IO) {
