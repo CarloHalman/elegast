@@ -10,6 +10,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
+import nl.elegast.app.ui.AppearanceStore
+import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 import nl.elegast.core.Elegast
@@ -49,7 +51,8 @@ class QuickNoteActivity : ComponentActivity() {
     /** Shows the tag sheet over the home screen, and closes when the note is saved or there is nothing to tag. */
     private fun hostTagStep() {
         setContent {
-            MaterialTheme {
+            val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
+            ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
                 LaunchedEffect(recording, prompt) { if (recording == RecordingState.Idle && prompt == null) finish() }

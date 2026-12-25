@@ -1,0 +1,64 @@
+package nl.elegast.app.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+
+/** Line icons on a 24 by 24 grid, drawn with a 2 wide round stroke, so the app needs no icon library. */
+object Icons {
+    private fun line(name: String, vararg paths: String): ImageVector {
+        val builder = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        paths.forEach { d ->
+            builder.addPath(
+                PathParser().parsePathString(d).toNodes(),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return builder.build()
+    }
+
+    private fun solid(name: String, d: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black))
+            .build()
+
+    val Mic = line("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
+    val Stop = solid("stop", "M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z")
+    val Library = line("library", "m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16")
+    val Sliders = line(
+        "sliders", "M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3", "M21 20h-5", "M12 20H3", "M14 2v4", "M8 10v4", "M16 18v4",
+    )
+    val ListFilter = line("filter", "M3 6h18", "M7 12h10", "M10 18h4")
+    val ChevronDown = line("chevron-down", "m6 9 6 6 6-6")
+    val ChevronUp = line("chevron-up", "m6 15 6-6 6 6")
+    val ChevronRight = line("chevron-right", "m9 18 6-6-6-6")
+    val ArrowLeft = line("arrow-left", "m12 19-7-7 7-7", "M19 12H5")
+    val Search = line("search", "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z", "m21 21-4.3-4.3")
+    val Check = line("check", "M20 6 9 17l-5-5")
+    val Close = line("close", "M18 6 6 18", "m6 6 12 12")
+    val Plus = line("plus", "M5 12h14", "M12 5v14")
+    val Trash = line(
+        "trash", "M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+    )
+    val Share = line("share", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m17 8-5-5-5 5", "M12 3v12")
+    val Monitor = line("monitor", "M4 4h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M8 20h8", "M12 16v4")
+    val Sun = line(
+        "sun", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41",
+        "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41",
+    )
+    val Moon = line("moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")
+    val More = line("more", "M12 5h.01", "M12 12h.01", "M12 19h.01")
+    val Calendar = line(
+        "calendar", "M8 2v4", "M16 2v4", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M3 10h18",
+    )
+    val Retry = line(
+        "retry", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5",
+    )
+}

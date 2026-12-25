@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import nl.elegast.app.ui.AppearanceStore
+import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.core.ExportResult
 import nl.elegast.core.StartResult
 import nl.elegast.core.Elegast
@@ -50,10 +52,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    Root(elegast)
-                }
+            val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
+            ElegastTheme(appearance) {
+                Root(elegast)
             }
         }
     }
