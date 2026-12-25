@@ -147,8 +147,9 @@ internal interface NoteDao {
     @Query("UPDATE notes SET duration_ms = :durationMs, status = :status WHERE id = :id")
     suspend fun finishRecording(id: String, durationMs: Long, status: String)
 
+    /** Zero when the note is gone. */
     @Query("UPDATE notes SET audio_path = :audioPath WHERE id = :id")
-    suspend fun setAudioPath(id: String, audioPath: String?)
+    suspend fun setAudioPath(id: String, audioPath: String?): Int
 
     @Query("SELECT * FROM notes WHERE audio_path IS NOT NULL")
     suspend fun withAudio(): List<NoteEntity>

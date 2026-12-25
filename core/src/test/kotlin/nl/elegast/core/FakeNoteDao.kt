@@ -68,9 +68,7 @@ internal class FakeNoteDao : NoteDao {
         update(id) { it.copy(durationMs = durationMs, status = status) }
     }
 
-    override suspend fun setAudioPath(id: String, audioPath: String?) {
-        update(id) { it.copy(audioPath = audioPath) }
-    }
+    override suspend fun setAudioPath(id: String, audioPath: String?): Int = update(id) { it.copy(audioPath = audioPath) }
 
     override suspend fun withAudio(): List<NoteEntity> = notes.values.filter { it.audioPath != null }
 

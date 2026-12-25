@@ -1,6 +1,7 @@
 package nl.elegast.core.internal
 
 import java.io.File
+import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -174,26 +175,42 @@ internal class NotePipeline(
         for (note in dao.needingEncoding()) encode(note)
     }
 
-    /** Compresses the raw recording of a note to Opus, or wraps it as WAV when the encoder fails. */
+    /**
+     * Writes the kept audio file of a note: Opus, or WAV when Opus fails. It is written under a temporary name and only
+     * gets its final name once it is complete, checked and on the storage, so a kill never leaves a half file that looks
+     * finished. A note deleted meanwhile gets no file.
+     */
     suspend fun encode(note: NoteEntity) = withContext(Dispatchers.IO) {
         val pcm = File(note.pcmPath ?: return@withContext)
         if (!pcm.isFile) return@withContext
-        val opus = File(recordingsDir, "${note.id}.ogg")
-        val audio = try {
-            codec.encodeOpus(pcm, opus)
-            opus
-        } catch (e: Throwable) {
-            opus.delete()
-            val wav = File(recordingsDir, "${note.id}.wav")
-            try {
-                codec.writeWav(pcm, wav)
-                wav
-            } catch (e2: Throwable) {
-                wav.delete()
-                null
+        val audio = writeChecked(File(recordingsDir, "${note.id}.ogg"), { codec.encodeOpus(pcm, it) }, ::isOgg)
+            ?: writeChecked(File(recordingsDir, "${note.id}.wav"), { codec.writeWav(pcm, it) }) {
+                it.length() == WAV_HEADER_BYTES + pcm.length()
             }
+            ?: return@withContext
+        if (dao.setAudioPath(note.id, audio.path) == 0) audio.delete()
+    }
+
+    private fun writeChecked(target: File, write: (File) -> Unit, check: (File) -> Boolean): File? {
+        val part = File(target.path + PART_EXTENSION)
+        try {
+            write(part)
+            if (check(part)) {
+                RandomAccessFile(part, "rw").use { it.fd.sync() }
+                if (part.renameTo(target)) return target
+            }
+        } catch (_: Throwable) {
+        } finally {
+            part.delete()
         }
-        if (audio != null) dao.setAudioPath(note.id, audio.path)
+        return null
+    }
+
+    private fun isOgg(file: File): Boolean {
+        if (file.length() <= OGG_MARK.size) return false
+        val head = ByteArray(OGG_MARK.size)
+        RandomAccessFile(file, "r").use { it.readFully(head) }
+        return head.contentEquals(OGG_MARK)
     }
 
     suspend fun nextPending(): NoteEntity? = dao.firstWithStatus(NoteStatus.PENDING.id)
@@ -288,6 +305,7 @@ internal class NotePipeline(
         const val PART_EXTENSION = ".part"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         const val WAV_HEADER_BYTES = 44L
+        val OGG_MARK = "OggS".toByteArray()
         const val TITLE_WORDS = 6
         const val TITLE_MAX_CHARS = 50
         const val NO_SPEECH_TITLE = "(no speech)"

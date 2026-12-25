@@ -13,6 +13,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -240,6 +241,10 @@ internal object OpusEncoder {
                     }
                 }
             }
+            if (!muxerStarted) throw IOException("The Opus encoder gave no audio")
+            // Finishing the file can fail, and then the file is not complete: that must reach the caller.
+            muxerStarted = false
+            muxer.stop()
         } finally {
             try {
                 codec.stop()
