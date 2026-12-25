@@ -161,7 +161,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         tagStep.finish(noteId, typed, pickedTagIds)
     }
 
-    override fun dismissTagPrompt() = tagStep.close()
+    override fun dismissTagPrompt(noteId: String) = tagStep.close(noteId)
 
     override fun startTagClip(): StartResult = recorder.startTagClip()
 

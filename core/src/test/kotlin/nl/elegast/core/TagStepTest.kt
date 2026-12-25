@@ -76,6 +76,17 @@ class TagStepTest {
         assertEquals(listOf(Triple("n1", listOf("work"), emptyList<String>())), synchronized(saved) { saved.toList() })
     }
 
+    @Test
+    fun closingTheStepOfAnOlderNoteKeepsTheNewerOneOpen() {
+        // The quick note screen closes some time after it showed note n1, when n2 may already wait for its tags.
+        step.open("n1")
+        step.open("n2")
+
+        step.close("n1")
+
+        assertEquals("n2", step.prompt.value)
+    }
+
     @After
     fun stopThreads() {
         executor.shutdown()

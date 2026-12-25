@@ -25,6 +25,11 @@ internal class TagStep(
         mutablePrompt.value = null
     }
 
+    /** Closes the step only while it still shows note [noteId]. */
+    fun close(noteId: String) {
+        mutablePrompt.compareAndSet(noteId, null)
+    }
+
     /**
      * Saves the tags in the engine's scope and returns at once, so the save does not depend on the caller: it still
      * happens when the sheet leaves the screen right after OK. The step also closes when the save fails, such as on a

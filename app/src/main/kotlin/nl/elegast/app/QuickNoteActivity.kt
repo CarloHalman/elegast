@@ -30,6 +30,9 @@ import nl.elegast.core.Elegast
 class QuickNoteActivity : ComponentActivity() {
     private val elegast by lazy { Elegast.get(this) }
 
+    /** The note whose tag step this screen showed last. */
+    private var shownNoteId: String? = null
+
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) start()
         finish()
@@ -66,7 +69,10 @@ class QuickNoteActivity : ComponentActivity() {
                 var shown by remember { mutableStateOf(false) }
                 // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
                 LaunchedEffect(recording, prompt) {
-                    if (prompt != null) shown = true
+                    prompt?.let {
+                        shown = true
+                        shownNoteId = it
+                    }
                     if (prompt == null && (shown || recording == RecordingState.Idle)) finish()
                 }
                 prompt?.let { id -> key(id) { Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) { TagStepScreen(elegast, id, recording, toggle) } } }
@@ -75,7 +81,7 @@ class QuickNoteActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) elegast.dismissTagPrompt()
+        if (isFinishing) shownNoteId?.let(elegast::dismissTagPrompt)
         super.onDestroy()
     }
 

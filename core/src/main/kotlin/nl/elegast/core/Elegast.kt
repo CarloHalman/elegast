@@ -87,8 +87,8 @@ interface Elegast {
      */
     fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>)
 
-    /** Closes the tag step without tags. */
-    fun dismissTagPrompt()
+    /** Closes the tag step of note [noteId] without tags. The step of a newer note stays open. */
+    fun dismissTagPrompt(noteId: String)
 
     /** Starts recording a short spoken clip of tag words. */
     fun startTagClip(): StartResult
