@@ -108,6 +108,18 @@ internal class NotePipeline(
             recordingsDir.listFiles()?.filter { it.name.endsWith(PART_EXTENSION) }?.forEach { it.delete() }
             clearPrivateCache()
         }
+        putBack(activeId, earlierProcess = true)
+        recoverFiles(activeId)
+    }
+
+    /**
+     * Puts back the notes this process left stuck when a database write failed, such as on a full storage: a recording
+     * whose stop was not saved is queued, and a note left transcribing goes back to the queue without counting the
+     * attempt. Call it with the recording lock and the queue lock held, so no note it touches is recorded or read now.
+     */
+    suspend fun putBackStuck(activeId: String?) = putBack(activeId, earlierProcess = false)
+
+    private suspend fun putBack(activeId: String?, earlierProcess: Boolean) {
         for (note in dao.withStatus(listOf(NoteStatus.RECORDING.id))) {
             if (note.id == activeId) continue
             val pcm = note.pcmPath?.let(::File) ?: pcmFile(note.id)
@@ -123,13 +135,13 @@ internal class NotePipeline(
             }
         }
         for (note in dao.withStatus(listOf(NoteStatus.TRANSCRIBING.id))) {
-            if (note.attempts >= MAX_CUT_OFF_ATTEMPTS) {
-                dao.setStatus(note.id, NoteStatus.FAILED.id, "The transcription stopped the app ${note.attempts} times. Retry it, or delete the note.")
-            } else {
-                dao.setStatus(note.id, NoteStatus.PENDING.id, null)
+            when {
+                !earlierProcess -> dao.requeue(note.id)
+                note.attempts >= MAX_CUT_OFF_ATTEMPTS ->
+                    dao.setStatus(note.id, NoteStatus.FAILED.id, "The transcription stopped the app ${note.attempts} times. Retry it, or delete the note.")
+                else -> dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             }
         }
-        recoverFiles(activeId)
     }
 
     private suspend fun recoverFiles(activeId: String?) {

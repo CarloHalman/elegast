@@ -31,6 +31,13 @@ internal class QueueRunner(
     @Volatile
     private var recovered = false
 
+    /**
+     * True after a failed queue run or stop, which may have left rows of this process stuck as recording or transcribing.
+     * The next run puts them back.
+     */
+    @Volatile
+    private var stuckRows = false
+
     private val mutablePaused = MutableStateFlow(false)
 
     /**
@@ -51,27 +58,39 @@ internal class QueueRunner(
         scope.launch { run() }
     }
 
+    /** Kicks the queue after a stop that could not save its note, so the next run puts the row back. */
+    fun kickAfterFailedStop() {
+        stuckRows = true
+        kick()
+    }
+
     /**
-     * Runs once per process, before the first queue run. It holds the recording lock, so a recording that starts
-     * meanwhile is either not there yet or known as the active one, and the queue lock, so no transcription of this
-     * process is mistaken for a dead one.
+     * Runs once per process, before the first queue run, and again after a failure left rows stuck. It holds the
+     * recording lock, so a recording that starts meanwhile is either not there yet or known as the active one, and the
+     * queue lock, so no transcription of this process is mistaken for a dead or stuck one.
      */
     private suspend fun recoverAfterRestart() = recordLock.holding { activeId ->
         queueLock.withLock {
             if (!recovered) {
+                stuckRows = false
                 pipeline.recover(activeId)
                 recovered = true
+            } else if (stuckRows) {
+                // Cleared first: a failure that comes in meanwhile sets it again for the next run.
+                stuckRows = false
+                pipeline.putBackStuck(activeId)
             }
         }
     }
 
     /**
      * Recovers once, then encodes and transcribes the waiting notes. A failure, such as a full storage, is logged and
-     * the whole run, recovery included, is tried again at the next kick: a stop, retry, delete, model download or start.
+     * the whole run, recovery or the putting back of stuck rows included, is tried again at the next kick: a stop,
+     * retry, delete, model download or start.
      */
     private suspend fun run() {
         try {
-            if (!recovered) recoverAfterRestart()
+            if (!recovered || stuckRows) recoverAfterRestart()
             queueLock.withLock {
                 try {
                     if (!paused.value && (pipeline.needsEncoding() || (speech.ready() && pipeline.nextPending() != null))) {
@@ -99,6 +118,7 @@ internal class QueueRunner(
         } catch (_: TranscriptionStopped) {
             // The note waits in the queue for the model.
         } catch (e: Exception) {
+            stuckRows = true
             Log.w(TAG, "The queue stopped and runs again at the next kick", e)
         }
     }

@@ -174,6 +174,7 @@ internal class Recorder(
 
     /** Stops the recording, or only the recording of note [onlyId] when given. */
     private suspend fun finish(onlyId: String? = null) {
+        var saved = true
         recordLock.holding { activeId ->
             val active = recorder ?: return
             val id = activeId ?: return
@@ -186,14 +187,15 @@ internal class Recorder(
                 withContext(Dispatchers.IO) { active.stop() }
                 if (pipeline.finishRecording(id, active.failure) && withTags) tagStep.open(id)
             } catch (e: Exception) {
-                // The row stays in the recording state with its file, and the next start queues it.
+                // The row stays in the recording state with its file, and the next queue run puts it back.
+                saved = false
             } finally {
                 live.stop()
                 mutableLevel.value = 0f
                 mutableState.value = RecordingState.Idle
             }
         }
-        queue.kick()
+        if (saved) queue.kick() else queue.kickAfterFailedStop()
     }
 
     fun startTagClip(): StartResult {

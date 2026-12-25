@@ -57,4 +57,21 @@ class RecoveryTest {
 
         assertEquals(emptyList<String>(), f.cache.list()!!.toList())
     }
+
+    @Test
+    fun rowsLeftStuckByAFailedWriteGoBackWithoutCountingAnAttempt() = runBlocking {
+        // A full storage made the stop and the failed mark fail in this process; the files are fine.
+        f.row("stopped", NoteStatus.RECORDING, pcm = f.pcm("stopped", seconds = 2))
+        f.row("read", NoteStatus.TRANSCRIBING, pcm = f.pcm("read"))
+        f.dao.notes["read"] = f.dao.note("read").copy(attempts = 1)
+        f.row("active", NoteStatus.RECORDING, pcm = f.pcm("active"))
+
+        f.pipeline.putBackStuck(activeId = "active")
+
+        assertEquals("pending", f.status("stopped"))
+        assertEquals(2000L, f.dao.note("stopped").durationMs)
+        assertEquals("pending", f.status("read"))
+        assertEquals(0, f.dao.note("read").attempts)
+        assertEquals("recording", f.status("active"))
+    }
 }
