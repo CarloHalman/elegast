@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.elegast.core.R
 import nl.elegast.core.RecordingState
@@ -33,7 +34,6 @@ internal class RecordingService : Service() {
 
     /** The newest start. Stopping with it does nothing when a newer start, such as a new recording, came in meanwhile. */
     private var lastStartId = 0
-    private var lastStatus: HostStatus? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -56,15 +56,15 @@ internal class RecordingService : Service() {
         }
         if (watcher == null) {
             watcher = scope.launch { engine.hostStatus.collect(::update) }
-        } else if (intent?.action == ACTION_STOP) {
-            // A stop with nothing to stop brings no new status, and the last one may have tried to stop with an older start.
-            lastStatus?.let(::update)
+        } else {
+            // The last status may have tried to stop with an older start, and a start that finds no work brings no new
+            // status: a fresh one decides, so the service never stays on with nothing to do.
+            scope.launch { update(engine.hostStatus.first()) }
         }
         return START_NOT_STICKY
     }
 
     private fun update(status: HostStatus) {
-        lastStatus = status
         if (status.busy) show(status) else stopSelf(lastStartId)
     }
 
