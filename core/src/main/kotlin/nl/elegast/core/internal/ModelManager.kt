@@ -137,9 +137,8 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         return partFile
     }
 
-    /** Reads a model archive (tar.bz2) and keeps only the files the recogniser needs. */
+    /** Unpacks a model archive (tar.bz2) next to the model and then puts it in place of the old one. */
     private suspend fun unpack(archive: InputStream, archiveBytes: Long) = withContext(Dispatchers.IO) {
-        val context = currentCoroutineContext()
         val counting = CountingInputStream(archive.buffered(1 shl 16))
         val staging = File(root, "unpacking")
         staging.deleteRecursively()
@@ -147,30 +146,13 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         mutableState.value = ModelState.Unpacking(0, archiveBytes)
         var lastReport = 0L
         try {
-            TarArchiveInputStream(BZip2CompressorInputStream(counting, true)).use { tar ->
-                while (true) {
-                    context.ensureActive()
-                    val entry = tar.nextEntry ?: break
-                    if (!entry.isFile) continue
-                    val name = entry.name.substringAfterLast('/')
-                    if (name !in ModelFiles.REQUIRED_NAMES) continue
-                    File(staging, name).outputStream().use { out ->
-                        val buffer = ByteArray(1 shl 16)
-                        while (true) {
-                            context.ensureActive()
-                            val n = tar.read(buffer)
-                            if (n < 0) break
-                            out.write(buffer, 0, n)
-                            val now = System.currentTimeMillis()
-                            if (now - lastReport > REPORT_MS) {
-                                lastReport = now
-                                mutableState.value = ModelState.Unpacking(counting.count, archiveBytes)
-                            }
-                        }
-                    }
+            ModelArchive.extract(counting, staging, { root.usableSpace }) {
+                val now = System.currentTimeMillis()
+                if (now - lastReport > REPORT_MS) {
+                    lastReport = now
+                    mutableState.value = ModelState.Unpacking(counting.count, archiveBytes)
                 }
             }
-            if (!ModelFiles(staging).isComplete()) throw IOException("The archive does not hold the expected model files")
             ModelArchive.install(staging, files.dir)
         } finally {
             staging.deleteRecursively()
@@ -192,8 +174,53 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     }
 }
 
-/** Puts an unpacked model in place. */
+/**
+ * How much an archive may unpack. Twice the real model is plenty; the limits and the free space that must stay keep a
+ * hostile archive from filling the storage, which would cut the next recording short.
+ */
+internal class UnpackLimits(
+    val entryBytes: Long = 1L shl 30,
+    val totalBytes: Long = 3L shl 29,
+    val reserveBytes: Long = 256L shl 20,
+)
+
+/** Checks, unpacks and puts in place a model archive. */
 internal object ModelArchive {
+    /**
+     * Writes the files the recogniser needs from a tar.bz2 archive into [staging], under their own name only, so no
+     * entry can write outside it. [freeBytes] is the free space on the storage.
+     */
+    suspend fun extract(archive: InputStream, staging: File, freeBytes: () -> Long, limits: UnpackLimits = UnpackLimits(), onProgress: () -> Unit = {}) {
+        val context = currentCoroutineContext()
+        var total = 0L
+        TarArchiveInputStream(BZip2CompressorInputStream(archive, true)).use { tar ->
+            while (true) {
+                context.ensureActive()
+                val entry = tar.nextEntry ?: break
+                if (!entry.isFile || entry.isSymbolicLink || entry.isLink) continue
+                val name = entry.name.substringAfterLast('/')
+                if (name !in ModelFiles.REQUIRED_NAMES) continue
+                if (entry.realSize > limits.entryBytes || total + entry.realSize > limits.totalBytes) throw IOException(TOO_LARGE)
+                if (freeBytes() - entry.realSize < limits.reserveBytes) throw IOException("There is not enough free space to unpack the model")
+                var written = 0L
+                File(staging, name).outputStream().use { out ->
+                    val buffer = ByteArray(1 shl 16)
+                    while (true) {
+                        context.ensureActive()
+                        val n = tar.read(buffer)
+                        if (n < 0) break
+                        written += n
+                        if (written > limits.entryBytes || total + written > limits.totalBytes) throw IOException(TOO_LARGE)
+                        out.write(buffer, 0, n)
+                        onProgress()
+                    }
+                }
+                total += written
+            }
+        }
+        if (!ModelFiles(staging).isComplete()) throw IOException("The archive does not hold the expected model files")
+    }
+
     /** Moves [staging] to [target]. The old model is moved aside first and comes back when the move fails. */
     fun install(staging: File, target: File, rename: (File, File) -> Boolean = File::renameTo) {
         val old = oldDir(target)
@@ -222,4 +249,6 @@ internal object ModelArchive {
     }
 
     private fun oldDir(target: File) = File(target.path + ".old")
+
+    private const val TOO_LARGE = "The archive unpacks to more than a model can be"
 }
