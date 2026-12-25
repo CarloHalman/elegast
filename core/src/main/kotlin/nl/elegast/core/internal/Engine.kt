@@ -20,6 +20,7 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
+import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteSummary
 import nl.elegast.core.RecordingState
 import nl.elegast.core.Settings
@@ -79,7 +80,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Recording
 
-    override fun startQuickNote(): StartResult = recorder.start()
+    override fun start(mode: NoteMode): StartResult = recorder.start(mode)
 
     override fun stop(withTagStep: Boolean) = recorder.stop(withTagStep)
 

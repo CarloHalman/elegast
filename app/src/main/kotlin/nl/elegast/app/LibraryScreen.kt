@@ -256,6 +256,12 @@ private fun Meta(text: String) {
     Text(text, color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
 }
 
+/** The name of a note mode as the screens show it. */
+fun NoteMode.label(): String = when (this) {
+    NoteMode.QUICK -> "Quick"
+    NoteMode.MEETING -> "Meeting"
+}
+
 /** A round marker for a quick note and a square one for a meeting, with its name. */
 @Composable
 fun ModeMark(mode: NoteMode) {
@@ -266,7 +272,7 @@ fun ModeMark(mode: NoteMode) {
                 .size(8.dp)
                 .background(if (mode == NoteMode.QUICK) p.mark1 else p.mark2, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)),
         )
-        Text(if (mode == NoteMode.QUICK) "Quick" else "Meeting", color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+        Text(mode.label(), color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -287,7 +293,7 @@ private fun FilterMenu(
         when (page) {
             FilterPage.MAIN -> {
                 FilterItem("Date", dateSummary(filter), onDate)
-                FilterItem("Mode", when (filter.mode) { null -> "Any"; NoteMode.QUICK -> "Quick"; NoteMode.MEETING -> "Meeting" }, { onPage(FilterPage.MODE) })
+                FilterItem("Mode", filter.mode?.label() ?: "Any", { onPage(FilterPage.MODE) })
                 FilterItem("Tags", when (filter.tagIds.size) { 0 -> "Any"; 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: "1 tag"; else -> "${filter.tagIds.size} tags" }, { onPage(FilterPage.TAGS) })
                 FilterItem("Language", filter.language?.let(::languageName) ?: "Any", { onPage(FilterPage.LANGUAGE) })
                 Divider(Modifier.padding(vertical = 4.dp))
@@ -303,8 +309,9 @@ private fun FilterMenu(
             FilterPage.MODE -> {
                 BackItem(onPage)
                 CheckItem("Any", filter.mode == null) { onChange(filter.copy(mode = null)); onPage(FilterPage.MAIN) }
-                CheckItem("Quick", filter.mode == NoteMode.QUICK) { onChange(filter.copy(mode = NoteMode.QUICK)); onPage(FilterPage.MAIN) }
-                CheckItem("Meeting", filter.mode == NoteMode.MEETING) { onChange(filter.copy(mode = NoteMode.MEETING)); onPage(FilterPage.MAIN) }
+                NoteMode.entries.forEach { mode ->
+                    CheckItem(mode.label(), filter.mode == mode) { onChange(filter.copy(mode = mode)); onPage(FilterPage.MAIN) }
+                }
             }
             FilterPage.TAGS -> {
                 BackItem(onPage)

@@ -81,6 +81,7 @@ import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ellipsis
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
+import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
@@ -88,6 +89,7 @@ import nl.elegast.core.StartResult
 fun startProblem(result: StartResult): String? = when (result) {
     StartResult.NOT_ALLOWED -> "Recording could not start"
     StartResult.STORAGE_FULL -> "The phone storage is almost full. Delete or export notes, or free space, to record."
+    StartResult.NOT_SUPPORTED -> "This kind of note is not built yet"
     else -> null
 }
 
@@ -359,7 +361,7 @@ fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifi
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Meeting", fontWeight = FontWeight.SemiBold) },
+                    text = { Text(NoteMode.MEETING.label(), fontWeight = FontWeight.SemiBold) },
                     leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
                     enabled = false,
                     onClick = { },

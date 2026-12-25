@@ -14,9 +14,9 @@ class RecordingStopTest {
 
     @Test
     fun onlyAnEmptyRecordingIsDropped() = runBlocking {
-        val empty = f.pipeline.startNote("empty", PipelineFixture.NOW, 0)
+        val empty = f.pipeline.startNote("empty", PipelineFixture.NOW, 0, NoteMode.QUICK)
         empty.writeBytes(ByteArray(0))
-        val short = f.pipeline.startNote("short", PipelineFixture.NOW, 0)
+        val short = f.pipeline.startNote("short", PipelineFixture.NOW, 0, NoteMode.QUICK)
         short.writeBytes(ByteArray(3200))
 
         assertFalse(f.pipeline.finishRecording("empty", null))
@@ -31,7 +31,7 @@ class RecordingStopTest {
 
     @Test
     fun aShortRecordingThatBrokeOffIsKeptAsFailed() = runBlocking {
-        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0)
+        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.QUICK)
         pcm.writeBytes(ByteArray(3200))
 
         f.pipeline.finishRecording("n1", IllegalStateException("The microphone stopped with error -3"))
@@ -39,5 +39,14 @@ class RecordingStopTest {
         assertEquals("failed", f.status("n1"))
         assertTrue(pcm.isFile)
         assertTrue(f.pipeline.retry("n1"))
+    }
+
+    @Test
+    fun theNoteKeepsTheModeItWasStartedIn() = runBlocking {
+        f.pipeline.startNote("m1", PipelineFixture.NOW, 0, NoteMode.MEETING).writeBytes(ByteArray(3200))
+
+        f.pipeline.finishRecording("m1", null)
+
+        assertEquals("meeting", f.dao.note("m1").mode)
     }
 }

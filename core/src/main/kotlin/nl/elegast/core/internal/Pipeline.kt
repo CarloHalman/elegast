@@ -51,7 +51,7 @@ internal class NotePipeline(
     fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
 
     /** Makes the note row of a new recording, before the microphone starts, and returns the file to record into. */
-    suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int): File {
+    suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int, mode: NoteMode): File {
         val pcm = pcmFile(id)
         dao.insertNote(
             NoteEntity(
@@ -59,7 +59,7 @@ internal class NotePipeline(
                 createdAt = createdAt,
                 utcOffsetSeconds = utcOffsetSeconds,
                 durationMs = 0,
-                mode = NoteMode.QUICK.id,
+                mode = mode.id,
                 language = null,
                 title = "",
                 audioPath = null,

@@ -21,10 +21,12 @@ interface Elegast {
     val inputLevel: StateFlow<Float>
 
     /**
-     * Starts a quick note. An open tag step is closed without tags first. The result says why nothing started, for
-     * example when the microphone permission is missing.
+     * Starts a note of this [mode]. An open tag step is closed without tags first. The result says why nothing started,
+     * for example when the microphone permission is missing or the mode is not built yet.
      */
-    fun startQuickNote(): StartResult
+    fun start(mode: NoteMode): StartResult
+
+    fun startQuickNote(): StartResult = start(NoteMode.QUICK)
 
     /**
      * Stops the running recording. The note is then transcribed in the background. With [withTagStep] the id of the
@@ -140,12 +142,15 @@ enum class StartResult {
 
     /** Too little free storage to record safely. Deleting or exporting notes still works. */
     STORAGE_FULL,
+
+    /** This mode of recording is not built yet. */
+    NOT_SUPPORTED,
 }
 
 sealed interface RecordingState {
     data object Idle : RecordingState
     data object Starting : RecordingState
-    data class Recording(val noteId: String, val startedAtMillis: Long) : RecordingState
+    data class Recording(val noteId: String, val startedAtMillis: Long, val mode: NoteMode) : RecordingState
 }
 
 sealed interface ModelState {

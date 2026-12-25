@@ -72,7 +72,7 @@ class OrphanRecoveryTest {
 
     @Test
     fun theRunningRecordingIsNoOrphan() = runBlocking {
-        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0)
+        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0, NoteMode.QUICK)
         pcm.writeBytes(ByteArray(32_000))
 
         f.pipeline.recover(activeId = "active")

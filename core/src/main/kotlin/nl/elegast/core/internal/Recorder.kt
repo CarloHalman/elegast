@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 import nl.elegast.core.TagClipResult
@@ -38,6 +39,10 @@ internal class Recorder(
     private var clipRecorder: PcmRecorder? = null
     private var recorder: PcmRecorder? = null
     private var recordingNoteId: String? = null
+
+    /** The mode of the recording that is starting. Set with this object locked, before the service begins it. */
+    @Volatile
+    private var startingMode = NoteMode.QUICK
 
     @Volatile
     private var stopRequested = false
@@ -62,13 +67,16 @@ internal class Recorder(
     private fun hasMicrophone() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    fun start(): StartResult {
+    fun start(mode: NoteMode): StartResult {
+        // Only quick notes are built. Meeting mode needs speakers, see Diarizer.
+        if (mode != NoteMode.QUICK) return StartResult.NOT_SUPPORTED
         if (!hasMicrophone()) return StartResult.NEEDS_MICROPHONE_PERMISSION
         // Below this the recording, its kept audio and the database writes may not fit.
         if (context.filesDir.usableSpace < MIN_FREE_BYTES) return StartResult.STORAGE_FULL
         val clip = synchronized(this) {
             if (mutableState.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableState.value = RecordingState.Starting
+            startingMode = mode
             queue.resume()
             tagStep.close()
             stopRequested = false
@@ -105,8 +113,9 @@ internal class Recorder(
                 if (recorder != null) return@withLock
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
+                val mode = startingMode
                 val pcm = try {
-                    pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000)
+                    pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000, mode)
                 } catch (e: Exception) {
                     mutableState.value = RecordingState.Idle
                     return@withLock
@@ -133,7 +142,7 @@ internal class Recorder(
                 recorder = newRecorder
                 recordingNoteId = id
                 synchronized(this@Recorder) {
-                    mutableState.value = RecordingState.Recording(id, now)
+                    mutableState.value = RecordingState.Recording(id, now, mode)
                     stopNow = stopRequested
                 }
             }
