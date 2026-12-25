@@ -256,8 +256,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     private fun sortedLabels(labels: List<String>?): List<String> = labels.orEmpty().sortedBy { Tags.fold(it) }
 
+    /** Holds the recording lock, so the restart recovery never sees a deleted row whose files are still there. */
     override fun delete(ids: List<String>) {
-        scope.launch { pipeline.delete(ids) }
+        scope.launch { recordLock.withLock { pipeline.delete(ids) } }
     }
 
     // Export

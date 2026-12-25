@@ -1,6 +1,7 @@
 package nl.elegast.core.internal
 
 import java.io.File
+import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -92,20 +93,73 @@ internal class NotePipeline(
     /**
      * Puts the notes that an earlier process left behind back in order: a recording that was cut off is queued, an
      * interrupted transcription runs again. [activeId] is the note being recorded now, if any.
+     *
+     * A power loss can also undo the last database writes while the audio files stay. So the files are checked too: a
+     * kept audio file the row lost is linked again, and audio without a row becomes a note again. A half written
+     * audio file never has its final name, so it is removed.
      */
     suspend fun recover(activeId: String?) {
+        withContext(Dispatchers.IO) { recordingsDir.listFiles()?.filter { it.name.endsWith(PART_EXTENSION) }?.forEach { it.delete() } }
         for (note in dao.withStatus(listOf(NoteStatus.RECORDING.id))) {
             if (note.id == activeId) continue
-            val pcm = note.pcmPath?.let(::File)
-            val length = withContext(Dispatchers.IO) { pcm?.length() ?: 0L }
-            if (length > 0) {
-                dao.finishRecording(note.id, AudioFiles.durationMs(length / 2), NoteStatus.PENDING.id)
-            } else {
-                dao.setStatus(note.id, NoteStatus.FAILED.id, "The recording was lost when the app stopped")
+            val pcm = note.pcmPath?.let(::File) ?: pcmFile(note.id)
+            val length = withContext(Dispatchers.IO) { pcm.length() }
+            val kept = withContext(Dispatchers.IO) { keptAudio(note.id) }
+            when {
+                length > 0 -> dao.finishRecording(note.id, AudioFiles.durationMs(length / 2), NoteStatus.PENDING.id)
+                kept != null -> {
+                    dao.setAudioPath(note.id, kept.path)
+                    dao.finishRecording(note.id, note.durationMs, NoteStatus.PENDING.id)
+                }
+                else -> dao.setStatus(note.id, NoteStatus.FAILED.id, "The recording was lost when the app stopped")
             }
         }
         dao.moveStatus(NoteStatus.TRANSCRIBING.id, NoteStatus.PENDING.id)
+        recoverFiles(activeId)
     }
+
+    private suspend fun recoverFiles(activeId: String?) {
+        val notes = dao.getAllNotes().associateBy { it.id }
+        val files = withContext(Dispatchers.IO) { recordingsDir.listFiles()?.toList().orEmpty() }
+        val ids = files.filter { it.extension in NOTE_FILE_EXTENSIONS }.map { it.nameWithoutExtension }.toSortedSet()
+        for (id in ids) {
+            if (id == activeId) continue
+            val note = notes[id]
+            val kept = withContext(Dispatchers.IO) { keptAudio(id) }
+            if (note != null) {
+                if (note.audioPath == null && kept != null && !note.audioRemoved) dao.setAudioPath(id, kept.path)
+                continue
+            }
+            val pcm = pcmFile(id).takeIf { it.length() > 0 }
+            val source = pcm ?: kept
+            if (source == null) {
+                withContext(Dispatchers.IO) { NOTE_FILE_EXTENSIONS.forEach { File(recordingsDir, "$id.$it").delete() } }
+                continue
+            }
+            val durationMs = pcm?.let { AudioFiles.durationMs(it.length() / 2) } ?: 0L
+            val createdAt = source.lastModified() - durationMs
+            dao.insertNote(
+                NoteEntity(
+                    id = id,
+                    createdAt = createdAt,
+                    utcOffsetSeconds = zone().rules.getOffset(Instant.ofEpochMilli(createdAt)).totalSeconds,
+                    durationMs = durationMs,
+                    mode = NoteMode.QUICK.id,
+                    language = null,
+                    title = "",
+                    audioPath = kept?.path,
+                    pcmPath = pcm?.path,
+                    status = NoteStatus.PENDING.id,
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    /** The finished audio file of a note in the recordings folder, whether or not its row knows it. */
+    private fun keptAudio(id: String): File? =
+        File(recordingsDir, "$id.ogg").takeIf { it.length() > 0 }
+            ?: File(recordingsDir, "$id.wav").takeIf { it.length() > WAV_HEADER_BYTES }
 
     suspend fun needsEncoding(): Boolean = dao.needingEncoding().isNotEmpty()
 
@@ -230,6 +284,9 @@ internal class NotePipeline(
     }
 
     private companion object {
+        const val PART_EXTENSION = ".part"
+        val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
+        const val WAV_HEADER_BYTES = 44L
         const val OPUS_EXTENSION = ".ogg"
         const val TITLE_WORDS = 6
         const val TITLE_MAX_CHARS = 50
