@@ -38,8 +38,6 @@ internal class ModelManager(private val context: Context, private val scope: Cor
 
     private var job: Job? = null
 
-    val isReady get() = mutableState.value is ModelState.Ready
-
     fun download(url: String) = start(ModelState.Downloading(0, 0)) {
         val archive = fetch(url)
         try {

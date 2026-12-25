@@ -1,0 +1,176 @@
+package nl.elegast.core.internal
+
+import android.content.Context
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import nl.elegast.core.ModelState
+
+internal data class TranscriptResult(val words: List<Word>, val language: String?)
+
+/**
+ * A transcription engine. The queue, the live transcript and the spoken tags all read through the one engine, so only
+ * one model is ever loaded.
+ */
+internal interface SpeechEngine {
+    /** True when it can read now, for example once its model is on the phone. */
+    fun ready(): Boolean
+
+    /** Reads one piece of speech into timed words, holding the engine for that piece only. */
+    suspend fun transcribe(speech: Speech): TranscriptResult
+
+    /**
+     * Reads a recorded 16 kHz mono PCM file. [beforeEachPiece] runs before each piece of speech and can stop the reading
+     * by throwing [TranscriptionStopped].
+     */
+    suspend fun transcribe(pcm: File, beforeEachPiece: () -> Unit = {}): TranscriptResult
+
+    /** Lets go of the loaded model. The next reading loads it again. */
+    suspend fun release()
+}
+
+/** The files of the unpacked model that the recogniser needs. The weights file must sit next to the encoder. */
+internal class ModelFiles(val dir: File) {
+    val encoder = File(dir, "encoder.int8.onnx")
+    val encoderWeights = File(dir, "encoder.int8.weights")
+    val decoder = File(dir, "decoder.int8.onnx")
+    val joiner = File(dir, "joiner.int8.onnx")
+    val tokens = File(dir, "tokens.txt")
+
+    val all get() = listOf(encoder, encoderWeights, decoder, joiner, tokens)
+
+    fun isComplete() = all.all { it.isFile && it.length() > 0 }
+
+    fun sizeBytes() = all.sumOf { if (it.isFile) it.length() else 0L }
+
+    companion object {
+        val REQUIRED_NAMES = setOf("encoder.int8.onnx", "encoder.int8.weights", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+    }
+}
+
+/**
+ * Parakeet on the phone through sherpa-onnx. A recorded file is cut into pieces of speech by the Silero voice detector.
+ * [recognizerLock] guards the one loaded model and is held for one piece of speech at a time, so a spoken tag or the
+ * live preview waits for one piece and not for a whole note.
+ */
+internal class ParakeetEngine(private val context: Context, private val models: ModelManager) : SpeechEngine {
+    private val recognizerLock = Mutex()
+
+    /** Guarded by [recognizerLock]. */
+    private var recognizer: OfflineRecognizer? = null
+
+    override fun ready() = models.state.value is ModelState.Ready
+
+    override suspend fun transcribe(speech: Speech): TranscriptResult = recognizerLock.withLock {
+        val loaded = recognizer ?: run {
+            // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
+            if (!ready()) throw TranscriptionStopped("The transcription model is not on this phone")
+            createRecognizer(models.files).also { recognizer = it }
+        }
+        read(loaded, speech)
+    }
+
+    override suspend fun transcribe(pcm: File, beforeEachPiece: () -> Unit): TranscriptResult = withContext(Dispatchers.Default) {
+        SileroCutter(context).use { cutter ->
+            transcribeSpeech(pcm, cutter) { speech ->
+                beforeEachPiece()
+                transcribe(speech)
+            }
+        }
+    }
+
+    override suspend fun release() = recognizerLock.withLock {
+        recognizer?.release()
+        recognizer = null
+    }
+
+    /** Reads one piece of speech: its words, timed from the start of the recording, and its language when the model gives one. */
+    private fun read(recognizer: OfflineRecognizer, speech: Speech): TranscriptResult {
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(speech.samples, AudioConfig.SAMPLE_RATE)
+            recognizer.decode(stream)
+            val result = recognizer.getResult(stream)
+            val words = WordTimings.fromTokens(result.tokens.toList(), result.timestamps, result.durations, speech.startMs, speech.endMs)
+            return TranscriptResult(words, result.lang.takeIf { it.isNotBlank() })
+        } finally {
+            stream.release()
+        }
+    }
+
+    private fun createRecognizer(files: ModelFiles): OfflineRecognizer {
+        val transducer = OfflineTransducerModelConfig().apply {
+            encoder = files.encoder.path
+            decoder = files.decoder.path
+            joiner = files.joiner.path
+        }
+        val model = OfflineModelConfig().apply {
+            this.transducer = transducer
+            tokens = files.tokens.path
+            numThreads = THREADS
+            provider = "cpu"
+            modelType = "nemo_transducer"
+        }
+        val config = OfflineRecognizerConfig().apply {
+            modelConfig = model
+            decodingMethod = "greedy_search"
+        }
+        return OfflineRecognizer(null, config)
+    }
+
+    private companion object {
+        const val THREADS = 4
+    }
+}
+
+/** The Silero voice detector, with the same settings for the saved transcript and the live one. */
+internal class SileroCutter(context: Context) : SpeechCutter {
+    private val vad = Vad(context.assets, vadConfig())
+
+    override fun accept(window: FloatArray) = vad.acceptWaveform(window)
+
+    override fun next(): Speech? {
+        if (vad.empty()) return null
+        val segment = vad.front()
+        vad.pop()
+        return Speech(segment.start, segment.samples)
+    }
+
+    override fun flush() = vad.flush()
+
+    override fun close() = vad.release()
+
+    private companion object {
+        const val VAD_ASSET = "silero_vad.onnx"
+        const val VAD_THRESHOLD = 0.5f
+        const val VAD_MIN_SILENCE_S = 0.5f
+        const val VAD_MIN_SPEECH_S = 0.25f
+        const val VAD_MAX_SPEECH_S = 20f
+
+        fun vadConfig(): VadModelConfig {
+            val silero = SileroVadModelConfig().apply {
+                model = VAD_ASSET
+                threshold = VAD_THRESHOLD
+                minSilenceDuration = VAD_MIN_SILENCE_S
+                minSpeechDuration = VAD_MIN_SPEECH_S
+                maxSpeechDuration = VAD_MAX_SPEECH_S
+                windowSize = SpeechCutter.WINDOW
+            }
+            return VadModelConfig().apply {
+                sileroVadModelConfig = silero
+                sampleRate = AudioConfig.SAMPLE_RATE
+                numThreads = 1
+                provider = "cpu"
+            }
+        }
+    }
+}
