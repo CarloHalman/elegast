@@ -15,7 +15,7 @@ have_jdk() {
 
 have_sdk() {
   local dir
-  for dir in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)"; do
+  for dir in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null)"; do
     [ -n "$dir" ] && [ -d "$dir/platforms" ] && return 0
   done
   return 1
@@ -28,26 +28,18 @@ run() {
 local_tests() {
   local status=0
   run ./gradlew --max-workers=4 test || status=$?
-  ./gradlew --stop >/dev/null || true
+  if ! ./gradlew --stop >/dev/null; then
+    echo "test.sh: could not stop the Gradle daemon" >&2
+  fi
   return "$status"
 }
 
-# Runs inside the container as user builder. The files come in on stdin. It sums the test results of all variants, so
-# a test that runs for debug and release counts twice, and fails when Gradle passed without running a test.
-# shellcheck disable=SC2016
-container_script='
-mkdir src && tar -x -C src && cd src || exit 1
-status=0
-gradle --console=plain --max-workers=4 test || status=$?
-runs=$(find . -path "*/build/test-results/*" -name "TEST-*.xml" -exec cat {} + \
-  | grep -o "<testsuite [^>]*" | sed "s/.* tests=\"\([0-9]*\)\".*/\1/" \
-  | awk "{n += \$1} END {print n+0}")
-echo "test.sh: $runs test runs"
-if [ "$status" -eq 0 ] && [ "$runs" -eq 0 ]; then
-  echo "test.sh: Gradle ran no tests" >&2
-  status=1
-fi
-exit $status'
+# A container that is already gone is no error, so a failed removal only warns.
+remove_container() {
+  if ! docker rm -f -v "$name" >/dev/null 2>&1; then
+    echo "test.sh: could not remove the container $name" >&2
+  fi
+}
 
 # Gradle runs in the container at the version and checksum of the wrapper, so the wrapper jar is not needed. The
 # files go in through stdin, not a mount: the Docker daemon may sit on another machine or in another container.
@@ -83,10 +75,10 @@ container_tests() {
 
   # The trap runs after this function ends, so the name is not local.
   name="elegast-test-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-  trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
+  trap remove_container EXIT
   trap 'exit 130' INT TERM
   git ls-files -z --cached --others --exclude-standard | tar --null -T - -c \
-    | docker run -i --name "$name" "$image" sh -c "$container_script"
+    | docker run -i --name "$name" "$image" elegast-run-tests
 }
 
 if have_jdk && have_sdk && [ -f gradle/wrapper/gradle-wrapper.jar ]; then

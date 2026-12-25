@@ -35,6 +35,7 @@ FROM ${JDK_IMAGE}
 RUN useradd --create-home --uid 10001 builder
 COPY --from=fetch /opt/gradle /opt/gradle
 COPY --from=fetch --chown=builder:builder /opt/android-sdk /opt/android-sdk
+COPY run-tests.sh /usr/local/bin/elegast-run-tests
 ENV ANDROID_HOME=/opt/android-sdk \
     PATH=/opt/gradle/bin:$PATH
 USER builder
