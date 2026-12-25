@@ -54,6 +54,7 @@ import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ConfirmDialog
@@ -247,11 +248,6 @@ fun statusLabel(status: NoteStatus): String = when (status) {
     NoteStatus.TRANSCRIBING -> "transcribing"
     NoteStatus.DONE -> "done"
     NoteStatus.FAILED -> "failed"
-}
-
-@Composable
-private fun Meta(text: String) {
-    Text(text, color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
 }
 
 /** The name of a note mode as the screens show it. */

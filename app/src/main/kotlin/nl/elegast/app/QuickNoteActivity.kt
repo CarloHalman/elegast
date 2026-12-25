@@ -2,7 +2,6 @@ package nl.elegast.app
 
 import android.Manifest
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -80,9 +79,5 @@ class QuickNoteActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun start(): StartResult {
-        val result = elegast.startQuickNote()
-        startProblem(result)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
-        return result
-    }
+    private fun start(): StartResult = startQuickNote(this, elegast)
 }

@@ -272,3 +272,9 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = LocalPalette.current.text) } },
     )
 }
+
+/** A small muted line of facts about a note, such as its date or length. */
+@Composable
+fun Meta(text: String) {
+    Text(text, color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
+}

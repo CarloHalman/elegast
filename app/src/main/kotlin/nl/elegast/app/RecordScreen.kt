@@ -1,6 +1,7 @@
 package nl.elegast.app
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -85,8 +86,15 @@ import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
+/** Starts a quick note and tells the user why when it did not start. A missing microphone permission is left to the caller. */
+fun startQuickNote(context: Context, elegast: Elegast): StartResult {
+    val result = elegast.startQuickNote()
+    startProblem(result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    return result
+}
+
 /** What to tell the user when a note did not start, or null when there is nothing to say. */
-fun startProblem(result: StartResult): String? = when (result) {
+private fun startProblem(result: StartResult): String? = when (result) {
     StartResult.NOT_ALLOWED -> "Recording could not start"
     StartResult.STORAGE_FULL -> "The phone storage is almost full. Delete or export notes, or free space, to record."
     StartResult.NOT_SUPPORTED -> "This kind of note is not built yet"
@@ -114,9 +122,8 @@ fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
                 ) {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                when (val result = elegast.startQuickNote()) {
-                    StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                    else -> startProblem(result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                if (startQuickNote(context, elegast) == StartResult.NEEDS_MICROPHONE_PERMISSION) {
+                    askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
                 }
             }
         }

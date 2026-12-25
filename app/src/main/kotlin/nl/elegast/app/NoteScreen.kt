@@ -38,6 +38,7 @@ import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.core.Elegast
@@ -69,11 +70,11 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ModeMark(summary.mode)
-            Fact(dayLabel(summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
-            Fact(clock(summary.durationMs))
-            summary.language?.let { Fact(languageName(it)) }
-            if (summary.status != NoteStatus.DONE) Fact(statusLabel(summary.status))
-            if (summary.audioRemoved) Fact("audio deleted")
+            Meta(dayLabel(summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
+            Meta(clock(summary.durationMs))
+            summary.language?.let { Meta(languageName(it)) }
+            if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status))
+            if (summary.audioRemoved) Meta("audio deleted")
         }
         if (summary.tags.isNotEmpty()) {
             FlowRow(
@@ -116,11 +117,6 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             onDismiss = { confirmDelete = false },
         )
     }
-}
-
-@Composable
-private fun Fact(text: String) {
-    Text(text, color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
 }
 
 /** A thin header with the time and, when known, the speaker, then the text over the full width. */
