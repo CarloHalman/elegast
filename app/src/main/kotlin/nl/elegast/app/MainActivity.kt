@@ -39,6 +39,7 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.Elegast
 
 private sealed interface Screen {
+    data object Record : Screen
     data object Library : Screen
     data class Detail(val id: String) : Screen
     data object Settings : Screen
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
 private fun Root(elegast: Elegast) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var screen by remember { mutableStateOf<Screen>(Screen.Library) }
+    var screen by remember { mutableStateOf<Screen>(Screen.Record) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingExport by remember { mutableStateOf<List<String>?>(null) }
     var exportWanted by remember { mutableStateOf(false) }
@@ -104,46 +105,32 @@ private fun Root(elegast: Elegast) {
         }
     }
 
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) elegast.startQuickNote()
-    }
-
-    fun toggleRecording(recording: Boolean) {
-        if (recording) {
-            elegast.stop(withTagStep = true)
-            return
-        }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        when (elegast.startQuickNote()) {
-            StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-            StartResult.NOT_ALLOWED -> Toast.makeText(context, "Recording could not start", Toast.LENGTH_SHORT).show()
-            else -> Unit
-        }
-    }
+    val toggleRecording = rememberRecordToggle(elegast)
 
     fun back() {
         screen = when (screen) {
             is Screen.TagEdit -> Screen.Tags
             Screen.Tags -> Screen.Settings
+            Screen.Library -> Screen.Record
             else -> Screen.Library
         }
     }
-    BackHandler(enabled = screen != Screen.Library) { back() }
+    BackHandler(enabled = screen != Screen.Record) { back() }
 
+    if (screen == Screen.Record) {
+        RecordScreen(elegast, onLibrary = { screen = Screen.Library }, onSettings = { screen = Screen.Settings })
+        return
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
         when (val current = screen) {
             Screen.Library -> LibraryScreen(
                 elegast = elegast,
-                onToggleRecording = ::toggleRecording,
+                onToggleRecording = toggleRecording,
                 onOpen = { screen = Screen.Detail(it) },
                 onSettings = { screen = Screen.Settings },
                 onExport = ::export,
             )
+            Screen.Record -> Unit
             is Screen.Detail -> DetailScreen(
                 elegast = elegast,
                 id = current.id,
@@ -152,14 +139,13 @@ private fun Root(elegast: Elegast) {
             )
             Screen.Settings -> SettingsScreen(
                 elegast = elegast,
-                onBack = { screen = Screen.Library },
+                onBack = { screen = Screen.Record },
                 onPickExportFolder = { pickFolder.launch(null) },
                 onTags = { screen = Screen.Tags },
             )
             Screen.Tags -> TagListScreen(elegast, onBack = ::back, onOpen = { screen = Screen.TagEdit(it) })
             is Screen.TagEdit -> TagEditScreen(elegast, current.id, onBack = ::back)
         }
-        TagPromptHost(elegast)
         message?.let { text ->
             Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 androidx.compose.material3.Text(text, Modifier.weight(1f))

@@ -1,0 +1,349 @@
+package nl.elegast.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import nl.elegast.app.ui.HerbFog
+import nl.elegast.app.ui.Icons
+import nl.elegast.app.ui.IconBtn
+import nl.elegast.app.ui.LocalAppearance
+import nl.elegast.app.ui.LocalMetrics
+import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.WaveStyle
+import nl.elegast.app.ui.clock
+import nl.elegast.app.ui.ellipsis
+import nl.elegast.core.Elegast
+import nl.elegast.core.ModelState
+import nl.elegast.core.RecordingState
+import nl.elegast.core.StartResult
+
+/**
+ * Starts or stops a note. It asks for the microphone and notification permissions when they are missing. Stopping opens
+ * the tag step.
+ */
+@Composable
+fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
+    val context = LocalContext.current
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) elegast.startQuickNote()
+    }
+    return remember(elegast) {
+        { recording: Boolean ->
+            if (recording) {
+                elegast.stop(withTagStep = true)
+            } else {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                when (elegast.startQuickNote()) {
+                    StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+                    StartResult.NOT_ALLOWED -> Toast.makeText(context, "Recording could not start", Toast.LENGTH_SHORT).show()
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The main screen: the live words at the top, a small waveform with the timer, and the record button at the bottom.
+ * While a note waits for its tags the tag step takes the place of the middle part and the button stays where it is.
+ */
+@Composable
+fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit) {
+    val recording by elegast.recordingState.collectAsStateWithLifecycle()
+    val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
+    val toggle = rememberRecordToggle(elegast)
+    val p = LocalPalette.current
+    val step = prompt
+
+    Box(Modifier.fillMaxSize()) {
+        HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else if (step != null) 0.7f else 1f)
+        if (step != null) {
+            // The note id keys the step, so every new note starts with an empty step.
+            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, toggle) }
+        } else {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    LibraryButton(onLibrary)
+                    IconBtn(Icons.Sliders, "Settings", onSettings)
+                }
+                LiveTranscript(elegast, recording, Modifier.weight(1f))
+                Meter(recording)
+                RecordSplitButton(recording, toggle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryButton(onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    Row(
+        Modifier
+            .height(44.dp)
+            .clip(m.partShape)
+            .background(p.surface)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Library, null, tint = p.text, modifier = Modifier.size(20.dp))
+        Text("Library", fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier) {
+    val live by elegast.liveTranscript.collectAsStateWithLifecycle()
+    val model by elegast.modelState.collectAsStateWithLifecycle()
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val size = LocalAppearance.current.liveTextSize.sp.sp
+    val paragraphs = remember(live) { live.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() } }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, (44.dp.toPx() / this.size.height).coerceIn(0f, 1f) to Color.Black),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+    ) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = m.d(16)), reverseLayout = true) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
+                    if (paragraphs.isEmpty() && recording == RecordingState.Idle && model !is ModelState.Ready) {
+                        Text(
+                            "The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.",
+                            color = p.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    paragraphs.forEachIndexed { i, text ->
+                        Text(
+                            text,
+                            Modifier.alpha(if (i == paragraphs.lastIndex) 1f else 0.6f),
+                            fontSize = size,
+                            lineHeight = size * 1.5f,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The waveform and the timer. It keeps its height whether or not a note is recorded, so nothing moves. */
+@Composable
+private fun Meter(state: RecordingState) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val active = state is RecordingState.Recording
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state) {
+        while (state is RecordingState.Recording) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val elapsed = if (state is RecordingState.Recording) (now - state.startedAtMillis).coerceAtLeast(0) else 0L
+    Row(
+        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = m.d(16)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Waveform(active, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.weight(1f).height(36.dp))
+        Text(
+            clock(elapsed),
+            Modifier.width(76.dp),
+            textAlign = TextAlign.End,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * A moving picture while a note is recorded, a flat line otherwise. The core gives no sound level yet, so the movement
+ * only shows that the recording runs.
+ */
+@Composable
+private fun Waveform(active: Boolean, style: WaveStyle, color: Color, modifier: Modifier) {
+    val phase = if (active) {
+        val transition = rememberInfiniteTransition(label = "wave")
+        val value by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+        value
+    } else {
+        0f
+    }
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun level(i: Int): Float = if (!active) 0.06f else (0.18f + 0.82f * abs(sin(phase + i * 0.55f) * sin(phase * 0.5f + i * 0.21f)))
+        when (style) {
+            WaveStyle.BARS -> {
+                val gap = 5.dp.toPx()
+                val bar = 3.dp.toPx()
+                val count = ((w + gap) / (bar + gap)).toInt().coerceAtLeast(1)
+                val spacing = if (count > 1) (w - bar) / (count - 1) else 0f
+                for (i in 0 until count) {
+                    val bh = (h * level(i)).coerceAtLeast(bar)
+                    drawRoundRect(color, Offset(i * spacing, (h - bh) / 2), androidx.compose.ui.geometry.Size(bar, bh), androidx.compose.ui.geometry.CornerRadius(bar / 2))
+                }
+            }
+            WaveStyle.DOTS -> {
+                val gap = 10.dp.toPx()
+                val count = (w / gap).toInt().coerceAtLeast(1)
+                for (i in 0 until count) {
+                    val r = (1.5.dp.toPx() + 3.dp.toPx() * level(i))
+                    drawCircle(color, r, Offset(gap / 2 + i * gap, h / 2))
+                }
+            }
+            WaveStyle.LINE -> {
+                val path = Path()
+                val steps = 60
+                for (i in 0..steps) {
+                    val x = w * i / steps
+                    val amp = if (active) h * 0.35f * (0.4f + 0.6f * abs(sin(phase * 0.5f + i * 0.1f))) else 0f
+                    val y = h / 2 + amp * sin(phase * 2 + i * 0.35f)
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+/**
+ * The record button: the big part starts a quick note and stops it again, the small part opens a menu. It has the same
+ * size in every state. Meeting mode is not built yet, so its entry stays disabled.
+ */
+@Composable
+fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val recording = state != RecordingState.Idle
+    val fill = if (recording) p.rec else p.accent
+    val on = if (recording) p.onRec else p.onAccent
+    val soft = min(m.button, 20.dp)
+    var menu by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = m.d(10), bottom = m.d(22)).height(64.dp)) {
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(topStart = soft, bottomStart = soft))
+                .background(fill)
+                .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a quick note") { onToggle(recording) },
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
+            Text(if (recording) "Stop" else "Quick note", color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+        }
+        Box(
+            Modifier
+                .width(58.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(topEnd = soft, bottomEnd = soft))
+                .background(fill)
+                .clickable(enabled = !recording, role = Role.Button, onClickLabel = "More note types") { menu = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
+            Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Quick note", fontWeight = FontWeight.SemiBold) },
+                    leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
+                    onClick = {
+                        menu = false
+                        onToggle(false)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Meeting", fontWeight = FontWeight.SemiBold) },
+                    leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
+                    enabled = false,
+                    onClick = { },
+                )
+            }
+        }
+    }
+}

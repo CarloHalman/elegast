@@ -1,0 +1,62 @@
+package nl.elegast.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** What the tag step hands to the core: the typed words and the tags that were ticked. */
+data class TagStepResult(val typed: String, val pickedTagIds: List<String>) {
+    /** True when the user entered nothing. */
+    val isEmpty get() = typed.isBlank() && pickedTagIds.isEmpty()
+}
+
+/**
+ * The state of one tag step. The step closes by itself when it was not touched for [autoCloseMs]. Typing, ticking and
+ * speaking count as a touch. Whatever was typed or ticked is kept when it closes, and [take] gives it out only once.
+ */
+class TagStepSession(startMs: Long, private val autoCloseMs: Long = AUTO_CLOSE_MS) {
+    var typed by mutableStateOf("")
+        private set
+    val picked = mutableStateListOf<String>()
+    private var lastTouchMs = startMs
+    private var taken = false
+
+    fun touch(nowMs: Long) {
+        lastTouchMs = nowMs
+    }
+
+    fun type(text: String, nowMs: Long) {
+        typed = text
+        touch(nowMs)
+    }
+
+    /** Adds spoken words after what is typed. */
+    fun addWords(words: List<String>, nowMs: Long) {
+        typed = (typed.trimEnd() + " " + words.joinToString(" ")).trim()
+        touch(nowMs)
+    }
+
+    fun toggle(tagId: String, nowMs: Long) {
+        if (!picked.remove(tagId)) picked.add(tagId)
+        touch(nowMs)
+    }
+
+    fun remainingMs(nowMs: Long): Long = (autoCloseMs - (nowMs - lastTouchMs)).coerceIn(0, autoCloseMs)
+
+    fun isExpired(nowMs: Long): Boolean = remainingMs(nowMs) == 0L
+
+    /** Whole seconds left, rounded up, for the countdown. */
+    fun secondsLeft(nowMs: Long): Int = ((remainingMs(nowMs) + 999) / 1000).toInt()
+
+    /** The entry to save. The first call gives it, later calls give null, so it is saved once. */
+    fun take(): TagStepResult? {
+        if (taken) return null
+        taken = true
+        return TagStepResult(typed, picked.toList())
+    }
+
+    companion object {
+        const val AUTO_CLOSE_MS = 5000L
+    }
+}

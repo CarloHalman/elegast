@@ -1,0 +1,75 @@
+package nl.elegast.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TagStepSessionTest {
+    @Test
+    fun closesAfterFiveSecondsWithoutATouch() {
+        val s = TagStepSession(startMs = 1_000)
+        assertEquals(5, s.secondsLeft(1_000))
+        assertEquals(3, s.secondsLeft(3_500))
+        assertEquals(1, s.secondsLeft(5_500))
+        assertFalse(s.isExpired(5_999))
+        assertTrue(s.isExpired(6_000))
+        assertEquals(0, s.secondsLeft(9_000))
+    }
+
+    @Test
+    fun aTouchStartsTheFiveSecondsAgain() {
+        val s = TagStepSession(startMs = 0)
+        s.touch(4_000)
+        assertFalse(s.isExpired(8_999))
+        assertTrue(s.isExpired(9_000))
+    }
+
+    @Test
+    fun typingTickingAndSpeakingCountAsATouch() {
+        val s = TagStepSession(startMs = 0)
+        s.type("kit", 4_000)
+        assertEquals(5_000, s.remainingMs(4_000))
+        s.toggle("t1", 8_000)
+        assertEquals(5_000, s.remainingMs(8_000))
+        s.addWords(listOf("garden"), 12_000)
+        assertEquals(5_000, s.remainingMs(12_000))
+    }
+
+    @Test
+    fun autoCloseKeepsWhatWasTypedAndTicked() {
+        val s = TagStepSession(startMs = 0)
+        s.type("kitchen plumber", 1_000)
+        s.toggle("t1", 2_000)
+        s.toggle("t2", 2_500)
+        s.toggle("t1", 3_000)
+        assertTrue(s.isExpired(8_000))
+        assertEquals(TagStepResult("kitchen plumber", listOf("t2")), s.take())
+    }
+
+    @Test
+    fun nothingIsSavedTwice() {
+        val s = TagStepSession(startMs = 0)
+        s.type("home", 0)
+        assertEquals("home", s.take()?.typed)
+        assertNull(s.take())
+    }
+
+    @Test
+    fun spokenWordsGoAfterTheTypedOnes() {
+        val s = TagStepSession(startMs = 0)
+        s.addWords(listOf("one", "two"), 0)
+        assertEquals("one two", s.typed)
+        s.type("typed ", 0)
+        s.addWords(listOf("spoken"), 0)
+        assertEquals("typed spoken", s.typed)
+    }
+
+    @Test
+    fun anEmptyEntryIsRecognised() {
+        assertTrue(TagStepSession(0).take()!!.isEmpty)
+        assertTrue(TagStepResult("  ", emptyList()).isEmpty)
+        assertFalse(TagStepResult("", listOf("t")).isEmpty)
+    }
+}

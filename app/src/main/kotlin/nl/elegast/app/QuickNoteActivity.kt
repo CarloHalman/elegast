@@ -5,8 +5,16 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import nl.elegast.app.ui.LocalPalette
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +25,7 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.Elegast
 
 /**
- * A transparent screen the widget opens. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the tag sheet. Starting from a visible
+ * A transparent screen the widget opens. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the tag step. Starting from a visible
  * screen is always allowed for a microphone service, and this is where the microphone permission can be asked for.
  */
 class QuickNoteActivity : ComponentActivity() {
@@ -48,15 +56,21 @@ class QuickNoteActivity : ComponentActivity() {
         }
     }
 
-    /** Shows the tag sheet over the home screen, and closes when the note is saved or there is nothing to tag. */
+    /** Shows the tag step full screen, and closes when the note is saved or there is nothing to tag. */
     private fun hostTagStep() {
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-                LaunchedEffect(recording, prompt) { if (recording == RecordingState.Idle && prompt == null) finish() }
-                TagPromptHost(elegast)
+                val toggle = rememberRecordToggle(elegast)
+                var shown by remember { mutableStateOf(false) }
+                // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
+                LaunchedEffect(recording, prompt) {
+                    if (prompt != null) shown = true
+                    if (prompt == null && (shown || recording == RecordingState.Idle)) finish()
+                }
+                prompt?.let { id -> key(id) { Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) { TagStepScreen(elegast, id, recording, toggle) } } }
             }
         }
     }
