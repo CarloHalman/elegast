@@ -44,13 +44,21 @@ class QuickNoteActivity : ComponentActivity() {
             hostTagStep()
             return
         }
-        if (widgetStops(elegast.recordingState.value)) {
-            elegast.stop(withTagStep = true)
-            hostTagStep()
-        } else if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
-            askPermission.launch(Manifest.permission.RECORD_AUDIO)
-        } else {
-            finish()
+        val state = elegast.recordingState.value
+        when (widgetTap(intent.getBooleanExtra(EXTRA_SHOWN_RECORDING, false), state)) {
+            WidgetTap.STOP -> {
+                elegast.stop(withTagStep = true)
+                hostTagStep()
+            }
+            WidgetTap.SHOW_IDLE -> {
+                QuickNoteWidget.update(this, state)
+                finish()
+            }
+            WidgetTap.START -> if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
+                askPermission.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                finish()
+            }
         }
     }
 
@@ -82,7 +90,21 @@ class QuickNoteActivity : ComponentActivity() {
     }
 
     private fun start(): StartResult = startQuickNote(this, elegast)
+
+    companion object {
+        /** True when the widget showed a running note at the tap. */
+        const val EXTRA_SHOWN_RECORDING = "nl.elegast.app.extra.SHOWN_RECORDING"
+    }
 }
 
-/** True when a tap on the widget stops the note: one is running, or still starting while the widget shows it as running. */
-internal fun widgetStops(state: RecordingState): Boolean = state != RecordingState.Idle
+internal enum class WidgetTap { START, STOP, SHOW_IDLE }
+
+/**
+ * What a widget tap does. A running or still starting note is stopped. A widget that still showed a running note while
+ * none runs, as after the app was stopped during a recording, only shows idle again: the tap meant stop, not a new note.
+ */
+internal fun widgetTap(shownRecording: Boolean, state: RecordingState): WidgetTap = when {
+    state != RecordingState.Idle -> WidgetTap.STOP
+    shownRecording -> WidgetTap.SHOW_IDLE
+    else -> WidgetTap.START
+}

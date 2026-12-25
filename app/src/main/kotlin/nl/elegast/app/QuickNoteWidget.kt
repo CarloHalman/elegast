@@ -34,7 +34,7 @@ class QuickNoteWidget : AppWidgetProvider() {
             val tap = PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, QuickNoteActivity::class.java),
+                Intent(context, QuickNoteActivity::class.java).putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, recording),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             views.setOnClickPendingIntent(R.id.widget_root, tap)
