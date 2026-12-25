@@ -29,6 +29,11 @@ import nl.elegast.core.TagResult
  * saved once. Every call is kept in a list so a test can see what the screens asked for.
  */
 class FakeElegast : Elegast {
+    // The view model of the tag clip asks the source for the core, so the newest fake is what the app gets.
+    init {
+        ElegastSource.override = this
+    }
+
     private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     private val _model = MutableStateFlow<ModelState>(ModelState.Missing)
     private val _settings = MutableStateFlow(Settings())
