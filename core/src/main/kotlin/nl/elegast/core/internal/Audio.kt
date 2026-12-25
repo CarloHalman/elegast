@@ -12,6 +12,7 @@ import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -92,13 +93,35 @@ internal class PcmRecorder(private val file: File) {
     }
 }
 
-/** Writes the recorded PCM blocks to the file. */
-internal class PcmSink(file: File) : Closeable {
-    private val out = BufferedOutputStream(file.outputStream(), 1 shl 16)
+/**
+ * Writes the recorded PCM blocks to the file. Each block goes to the system at once, so a killed app loses at most the
+ * block it was reading. A sync every few seconds puts the audio on the storage, so a power loss costs at most that.
+ */
+internal class PcmSink(
+    file: File,
+    private val syncEveryBytes: Long = SYNC_EVERY_BYTES,
+    private val sync: (FileOutputStream) -> Unit = { it.fd.sync() },
+) : Closeable {
+    private val out = FileOutputStream(file)
+    private var unsynced = 0L
 
-    fun write(bytes: ByteArray, length: Int) = out.write(bytes, 0, length)
+    fun write(bytes: ByteArray, length: Int) {
+        out.write(bytes, 0, length)
+        unsynced += length
+        if (unsynced >= syncEveryBytes) {
+            sync(out)
+            unsynced = 0
+        }
+    }
 
-    override fun close() = out.close()
+    override fun close() {
+        out.use { if (unsynced > 0) sync(it) }
+    }
+
+    companion object {
+        /** Five seconds of 16 kHz mono 16 bit audio. */
+        const val SYNC_EVERY_BYTES = 5L * AudioConfig.SAMPLE_RATE * 2
+    }
 }
 
 internal object AudioFiles {
