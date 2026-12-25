@@ -217,7 +217,10 @@ data class Note(
     val segments: List<Segment>,
 )
 
-/** A file ready to share. [uri] is a content URI, null when nothing could be written, see [errors]. */
+/**
+ * A file ready to share. [uri] is a content URI, null when nothing could be written, see [errors]. With a file, [errors]
+ * says what the user should know about it, such as notes that are not transcribed yet.
+ */
 data class ShareExport(
     val uri: String?,
     val mimeType: String,

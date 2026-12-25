@@ -18,6 +18,8 @@ class ShareBundleTest {
         listOf(Segment(0, 0, 5_000, null, text)),
     )
 
+    private fun waiting(id: String) = Note(NoteSummary(id, "", created, 3600, 63_400, NoteMode.QUICK, null, NoteStatus.PENDING, null), emptyList())
+
     private fun unzip(bytes: ByteArray): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
@@ -41,6 +43,16 @@ class ShareBundleTest {
         assertEquals("text/markdown", file.mimeType)
         assertEquals(Export.fileName(n), file.name)
         assertEquals(Export.markdown(n), String(file.bytes, Charsets.UTF_8))
+        assertEquals(emptyList<String>(), file.problems)
+    }
+
+    @Test
+    fun aNoteWithoutTranscriptIsReported() {
+        val one = ShareBundle.build(listOf(waiting("a")), created, 3600)!!
+        assertEquals(listOf("1 note is not transcribed yet and has no text in the export"), one.problems)
+
+        val zip = ShareBundle.build(listOf(note("a", "Done", "Text."), waiting("b"), waiting("c")), created, 3600)!!
+        assertEquals(listOf("2 notes are not transcribed yet and have no text in the export"), zip.problems)
     }
 
     @Test

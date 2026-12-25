@@ -11,10 +11,11 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Note
+import nl.elegast.core.NoteStatus
 import nl.elegast.core.ShareExport
 
-/** One file that is ready to share: its name, type and content. */
-internal class ShareFile(val name: String, val mimeType: String, val bytes: ByteArray)
+/** One file that is ready to share: its name, type and content, and what the user should know about it. */
+internal class ShareFile(val name: String, val mimeType: String, val bytes: ByteArray, val problems: List<String> = emptyList())
 
 /** Builds the content for the system share sheet. */
 internal object ShareBundle {
@@ -23,12 +24,16 @@ internal object ShareBundle {
     /** For example `voice-notes-2026-12-25.zip`, in the given offset. */
     fun zipName(exportedAtMillis: Long, offsetSeconds: Int): String = "voice-notes-${Export.local(exportedAtMillis, offsetSeconds).format(zipDate)}.zip"
 
-    /** A markdown file for one note, a zip with every markdown file and a JSON index for more. Null for no notes. */
+    /**
+     * A markdown file for one note, a zip with every markdown file and a JSON index for more. Null for no notes. A note
+     * without a finished transcript is exported without text, and the file says so in its problems.
+     */
     fun build(notes: List<Note>, exportedAtMillis: Long, offsetSeconds: Int): ShareFile? {
         if (notes.isEmpty()) return null
+        val problems = listOfNotNull(untranscribed(notes.count { it.summary.status != NoteStatus.DONE }))
         if (notes.size == 1) {
             val note = notes.single()
-            return ShareFile(Export.fileName(note), "text/markdown", Export.markdown(note).toByteArray(Charsets.UTF_8))
+            return ShareFile(Export.fileName(note), "text/markdown", Export.markdown(note).toByteArray(Charsets.UTF_8), problems)
         }
         val names = Export.fileNames(notes)
         val buffer = ByteArrayOutputStream()
@@ -43,7 +48,13 @@ internal object ShareBundle {
             notes.forEachIndexed { i, note -> add(names[i], Export.markdown(note)) }
             add(Export.jsonFileName(exportedAtMillis, offsetSeconds), Export.json(notes, names, exportedAtMillis))
         }
-        return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", buffer.toByteArray())
+        return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", buffer.toByteArray(), problems)
+    }
+
+    private fun untranscribed(count: Int): String? = when (count) {
+        0 -> null
+        1 -> "1 note is not transcribed yet and has no text in the export"
+        else -> "$count notes are not transcribed yet and have no text in the export"
     }
 }
 
@@ -60,7 +71,7 @@ internal class ShareExporter(private val context: Context) {
             val target = File(folder, file.name)
             target.writeBytes(file.bytes)
             val uri = FileProvider.getUriForFile(context, authority(context), target)
-            ShareExport(uri.toString(), file.mimeType, file.name, emptyList())
+            ShareExport(uri.toString(), file.mimeType, file.name, file.problems)
         } catch (e: Exception) {
             ShareExport(null, file.mimeType, file.name, listOf(e.message ?: e.javaClass.simpleName))
         }
