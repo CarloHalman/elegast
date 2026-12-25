@@ -253,8 +253,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
             if (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null)) {
                 RecordingService.ensureRunning(context)
             }
-            pipeline.encodeAll()
-            while (models.isReady) {
+            // A note stopped while another one is read is encoded before it is read too.
+            while (true) {
+                pipeline.encodeAll()
+                if (!models.isReady) break
                 val note = pipeline.nextPending() ?: break
                 pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { source ->
                     withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }

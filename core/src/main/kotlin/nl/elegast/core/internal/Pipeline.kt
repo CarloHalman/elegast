@@ -139,6 +139,8 @@ internal class NotePipeline(
             val kept = withContext(Dispatchers.IO) { keptAudio(id) }
             if (note != null) {
                 if (note.audioPath == null && kept != null && !note.audioRemoved) dao.setAudioPath(id, kept.path)
+                // A process stopped between saving the text and deleting the raw recording left it behind.
+                if (note.pcmPath != null) dropRawRecording(id, textReplacesAudio = false)
                 continue
             }
             val pcmBytes = withContext(Dispatchers.IO) { pcmFile(id).length() }
@@ -182,7 +184,7 @@ internal class NotePipeline(
     /**
      * Writes the kept audio file of a note: Opus, or WAV when Opus fails. It is written under a temporary name and only
      * gets its final name once it is complete, checked and on the storage, so a kill never leaves a half file that looks
-     * finished. A note deleted meanwhile gets no file.
+     * finished. A note deleted meanwhile gets no file. A note already transcribed then loses its raw recording.
      */
     suspend fun encode(note: NoteEntity) = withContext(Dispatchers.IO) {
         val pcm = File(note.pcmPath ?: return@withContext)
@@ -192,7 +194,7 @@ internal class NotePipeline(
                 it.length() == WAV_HEADER_BYTES + pcm.length()
             }
             ?: return@withContext
-        if (dao.setAudioPath(note.id, audio.path) == 0) audio.delete()
+        if (dao.setAudioPath(note.id, audio.path) == 0) audio.delete() else dropRawRecording(note.id, textReplacesAudio = false)
     }
 
     private fun writeChecked(target: File, write: (File) -> Unit, check: (File) -> Boolean): File? {
@@ -263,12 +265,14 @@ internal class NotePipeline(
 
     /**
      * Deletes the raw recording of a transcribed note once its audio is kept, or once its text is saved when no audio
-     * is kept. A failed note keeps it: a retry reads it, and the kept audio alone may be a file the decoder cannot read.
+     * is kept. The text and the kept audio are saved in either order, so this runs after each of them and at start. A
+     * note that is not done keeps it: a retry reads it, and the kept audio alone may be a file the decoder cannot read.
      */
     private suspend fun dropRawRecording(id: String, textReplacesAudio: Boolean) {
         val note = dao.getNote(id) ?: return
+        if (note.status != NoteStatus.DONE.id || note.pcmPath == null) return
         if (note.audioPath == null && !textReplacesAudio) return
-        withContext(Dispatchers.IO) { note.pcmPath?.let { File(it).delete() } }
+        withContext(Dispatchers.IO) { File(note.pcmPath).delete() }
         dao.clearPcmPath(id)
     }
 
