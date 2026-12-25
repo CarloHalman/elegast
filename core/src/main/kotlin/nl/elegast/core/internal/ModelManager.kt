@@ -27,6 +27,10 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     val files = ModelFiles(File(root, "parakeet-tdt-0.6b-v3-int8"))
     private val partFile = File(root, "model-archive.part")
 
+    init {
+        ModelArchive.restore(files.dir)
+    }
+
     private val mutableState = MutableStateFlow<ModelState>(if (files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing)
     val state: StateFlow<ModelState> = mutableState
 
@@ -167,8 +171,7 @@ internal class ModelManager(private val context: Context, private val scope: Cor
                 }
             }
             if (!ModelFiles(staging).isComplete()) throw IOException("The archive does not hold the expected model files")
-            files.dir.deleteRecursively()
-            if (!staging.renameTo(files.dir)) throw IOException("The model could not be moved into place")
+            ModelArchive.install(staging, files.dir)
         } finally {
             staging.deleteRecursively()
         }
@@ -187,4 +190,36 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         const val TIMEOUT_MS = 30_000
         const val REPORT_MS = 250L
     }
+}
+
+/** Puts an unpacked model in place. */
+internal object ModelArchive {
+    /** Moves [staging] to [target]. The old model is moved aside first and comes back when the move fails. */
+    fun install(staging: File, target: File, rename: (File, File) -> Boolean = File::renameTo) {
+        val old = oldDir(target)
+        old.deleteRecursively()
+        if (target.exists() && !rename(target, old)) throw IOException("The old model could not be moved aside")
+        if (!rename(staging, target)) {
+            // When this fails too, [restore] tries again at the next start.
+            if (old.exists()) {
+                val _ = rename(old, target)
+            }
+            throw IOException("The model could not be moved into place")
+        }
+        old.deleteRecursively()
+    }
+
+    /** Puts the old model back when the app stopped between the two moves of [install]. */
+    fun restore(target: File) {
+        val old = oldDir(target)
+        if (!old.exists()) return
+        if (!ModelFiles(target).isComplete() && ModelFiles(old).isComplete()) {
+            target.deleteRecursively()
+            old.renameTo(target)
+        } else {
+            old.deleteRecursively()
+        }
+    }
+
+    private fun oldDir(target: File) = File(target.path + ".old")
 }
