@@ -217,8 +217,8 @@ internal class PcmSink(
 }
 
 internal object AudioFiles {
-    /** Reads a 16 bit little endian PCM file as floats between -1 and 1, in blocks. */
-    fun readFloats(file: File, blockSamples: Int, onBlock: (FloatArray, Int) -> Unit) {
+    /** Reads a 16 bit little endian PCM file as floats between -1 and 1, in blocks. Inline, so [onBlock] may suspend. */
+    inline fun readFloats(file: File, blockSamples: Int, onBlock: (FloatArray, Int) -> Unit) {
         val bytes = ByteArray(blockSamples * 2)
         val floats = FloatArray(blockSamples)
         FileInputStream(file).buffered(1 shl 16).use { input ->

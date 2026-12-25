@@ -79,8 +79,11 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val shareExporter = ShareExporter(context)
     private val recordingsDir = File(context.filesDir, "recordings").also { it.mkdirs() }
     private val pipeline = NotePipeline(dao, recordingsDir, context.cacheDir, SystemAudioCodec)
+    // Lock order: recordLock, queueLock, recognizerLock. Never wait for one while holding one later in that order.
     private val queueLock = Mutex()
     private val recordLock = Mutex()
+
+    /** Guards the one loaded model. Held for one piece of speech at a time, so nothing waits for a whole note. */
     private val recognizerLock = Mutex()
     private val retentionLock = Mutex()
     private val clipFile = File(context.cacheDir, "tag-clip.pcm")
@@ -286,9 +289,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
                         pipeline.encodeAll()
                         if (!models.isReady) break
                         val note = pipeline.nextPending() ?: break
-                        pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { source ->
-                            withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
-                        }
+                        pipeline.transcribe(note, mutableSettings.value.keepNoAudio, ::readFile)
                     }
                 } finally {
                     // A running live transcript keeps the model; the queue run after the recording stops releases it.
@@ -298,6 +299,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
             cleanupAudio()
         } catch (e: CancellationException) {
             throw e
+        } catch (_: TranscriptionStopped) {
+            // The note waits in the queue for the model.
         } catch (e: Exception) {
             Log.w(TAG, "The queue stopped and runs again at the next kick", e)
         }
@@ -312,8 +315,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     private suspend fun <T> withTranscriber(block: (Transcriber) -> T): T = recognizerLock.withLock {
-        val engine = transcriber ?: Transcriber(context, models.files).also { transcriber = it }
+        val engine = transcriber ?: run {
+            // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
+            if (!models.isReady) throw TranscriptionStopped("The transcription model is not on this phone")
+            Transcriber(context, models.files).also { transcriber = it }
+        }
         block(engine)
+    }
+
+    /** Reads a recorded file with the one loaded model, holding it one piece of speech at a time. */
+    private suspend fun readFile(pcm: File): TranscriptResult = withContext(Dispatchers.Default) {
+        SileroCutter(context).use { cutter -> transcribeSpeech(pcm, cutter) { speech -> withTranscriber { it.read(speech) } } }
     }
 
     private suspend fun releaseTranscriber() = recognizerLock.withLock {
@@ -324,7 +336,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     /** Reads a piece of the live transcript with the one loaded model, or gives null while no model is ready. */
     private suspend fun readLive(speech: Speech): String? {
         if (!models.isReady) return null
-        return withTranscriber { it.read(speech) }
+        return withTranscriber { it.read(speech) }.words.joinToString(" ") { it.text }
     }
 
     override fun retry(id: String) {
@@ -418,7 +430,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         try {
             if (samples < CLIP_MIN_SAMPLES) return TagClipResult(emptyList())
             if (!models.isReady) return TagClipResult(emptyList(), "The transcription model is not on this phone yet")
-            val result = withContext(Dispatchers.Default) { withTranscriber { it.transcribe(clipFile) } }
+            val result = readFile(clipFile)
             return TagClipResult(Tags.spokenWords(result.words.joinToString(" ") { it.text }))
         } catch (e: CancellationException) {
             throw e

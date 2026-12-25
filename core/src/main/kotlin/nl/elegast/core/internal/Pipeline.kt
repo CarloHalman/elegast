@@ -36,6 +36,9 @@ internal object SystemAudioCodec : AudioCodec {
     override fun toPcm(audio: File, target: File) = AudioFiles.toPcm(audio, target)
 }
 
+/** Thrown by a reader when the note must wait, such as when the model went away: the note goes back to the queue. */
+internal class TranscriptionStopped(message: String) : Exception(message)
+
 /**
  * What happens to a note between the recorder and its finished transcript, and to its audio after that: recovery after
  * a restart, encoding, transcribing, audio retention and deleting. The engine holds the locks around these calls.
@@ -224,7 +227,10 @@ internal class NotePipeline(
 
     suspend fun nextPending(): NoteEntity? = dao.firstWithStatus(NoteStatus.PENDING.id)
 
-    /** Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. */
+    /**
+     * Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. A
+     * cancel or [TranscriptionStopped] puts it back in the queue and is thrown on.
+     */
     suspend fun transcribe(note: NoteEntity, keepNoAudio: Boolean, read: suspend (File) -> TranscriptResult) {
         if (dao.startTranscribing(note.id) == 0) return
         var decoded: File? = null
@@ -244,6 +250,9 @@ internal class NotePipeline(
         } catch (e: CancellationException) {
             // A call in a cancelled coroutine throws before it runs, so these writes must not be cancellable.
             withContext(NonCancellable) { dao.setStatus(note.id, NoteStatus.PENDING.id, null) }
+            throw e
+        } catch (e: TranscriptionStopped) {
+            dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             throw e
         } catch (e: Throwable) {
             dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)

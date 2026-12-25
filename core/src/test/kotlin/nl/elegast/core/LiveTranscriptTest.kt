@@ -48,6 +48,8 @@ class LiveTranscriptTest {
 
         override fun next(): Speech? = ready.also { ready = null }
 
+        override fun flush() = Unit
+
         override fun close() {
             closed.complete(Unit)
         }

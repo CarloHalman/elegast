@@ -21,6 +21,9 @@ internal interface SpeechCutter : Closeable {
 
     fun next(): Speech?
 
+    /** Closes the piece of speech still open at the end of a file. */
+    fun flush()
+
     companion object {
         /** The voice detector needs exactly this many samples at a time: larger blocks make it miss pauses. */
         const val WINDOW = 512

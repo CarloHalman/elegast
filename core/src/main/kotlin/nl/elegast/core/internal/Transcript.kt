@@ -1,5 +1,7 @@
 package nl.elegast.core.internal
 
+import java.io.File
+
 internal data class Word(val text: String, val startMs: Long, val endMs: Long)
 
 /** One paragraph of a transcript: continuous speech from [startMs] to [endMs]. */
@@ -12,6 +14,33 @@ internal object Splitting {
 
     /** A token never counts as longer than this, so a long skip in the model does not hide a pause. */
     const val MAX_TOKEN_MS = 400L
+}
+
+/**
+ * Reads a recorded file: [cutter] finds the pieces of speech and [read] reads each one. The caller holds the model only
+ * inside [read], one piece at a time, so a spoken tag or the live preview of the next recording waits for one piece and
+ * not for the whole note.
+ */
+internal suspend fun transcribeSpeech(pcm: File, cutter: SpeechCutter, read: suspend (Speech) -> TranscriptResult): TranscriptResult {
+    val words = ArrayList<Word>()
+    var language: String? = null
+
+    suspend fun readClosed() {
+        while (true) {
+            val result = read(cutter.next() ?: break)
+            words.addAll(result.words)
+            if (language == null) language = result.language
+        }
+    }
+
+    // The voice detector must get blocks of exactly its window size: larger blocks make it miss pauses.
+    AudioFiles.readFloats(pcm, SpeechCutter.WINDOW) { block, n ->
+        cutter.accept(if (n == block.size) block else block.copyOf(n))
+        readClosed()
+    }
+    cutter.flush()
+    readClosed()
+    return TranscriptResult(words, language)
 }
 
 internal fun splitParagraphs(words: List<Word>, paragraphGapMs: Long = Splitting.PARAGRAPH_GAP_MS): List<Paragraph> {

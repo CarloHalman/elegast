@@ -32,7 +32,7 @@ internal class ModelFiles(val dir: File) {
     }
 }
 
-/** Turns a PCM recording into timed words: a voice detector cuts it into speech, the recogniser reads each cut. */
+/** Reads pieces of speech into timed words with the recogniser. [transcribeSpeech] cuts a recording into those pieces. */
 internal class Transcriber(private val context: Context, private val files: ModelFiles) : Closeable {
     private var recognizer: OfflineRecognizer? = null
 
@@ -58,48 +58,15 @@ internal class Transcriber(private val context: Context, private val files: Mode
         return OfflineRecognizer(null, config)
     }
 
-    fun transcribe(pcm: File): TranscriptResult {
+    /** Reads one piece of speech: its words, timed from the start of the recording, and its language when the model gives one. */
+    fun read(speech: Speech): TranscriptResult {
         val recognizer = recognizer()
-        val vad = Vad(context.assets, vadConfig())
-        val words = ArrayList<Word>()
-        var language: String? = null
-
-        fun drain() {
-            while (!vad.empty()) {
-                val segment = vad.front()
-                vad.pop()
-                val result = decode(recognizer, segment.start, segment.samples)
-                words.addAll(result.words)
-                if (language == null) language = result.language
-            }
-        }
-
-        try {
-            // The voice detector must get blocks of exactly its window size: larger blocks make it miss pauses.
-            AudioFiles.readFloats(pcm, VAD_WINDOW) { block, n ->
-                vad.acceptWaveform(if (n == block.size) block else block.copyOf(n))
-                drain()
-            }
-            vad.flush()
-            drain()
-        } finally {
-            vad.release()
-        }
-        return TranscriptResult(words, language)
-    }
-
-    /** Reads one piece of speech of the live transcript with the same model. */
-    fun read(speech: Speech): String = decode(recognizer(), speech.startSample, speech.samples).words.joinToString(" ") { it.text }
-
-    private fun decode(recognizer: OfflineRecognizer, startSample: Long, samples: FloatArray): TranscriptResult {
-        val startMs = startSample * 1000 / AudioConfig.SAMPLE_RATE
-        val endMs = startMs + samples.size * 1000L / AudioConfig.SAMPLE_RATE
         val stream = recognizer.createStream()
         try {
-            stream.acceptWaveform(samples, AudioConfig.SAMPLE_RATE)
+            stream.acceptWaveform(speech.samples, AudioConfig.SAMPLE_RATE)
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
-            val words = WordTimings.fromTokens(result.tokens.toList(), result.timestamps, result.durations, startMs, endMs)
+            val words = WordTimings.fromTokens(result.tokens.toList(), result.timestamps, result.durations, speech.startMs, speech.endMs)
             return TranscriptResult(words, result.lang.takeIf { it.isNotBlank() })
         } finally {
             stream.release()
@@ -152,6 +119,8 @@ internal class SileroCutter(context: Context) : SpeechCutter {
         vad.pop()
         return Speech(segment.start, segment.samples)
     }
+
+    override fun flush() = vad.flush()
 
     override fun close() = vad.release()
 }
