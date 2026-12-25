@@ -75,7 +75,9 @@ internal class QueueRunner(
             queueLock.withLock {
                 try {
                     if (!paused.value && (pipeline.needsEncoding() || (speech.ready() && pipeline.nextPending() != null))) {
-                        RecordingService.ensureRunning(context)
+                        // Without the foreground the process may be killed while it reads, and two kills mark a healthy
+                        // note failed. So the queue pauses as when the service is refused the foreground.
+                        if (!RecordingService.ensureRunning(context)) pause()
                     }
                     // A note stopped while another one is read is encoded before it is read too.
                     while (true) {

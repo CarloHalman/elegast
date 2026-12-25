@@ -177,12 +177,12 @@ internal class RecordingService : Service() {
 
         fun recordIntent(context: Context) = actionIntent(context, ACTION_RECORD)
 
-        /** Starts the service for background work. Android may refuse this from the background, and then the work still runs. */
-        fun ensureRunning(context: Context) {
-            try {
-                ContextCompat.startForegroundService(context, actionIntent(context, ACTION_HOST))
-            } catch (_: RuntimeException) {
-            }
+        /** Starts the service for background work. False when Android refuses it, as it may from the background. */
+        fun ensureRunning(context: Context): Boolean = try {
+            ContextCompat.startForegroundService(context, actionIntent(context, ACTION_HOST))
+            true
+        } catch (_: RuntimeException) {
+            false
         }
     }
 }
