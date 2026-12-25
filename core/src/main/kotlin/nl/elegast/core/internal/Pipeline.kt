@@ -230,7 +230,7 @@ internal class NotePipeline(
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)
-            dropRawRecording(note.id)
+            dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
         } catch (e: CancellationException) {
             dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             throw e
@@ -255,12 +255,12 @@ internal class NotePipeline(
     }
 
     /**
-     * Deletes the raw recording of a transcribed note once its audio is kept. A failed note keeps it: a retry reads it,
-     * and the kept audio alone may be a file the decoder cannot read.
+     * Deletes the raw recording of a transcribed note once its audio is kept, or once its text is saved when no audio
+     * is kept. A failed note keeps it: a retry reads it, and the kept audio alone may be a file the decoder cannot read.
      */
-    private suspend fun dropRawRecording(id: String) {
+    private suspend fun dropRawRecording(id: String, textReplacesAudio: Boolean) {
         val note = dao.getNote(id) ?: return
-        if (note.audioPath == null) return
+        if (note.audioPath == null && !textReplacesAudio) return
         withContext(Dispatchers.IO) { note.pcmPath?.let { File(it).delete() } }
         dao.clearPcmPath(id)
     }

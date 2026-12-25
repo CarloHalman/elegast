@@ -79,4 +79,17 @@ class AudioRetentionTest {
         assertEquals(3, f.dao.notes.size)
         assertEquals(3, f.dao.segments.size)
     }
+
+    @Test
+    fun keepNoAudioLeavesNoRawRecordingOfATranscribedNote() = runBlocking {
+        // The encoder failed, so the raw recording was the only audio.
+        val pcm = f.pcm("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = true) { PipelineFixture.SPEECH }
+
+        assertFalse(pcm.exists())
+        assertEquals(null, f.dao.note("n1").pcmPath)
+        assertEquals("done", f.status("n1"))
+    }
 }
