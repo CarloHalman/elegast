@@ -33,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
@@ -62,8 +60,6 @@ import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
-
-private enum class Speaking { IDLE, RECORDING, READING }
 
 /**
  * The full screen tag step after a note: a two line text input with a mic next to it, a list of the tags with none
@@ -78,9 +74,9 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(System.currentTimeMillis()) }
     val activity = LocalContext.current as? Activity
     var secondsLeft by remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
-    var speaking by remember { mutableStateOf(Speaking.IDLE) }
+    val clip = rememberTagClip(noteId)
+    val speaking = clip.speaking
     var message by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
 
     /** Saves once. The core finishes the save, so closing the screen cannot cut it short. */
     fun save() {
@@ -89,14 +85,21 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     }
 
     // The screen can be removed from outside, for example when a new note starts. Whatever was entered is still saved.
-    // A rotation or theme switch rebuilds the screen with the same session, so nothing is saved then.
+    // A rotation or theme switch rebuilds the screen with the same session and clip, so nothing is saved or dropped then.
     DisposableEffect(Unit) {
         onDispose {
-            elegast.cancelTagClip()
             if (activity?.isChangingConfigurations != true) {
+                clip.close()
                 val result = session.take()
                 if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
             }
+        }
+    }
+
+    LaunchedEffect(clip.result) {
+        clip.takeResult()?.let {
+            session.addWords(it.words, System.currentTimeMillis())
+            message = it.error
         }
     }
 
@@ -104,7 +107,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
         while (true) {
             val now = System.currentTimeMillis()
             // Speaking keeps the step open.
-            if (speaking != Speaking.IDLE) session.touch(now)
+            if (clip.speaking != Speaking.IDLE) session.touch(now)
             secondsLeft = session.secondsLeft(now)
             if (session.isExpired(now)) {
                 save()
@@ -120,21 +123,13 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
 
     fun toggleSpeaking() {
         session.touch(System.currentTimeMillis())
-        when (speaking) {
-            Speaking.IDLE -> when (elegast.startTagClip()) {
-                StartResult.STARTED -> speaking = Speaking.RECORDING
+        when (clip.speaking) {
+            Speaking.IDLE -> when (clip.start()) {
+                StartResult.STARTED -> Unit
                 StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
                 else -> message = "The microphone could not start"
             }
-            Speaking.RECORDING -> {
-                speaking = Speaking.READING
-                scope.launch {
-                    val result = elegast.finishTagClip()
-                    session.addWords(result.words, System.currentTimeMillis())
-                    message = result.error
-                    speaking = Speaking.IDLE
-                }
-            }
+            Speaking.RECORDING -> clip.stop()
             Speaking.READING -> Unit
         }
     }
