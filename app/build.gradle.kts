@@ -22,7 +22,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions.unitTests.isReturnDefaultValues = true
+    testOptions.unitTests {
+        isReturnDefaultValues = true
+        // Robolectric reads the app resources and manifest, so the screen tests get the real theme.
+        isIncludeAndroidResources = true
+        all {
+            // The default test heap of 512 MB is too small for a Robolectric Android and Compose.
+            it.maxHeapSize = "1g"
+            it.maxParallelForks = 1
+        }
+    }
 }
 
 kotlin {
@@ -40,4 +49,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    // Puts the empty activity the Compose test rule starts into the test manifest.
+    debugImplementation(libs.compose.ui.test.manifest)
 }
