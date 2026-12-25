@@ -1,0 +1,188 @@
+package nl.elegast.core
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import nl.elegast.core.internal.BlockWriter
+import nl.elegast.core.internal.LiveTranscript
+import nl.elegast.core.internal.PcmSink
+import nl.elegast.core.internal.Speech
+import nl.elegast.core.internal.SpeechCutter
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The live transcript is a preview: it shows what was said, and nothing about the note depends on it. */
+class LiveTranscriptTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** 50 ms of sound, the block the recorder hands over. */
+    private val block = ShortArray(800) { (it % 50).toShort() }
+
+    /** Closes a piece of speech after the window with that number: the start is in seconds. */
+    private class FakeCutter(private val plan: Map<Int, Pair<Int, Int>>) : SpeechCutter {
+        @Volatile
+        var windows = 0
+        val closed = CompletableDeferred<Unit>()
+        private var ready: Speech? = null
+
+        override fun accept(window: FloatArray) {
+            check(window.size == SpeechCutter.WINDOW)
+            windows++
+            plan[windows]?.let { (startS, seconds) -> ready = Speech(startS * 16_000L, FloatArray(seconds * 16_000)) }
+        }
+
+        override fun next(): Speech? = ready.also { ready = null }
+
+        override fun close() {
+            closed.complete(Unit)
+        }
+    }
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    private fun feed(session: LiveTranscript.Session, blocks: Int) = repeat(blocks) { session.offer(block, block.size) }
+
+    private fun awaitText(live: LiveTranscript, expected: String) = runBlocking {
+        withTimeout(5_000) { live.text.first { it == expected } }
+    }
+
+    @Test
+    fun piecesOfSpeechAreAddedAndALongPauseStartsAParagraph() {
+        // 800 samples a block: after 16 blocks 25 windows of 512 have gone to the detector.
+        val cutter = FakeCutter(mapOf(10 to (0 to 2), 20 to (3 to 1), 25 to (12 to 1)))
+        val words = mapOf(0L to "Buy milk", 3L to "and bread.", 12L to "Call the plumber.")
+        val live = LiveTranscript(scope, { cutter }, { words[it.startSample / 16_000] })
+
+        feed(live.start(), 16)
+
+        awaitText(live, "Buy milk and bread.\n\nCall the plumber.")
+    }
+
+    @Test
+    fun aNewRecordingStartsWithEmptyText() {
+        val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, { "Hello" })
+        feed(live.start(), 1)
+        awaitText(live, "Hello")
+        live.stop()
+        assertEquals("Hello", live.text.value)
+
+        live.start()
+        assertEquals("", live.text.value)
+    }
+
+    @Test
+    fun withoutAModelNothingIsShownAndTheDetectorKeepsUp() {
+        val cutter = FakeCutter(mapOf(1 to (0 to 1), 2 to (1 to 1)))
+        val live = LiveTranscript(scope, { cutter }, { null })
+        feed(live.start(), 40)
+        runBlocking { withTimeout(5_000) { while (cutter.windows < 62) delay(5) } }
+        assertEquals("", live.text.value)
+    }
+
+    @Test
+    fun aFailedReadingEndsThePreviewAndKeepsWhatWasShown() {
+        val cutter = FakeCutter(mapOf(1 to (0 to 1), 3 to (1 to 1)))
+        var calls = 0
+        val live = LiveTranscript(scope, { cutter }, {
+            if (++calls == 2) throw OutOfMemoryError("Failed to allocate")
+            "First words"
+        })
+        val session = live.start()
+        feed(session, 3)
+        runBlocking { withTimeout(5_000) { cutter.closed.await() } }
+
+        // Later blocks are refused at once and nothing more is read.
+        feed(session, 100)
+        assertEquals("First words", live.text.value)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun aDetectorThatCannotStartLeavesTheRecordingAlone() {
+        val live = LiveTranscript(scope, { throw IllegalStateException("The voice detector asset is missing") }, { "never" })
+        val session = live.start()
+        feed(session, 50)
+        assertEquals("", live.text.value)
+    }
+
+    @Test
+    fun aReadingThatFallsBehindNeverHoldsUpTheRecorder() {
+        val gate = CompletableDeferred<Unit>()
+        val cutter = FakeCutter((1..1000).associateWith { it to 1 })
+        val live = LiveTranscript(scope, { cutter }, { gate.await(); "words" }, bufferBlocks = 4)
+        val session = live.start()
+
+        val started = System.nanoTime()
+        feed(session, 2_000)
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("offering took $tookMs ms", tookMs < 2_000)
+
+        gate.complete(Unit)
+        runBlocking { withTimeout(5_000) { cutter.closed.await() } }
+        // Only what fitted in the buffer was read: the rest of the recording is not in the preview.
+        assertTrue(cutter.windows < 20)
+    }
+
+    @Test
+    fun aReadingThatEndsAfterTheStopAddsNothing() {
+        val gate = CompletableDeferred<Unit>()
+        val reading = CompletableDeferred<Unit>()
+        val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, {
+            reading.complete(Unit)
+            // Like the native reading, it cannot be stopped half way.
+            withContext(NonCancellable) { gate.await() }
+            "Late words"
+        })
+        feed(live.start(), 1)
+        runBlocking { withTimeout(5_000) { reading.await() } }
+
+        live.stop()
+        live.start()
+        gate.complete(Unit)
+        Thread.sleep(100)
+
+        assertEquals("", live.text.value)
+    }
+
+    @Test
+    fun aFailingPreviewDoesNotTouchTheRecordingOrTheNote() = runBlocking {
+        val f = PipelineFixture()
+        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0)
+        val cutter = FakeCutter(mapOf(1 to (0 to 1)))
+        val live = LiveTranscript(scope, { cutter }, { throw IllegalStateException("The model could not be loaded") })
+        val session = live.start()
+
+        PcmSink(pcm).use { sink ->
+            val writer = BlockWriter(sink) { samples, n -> session.offer(samples, n) }
+            repeat(40) { writer.write(block, block.size) }
+        }
+        withTimeout(5_000) { cutter.closed.await() }
+        live.stop()
+
+        assertEquals(40L * 1600, pcm.length())
+        assertTrue(f.pipeline.finishRecording("n1", null))
+        assertEquals(2000L, f.dao.note("n1").durationMs)
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) { PipelineFixture.SPEECH }
+        assertEquals("done", f.status("n1"))
+        assertEquals("Buy milk today", f.dao.getSegments("n1").single().text)
+        assertEquals("", live.text.value)
+    }
+
+    @Test
+    fun joinFollowsTheParagraphGapOfTheSavedNote() {
+        assertEquals("a", LiveTranscript.join("", 0, 9_000, "a"))
+        assertEquals("a b", LiveTranscript.join("a", 1_000, 6_000, "b"))
+        assertEquals("a\n\nb", LiveTranscript.join("a", 1_000, 6_001, "b"))
+    }
+}

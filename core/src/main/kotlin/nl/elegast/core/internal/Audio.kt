@@ -8,6 +8,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
+import android.os.Process
 import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.File
@@ -69,6 +70,11 @@ internal class PcmRecorder(
     }
 
     private fun readLoop(audioRecord: AudioRecord) {
+        // The live transcript reads speech on the other cores while this thread records: it must always come first.
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        } catch (_: RuntimeException) {
+        }
         // A block of 50 ms gives the sound level about 20 times a second.
         val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 20)
         try {

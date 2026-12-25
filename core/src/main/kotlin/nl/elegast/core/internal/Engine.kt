@@ -88,8 +88,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagStep = TagStep(scope, tagService::tagNote)
     override val tagPrompt: StateFlow<String?> = tagStep.prompt
 
-    private val mutableLiveTranscript = MutableStateFlow("")
-    override val liveTranscript: StateFlow<String> = mutableLiveTranscript
+    private val live = LiveTranscript(scope, { SileroCutter(context) }, ::readLive)
+    override val liveTranscript: StateFlow<String> = live.text
 
     private val mutableLevel = MutableStateFlow(0f)
     override val inputLevel: StateFlow<Float> = mutableLevel
@@ -160,14 +160,19 @@ internal class Engine private constructor(private val context: Context) : Elegas
                     mutableRecording.value = RecordingState.Idle
                     return@withLock
                 }
+                val preview = live.start()
                 val newRecorder = PcmRecorder(
                     pcm,
                     onFailure = { scope.launch { finishRecording(onlyId = id) } },
-                    onBlock = { samples, n -> mutableLevel.value = SoundLevel.of(samples, n) },
+                    onBlock = { samples, n ->
+                        mutableLevel.value = SoundLevel.of(samples, n)
+                        preview.offer(samples, n)
+                    },
                 )
                 try {
                     newRecorder.start()
                 } catch (e: Throwable) {
+                    live.stop()
                     pcm.delete()
                     dao.setStatus(id, NoteStatus.FAILED.id, e.message ?: "The recording could not start")
                     mutableRecording.value = RecordingState.Idle
@@ -211,6 +216,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
             } catch (e: Exception) {
                 // The row stays in the recording state with its file, and the next start queues it.
             } finally {
+                live.stop()
                 mutableLevel.value = 0f
                 mutableRecording.value = RecordingState.Idle
             }
@@ -245,7 +251,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
                     withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
                 }
             }
-            releaseTranscriber()
+            // A running live transcript keeps the model; the queue run after the recording stops releases it.
+            if (!live.running) releaseTranscriber()
         }
         cleanupAudio()
     }
@@ -266,6 +273,12 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private suspend fun releaseTranscriber() = recognizerLock.withLock {
         transcriber?.close()
         transcriber = null
+    }
+
+    /** Reads a piece of the live transcript with the one loaded model, or gives null while no model is ready. */
+    private suspend fun readLive(speech: Speech): String? {
+        if (!models.isReady) return null
+        return withTranscriber { it.read(speech) }
     }
 
     override fun retry(id: String) {
@@ -366,7 +379,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     private fun releaseWhenIdle() {
-        scope.launch { queueLock.withLock { releaseTranscriber() } }
+        scope.launch { queueLock.withLock { if (!live.running) releaseTranscriber() } }
     }
 
     override suspend fun renameTag(id: String, label: String): TagResult = withContext(Dispatchers.IO) { tagService.rename(id, label) }

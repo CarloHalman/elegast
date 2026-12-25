@@ -6,7 +6,6 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
-import com.k2fsa.sherpa.onnx.SpeechSegment
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.Closeable
@@ -69,7 +68,7 @@ internal class Transcriber(private val context: Context, private val files: Mode
             while (!vad.empty()) {
                 val segment = vad.front()
                 vad.pop()
-                val result = decode(recognizer, segment)
+                val result = decode(recognizer, segment.start, segment.samples)
                 words.addAll(result.words)
                 if (language == null) language = result.language
             }
@@ -89,12 +88,15 @@ internal class Transcriber(private val context: Context, private val files: Mode
         return TranscriptResult(words, language)
     }
 
-    private fun decode(recognizer: OfflineRecognizer, segment: SpeechSegment): TranscriptResult {
-        val startMs = segment.start * 1000 / AudioConfig.SAMPLE_RATE
-        val endMs = startMs + segment.samples.size * 1000L / AudioConfig.SAMPLE_RATE
+    /** Reads one piece of speech of the live transcript with the same model. */
+    fun read(speech: Speech): String = decode(recognizer(), speech.startSample, speech.samples).words.joinToString(" ") { it.text }
+
+    private fun decode(recognizer: OfflineRecognizer, startSample: Long, samples: FloatArray): TranscriptResult {
+        val startMs = startSample * 1000 / AudioConfig.SAMPLE_RATE
+        val endMs = startMs + samples.size * 1000L / AudioConfig.SAMPLE_RATE
         val stream = recognizer.createStream()
         try {
-            stream.acceptWaveform(segment.samples, AudioConfig.SAMPLE_RATE)
+            stream.acceptWaveform(samples, AudioConfig.SAMPLE_RATE)
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
             val words = WordTimings.fromTokens(result.tokens.toList(), result.timestamps, result.durations, startMs, endMs)
@@ -104,35 +106,52 @@ internal class Transcriber(private val context: Context, private val files: Mode
         }
     }
 
-    private fun vadConfig(): VadModelConfig {
-        val silero = SileroVadModelConfig().apply {
-            model = VAD_ASSET
-            threshold = VAD_THRESHOLD
-            minSilenceDuration = VAD_MIN_SILENCE_S
-            minSpeechDuration = VAD_MIN_SPEECH_S
-            maxSpeechDuration = VAD_MAX_SPEECH_S
-            windowSize = VAD_WINDOW
-        }
-        return VadModelConfig().apply {
-            sileroVadModelConfig = silero
-            sampleRate = AudioConfig.SAMPLE_RATE
-            numThreads = 1
-            provider = "cpu"
-        }
-    }
-
     override fun close() {
         recognizer?.release()
         recognizer = null
     }
 
-    private companion object {
-        const val VAD_ASSET = "silero_vad.onnx"
-        const val VAD_WINDOW = 512
-        const val THREADS = 4
-        const val VAD_THRESHOLD = 0.5f
-        const val VAD_MIN_SILENCE_S = 0.5f
-        const val VAD_MIN_SPEECH_S = 0.25f
-        const val VAD_MAX_SPEECH_S = 20f
+    companion object {
+        private const val VAD_ASSET = "silero_vad.onnx"
+        private const val VAD_WINDOW = SpeechCutter.WINDOW
+        private const val THREADS = 4
+        private const val VAD_THRESHOLD = 0.5f
+        private const val VAD_MIN_SILENCE_S = 0.5f
+        private const val VAD_MIN_SPEECH_S = 0.25f
+        private const val VAD_MAX_SPEECH_S = 20f
+
+        /** The voice detector settings, the same for the saved transcript and the live one. */
+        fun vadConfig(): VadModelConfig {
+            val silero = SileroVadModelConfig().apply {
+                model = VAD_ASSET
+                threshold = VAD_THRESHOLD
+                minSilenceDuration = VAD_MIN_SILENCE_S
+                minSpeechDuration = VAD_MIN_SPEECH_S
+                maxSpeechDuration = VAD_MAX_SPEECH_S
+                windowSize = VAD_WINDOW
+            }
+            return VadModelConfig().apply {
+                sileroVadModelConfig = silero
+                sampleRate = AudioConfig.SAMPLE_RATE
+                numThreads = 1
+                provider = "cpu"
+            }
+        }
     }
+}
+
+/** The Silero voice detector of the live transcript, with the settings of the saved transcript. */
+internal class SileroCutter(context: Context) : SpeechCutter {
+    private val vad = Vad(context.assets, Transcriber.vadConfig())
+
+    override fun accept(window: FloatArray) = vad.acceptWaveform(window)
+
+    override fun next(): Speech? {
+        if (vad.empty()) return null
+        val segment = vad.front()
+        vad.pop()
+        return Speech(segment.start, segment.samples)
+    }
+
+    override fun close() = vad.release()
 }
