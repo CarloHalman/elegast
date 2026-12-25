@@ -37,4 +37,12 @@ class LanguageCheckTest {
     fun caseAndPunctuationDoNotMatter() {
         assertEquals("nl", LanguageCheck.detect("IK, DE: een!"))
     }
+
+    @Test
+    fun aCurlyApostropheCountsLikeAStraightOne() {
+        assertEquals("en", LanguageCheck.detect("I don\u2019t know, it\u2019s fine"))
+        assertEquals(LanguageCheck.detect("I don't know, it's fine"), LanguageCheck.detect("I don\u2019t know, it\u2019s fine"))
+        assertEquals("nl", LanguageCheck.detect("Dat is zo\u2019n goed idee, ik heb er zo\u2019n zin in"))
+        assertEquals("nl", LanguageCheck.detect("Dat is zo'n goed idee, ik heb er zo'n zin in"))
+    }
 }

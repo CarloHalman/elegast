@@ -17,13 +17,14 @@ internal object LanguageCheck {
     private val dutch = setOf(
         "de", "het", "een", "en", "van", "ik", "je", "dat", "niet", "die", "op", "te", "zijn", "met", "voor", "maar",
         "ook", "er", "nog", "wel", "naar", "dit", "als", "aan", "om", "bij", "heeft", "hebben", "wordt", "ze", "kan",
-        "moet", "gaan", "mijn", "uit", "hij", "wat", "hoe", "waar", "geen", "omdat", "dan", "zo", "wij", "jij", "u",
+        "moet", "gaan", "mijn", "uit", "hij", "wat", "hoe", "waar", "geen", "omdat", "dan", "zo", "zo'n", "wij", "jij", "u",
         "ben", "bent", "deze", "veel", "jouw", "toen", "weer", "nu", "ja", "nee",
     )
 
     /** "en" or "nl", or null when the text is too short or the counts are too close to tell. */
     fun detect(text: String): String? {
-        val words = Regex("[\\p{L}']+").findAll(text.lowercase(Locale.ROOT)).map { it.value }.toList()
+        val straight = text.lowercase(Locale.ROOT).replace('\u2019', '\'')
+        val words = Regex("[\\p{L}']+").findAll(straight).map { it.value }.toList()
         val en = words.count { it in english }
         val nl = words.count { it in dutch }
         return when {
