@@ -1,0 +1,110 @@
+package nl.elegast.app.screens
+
+import nl.elegast.app.*
+
+import android.Manifest
+import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.test.core.app.ApplicationProvider
+import nl.elegast.app.ui.Appearance
+import nl.elegast.app.ui.AppearanceStore
+import nl.elegast.app.ui.ElegastTheme
+import org.junit.Assert.assertEquals
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+
+/** Shows a screen inside the app theme, as the activity does. */
+fun ComposeContentTestRule.setScreen(appearance: Appearance = Appearance(), content: @Composable () -> Unit) {
+    useTestClock()
+    setContent { ElegastTheme(appearance) { content() } }
+}
+
+/** The last node that matches, for a text that the screen shows twice, once in a menu. */
+fun SemanticsNodeInteractionCollection.onLast(): SemanticsNodeInteraction = get(fetchSemanticsNodes().size - 1)
+
+/** An entry of an open menu. The same text may also be on the screen below the menu. */
+fun ComposeTestRule.menuItem(text: String): SemanticsNodeInteraction = onNode(hasText(text) and hasAnyAncestor(isPopup()))
+
+/** A button of the open dialog. The screen below may have a button with the same text. */
+fun ComposeTestRule.dialogButton(text: String): SemanticsNodeInteraction = onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+/** The text a text field holds, without its placeholder. */
+fun SemanticsNodeInteraction.assertFieldText(expected: String) {
+    assertEquals(expected, fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text)
+}
+
+/** A store with the default look. The store is a singleton, so a test starts it again. */
+fun freshAppearanceStore(): AppearanceStore {
+    val field = AppearanceStore::class.java.getDeclaredField("instance")
+    field.isAccessible = true
+    field.set(null, null)
+    return AppearanceStore.get(ApplicationProvider.getApplicationContext())
+}
+
+/** Shows a screen inside the theme that follows the [store], as the activity does. */
+fun ComposeContentTestRule.setScreenWithStore(store: AppearanceStore, content: @Composable (Appearance) -> Unit) {
+    useTestClock()
+    setContent {
+        val appearance by store.state.collectAsStateWithLifecycle()
+        ElegastTheme(appearance) { content(appearance) }
+    }
+}
+
+/** The microphone and notification permissions are given, so the record button starts a note at once. */
+fun grantRecordPermissions() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+}
+
+/** Where the test clock starts, in milliseconds. */
+const val TEST_CLOCK_START = 1_000_000L
+
+/**
+ * Makes the timers of the record screen and the tag step follow the Compose test clock, so a test decides how much
+ * time passes. Robolectric leaves the system wall clock running in real time.
+ */
+fun ComposeTestRule.useTestClock() {
+    AppClock.source = { TEST_CLOCK_START + mainClock.currentTime }
+}
+
+/** Lets [ms] pass on the Compose test clock, and with it on the timers of the screens. */
+fun ComposeTestRule.passTime(ms: Long) {
+    mainClock.advanceTimeBy(ms)
+    ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
+}
+
+/** Waits until the second tap of a double tap would count as a new tap, as a user does between two taps. */
+fun pauseBetweenTaps() {
+    ShadowSystemClock.advanceBy(Duration.ofMillis(TapGuard.WINDOW_MS + 100))
+}
+
+/**
+ * Taps the nodes one after the other in a single moment, before any frame is drawn. Each tap calls the click handler of
+ * the screen as it was before the first tap, as when a finger is faster than a frame.
+ */
+fun ComposeTestRule.tapAtOnce(vararg taps: SemanticsNodeInteraction) {
+    val clicks = taps.map { checkNotNull(it.fetchSemanticsNode().config[SemanticsActions.OnClick].action) { "no click on the node" } }
+    runOnUiThread { clicks.forEach { it() } }
+    waitForIdle()
+}
+
+/** Runs the pending recompositions without letting a noticeable time pass. */
+fun ComposeTestRule.settle() {
+    mainClock.advanceTimeByFrame()
+    mainClock.advanceTimeByFrame()
+}
+

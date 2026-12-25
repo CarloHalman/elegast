@@ -1,0 +1,300 @@
+package nl.elegast.app.screens
+
+import nl.elegast.app.*
+
+import java.text.Normalizer
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import nl.elegast.core.Elegast
+import nl.elegast.core.ModelState
+import nl.elegast.core.Note
+import nl.elegast.core.NoteFilter
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
+import nl.elegast.core.NoteSummary
+import nl.elegast.core.RecordingState
+import nl.elegast.core.Segment
+import nl.elegast.core.Settings
+import nl.elegast.core.ShareExport
+import nl.elegast.core.StartResult
+import nl.elegast.core.Tag
+import nl.elegast.core.TagClipResult
+import nl.elegast.core.TagResult
+
+/**
+ * An in memory [Elegast] for the screen tests. It follows the rules of the interface that the screens lean on: one
+ * recording at a time, a stop that holds sound opens the tag step, a start closes an open tag step, a tag step is
+ * saved once. Every call is kept in a list so a test can see what the screens asked for.
+ */
+class FakeElegast : Elegast {
+    private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
+    private val _model = MutableStateFlow<ModelState>(ModelState.Missing)
+    private val _settings = MutableStateFlow(Settings())
+    private val _prompt = MutableStateFlow<String?>(null)
+    private val _live = MutableStateFlow("")
+    private val _level = MutableStateFlow(0f)
+    private val _notes = MutableStateFlow<List<Note>>(emptyList())
+    private val _tags = MutableStateFlow<List<Tag>>(emptyList())
+    private val _kept = MutableStateFlow(0L)
+
+    override val recordingState: StateFlow<RecordingState> = _recording
+    override val modelState: StateFlow<ModelState> = _model
+    override val settings: StateFlow<Settings> = _settings
+    override val tagPrompt: StateFlow<String?> = _prompt
+    override val liveTranscript: StateFlow<String> = _live
+    override val inputLevel: StateFlow<Float> = _level
+
+    /** What the next [start] answers when nothing is recording. */
+    var nextStartResult: StartResult = StartResult.STARTED
+
+    /** Whether a recording that stops held sound, so that the tag step opens. */
+    var heardSound = true
+
+    /** The text that [finishTagClip] gives back. */
+    var clipResult = TagClipResult(emptyList())
+    var clipStartResult: StartResult = StartResult.STARTED
+
+    /** The time the next recording reports as its start. */
+    var clockMillis: () -> Long = { AppClock.now() }
+
+    private var counter = 0
+
+    val startCalls = mutableListOf<NoteMode>()
+    val startResults = mutableListOf<StartResult>()
+    val stopCalls = mutableListOf<Boolean>()
+    val finishTaggingCalls = mutableListOf<Triple<String, String, List<String>>>()
+    var dismissPromptCalls = 0
+    val noteQueries = mutableListOf<Pair<String, NoteFilter>>()
+    val retried = mutableListOf<String>()
+    val deleted = mutableListOf<List<String>>()
+    val exports = mutableListOf<List<String>?>()
+    var exportResult = ShareExport(null, "text/markdown", "note.md", listOf("Nothing to export"))
+    val modelCalls = mutableListOf<String>()
+    val modelUrls = mutableListOf<String>()
+    val audioLimitCalls = mutableListOf<Pair<Long?, Int?>>()
+    val keepNoAudioCalls = mutableListOf<Boolean>()
+    val tagCalls = mutableListOf<String>()
+    var tagClipStarts = 0
+    var tagClipCancels = 0
+
+    // Setup helpers for the tests.
+
+    fun setModel(state: ModelState) { _model.value = state }
+    fun setSettings(settings: Settings) { _settings.value = settings }
+    fun setLive(text: String) { _live.value = text }
+    fun setLevel(level: Float) { _level.value = level }
+    fun setKeptBytes(bytes: Long) { _kept.value = bytes }
+    fun setNotes(vararg notes: Note) { _notes.value = notes.toList() }
+    fun setTags(vararg tags: Tag) { _tags.value = tags.toList() }
+    fun setRecording(state: RecordingState) { _recording.value = state }
+    fun setPrompt(noteId: String?) { _prompt.value = noteId }
+    fun tagList(): List<Tag> = _tags.value
+    fun noteList(): List<Note> = _notes.value
+
+    /** How many recordings were really started. */
+    val recordingsStarted get() = startResults.count { it == StartResult.STARTED }
+
+    override fun start(mode: NoteMode): StartResult {
+        startCalls += mode
+        val result = when {
+            _recording.value != RecordingState.Idle -> StartResult.ALREADY_RECORDING
+            mode == NoteMode.MEETING -> StartResult.NOT_SUPPORTED
+            else -> nextStartResult
+        }
+        startResults += result
+        if (result == StartResult.STARTED) {
+            // A new note closes an open tag step without tags.
+            _prompt.value = null
+            counter++
+            _recording.value = RecordingState.Recording("note-$counter", clockMillis(), mode)
+        }
+        return result
+    }
+
+    override fun stop(withTagStep: Boolean) {
+        stopCalls += withTagStep
+        val state = _recording.value as? RecordingState.Recording ?: return
+        if (withTagStep && heardSound) {
+            _notes.value = listOf(testNote(state.noteId, "", NoteStatus.PENDING)) + _notes.value
+            _prompt.value = state.noteId
+        }
+        _recording.value = RecordingState.Idle
+    }
+
+    override fun notes(query: String, filter: NoteFilter): Flow<List<NoteSummary>> {
+        noteQueries += query to filter
+        return _notes.map { all ->
+            all.filter { matches(it, query, filter) }.map { it.summary }
+        }
+    }
+
+    private fun matches(note: Note, query: String, filter: NoteFilter): Boolean {
+        val s = note.summary
+        if (query.isNotEmpty() && note.segments.none { fold(it.text).contains(fold(query)) } && !fold(s.title).contains(fold(query))) return false
+        val day = java.time.Instant.ofEpochMilli(s.createdAtMillis).atOffset(java.time.ZoneOffset.ofTotalSeconds(s.utcOffsetSeconds)).toLocalDate()
+        if (filter.fromDate != null && day < filter.fromDate) return false
+        if (filter.toDate != null && day > filter.toDate) return false
+        if (filter.mode != null && s.mode != filter.mode) return false
+        if (filter.language != null && s.language != filter.language) return false
+        if (filter.tagIds.isNotEmpty()) {
+            val labels = _tags.value.filter { it.id in filter.tagIds }.map { it.label }
+            if (s.tags.none { it in labels }) return false
+        }
+        return true
+    }
+
+    private fun fold(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase()
+
+    override fun note(id: String): Flow<Note?> = _notes.map { all -> all.firstOrNull { it.summary.id == id } }
+
+    override fun languages(): Flow<List<String>> = _notes.map { all -> all.mapNotNull { it.summary.language }.distinct().sorted() }
+
+    override fun retry(id: String) {
+        retried += id
+    }
+
+    override fun delete(ids: List<String>) {
+        deleted += listOf(ids)
+        _notes.value = _notes.value.filter { it.summary.id !in ids }
+    }
+
+    override suspend fun exportForShare(ids: List<String>?): ShareExport {
+        exports += ids
+        return exportResult
+    }
+
+    override fun downloadModel() { modelCalls += "download" }
+    override fun cancelModelDownload() { modelCalls += "cancel" }
+    override fun importModel(archiveUri: String) { modelCalls += "import:$archiveUri" }
+    override fun deleteModel() { modelCalls += "delete" }
+
+    override fun setModelUrl(url: String) {
+        modelUrls += url
+        _settings.value = _settings.value.copy(modelUrl = url.trim().ifEmpty { Elegast.DEFAULT_MODEL_URL })
+    }
+
+    override fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {
+        audioLimitCalls += maxBytes to maxAgeMonths
+        _settings.value = _settings.value.copy(maxAudioBytes = maxBytes, maxAudioAgeMonths = maxAgeMonths)
+    }
+
+    override fun keptAudioBytes(): Flow<Long> = _kept
+
+    override fun setKeepNoAudio(keepNoAudio: Boolean) {
+        keepNoAudioCalls += keepNoAudio
+        _settings.value = _settings.value.copy(keepNoAudio = keepNoAudio)
+    }
+
+    override fun tags(): Flow<List<Tag>> = _tags.map { list -> list.sortedBy { it.label.lowercase() } }
+
+    override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
+        finishTaggingCalls += Triple(noteId, typed, pickedTagIds)
+        if (_prompt.value != noteId) return
+        val words = typed.split(' ', ',').filter { it.isNotBlank() }
+        val labels = mutableListOf<String>()
+        for (word in words) {
+            val existing = _tags.value.firstOrNull { tag -> tag.aliases.any { fold(it) == fold(word) } }
+            if (existing == null) {
+                counter++
+                _tags.value = _tags.value + Tag("tag-$counter", word, "", listOf(word), 1)
+                labels += word
+            } else {
+                labels += existing.label
+            }
+        }
+        labels += _tags.value.filter { it.id in pickedTagIds }.map { it.label }
+        _notes.value = _notes.value.map { n ->
+            if (n.summary.id == noteId) n.copy(summary = n.summary.copy(tags = labels.distinct())) else n
+        }
+        _prompt.value = null
+    }
+
+    override fun dismissTagPrompt(noteId: String) {
+        dismissPromptCalls++
+        if (_prompt.value == noteId) _prompt.value = null
+    }
+
+    override fun startTagClip(): StartResult {
+        tagClipStarts++
+        return clipStartResult
+    }
+
+    override suspend fun finishTagClip(): TagClipResult = clipResult
+
+    override fun cancelTagClip() {
+        tagClipCancels++
+    }
+
+    override suspend fun createTag(label: String): TagResult {
+        tagCalls += "create:$label"
+        if (label.isBlank()) return TagResult.Refused("The label is empty")
+        if (_tags.value.any { tag -> tag.aliases.any { fold(it) == fold(label) } }) return TagResult.Refused("That name is already used")
+        counter++
+        _tags.value = _tags.value + Tag("tag-$counter", label.trim(), "", listOf(label.trim()), 0)
+        return TagResult.Ok
+    }
+
+    override suspend fun renameTag(id: String, label: String): TagResult {
+        tagCalls += "rename:$id:$label"
+        if (_tags.value.any { it.id != id && it.aliases.any { a -> fold(a) == fold(label) } }) return TagResult.Refused("That name is already used")
+        _tags.value = _tags.value.map { if (it.id == id) it.copy(label = label.trim(), aliases = (listOf(label.trim()) + it.aliases.drop(1))) else it }
+        return TagResult.Ok
+    }
+
+    override suspend fun setTagAbout(id: String, about: String): TagResult {
+        tagCalls += "about:$id:$about"
+        _tags.value = _tags.value.map { if (it.id == id) it.copy(about = about.trim()) else it }
+        return TagResult.Ok
+    }
+
+    override suspend fun addTagAlias(id: String, alias: String): TagResult {
+        tagCalls += "alias+:$id:$alias"
+        if (_tags.value.any { it.aliases.any { a -> fold(a) == fold(alias) } }) return TagResult.Refused("That name is already used")
+        _tags.value = _tags.value.map { if (it.id == id) it.copy(aliases = it.aliases + alias.trim()) else it }
+        return TagResult.Ok
+    }
+
+    override suspend fun removeTagAlias(id: String, alias: String): TagResult {
+        tagCalls += "alias-:$id:$alias"
+        _tags.value = _tags.value.map { if (it.id == id) it.copy(aliases = it.aliases - alias) else it }
+        return TagResult.Ok
+    }
+
+    override suspend fun mergeTags(keepId: String, mergedId: String): TagResult {
+        tagCalls += "merge:$keepId:$mergedId"
+        val merged = _tags.value.firstOrNull { it.id == mergedId } ?: return TagResult.Refused("No such tag")
+        _tags.value = _tags.value.filter { it.id != mergedId }.map {
+            if (it.id == keepId) it.copy(aliases = it.aliases + merged.aliases, noteCount = it.noteCount + merged.noteCount) else it
+        }
+        return TagResult.Ok
+    }
+
+    override suspend fun deleteTag(id: String): TagResult {
+        tagCalls += "delete:$id"
+        _tags.value = _tags.value.filter { it.id != id }
+        return TagResult.Ok
+    }
+}
+
+/** A note for the tests. A done note without [text] has no paragraphs. */
+fun testNote(
+    id: String,
+    title: String,
+    status: NoteStatus = NoteStatus.DONE,
+    text: String = title,
+    createdAtMillis: Long = 1_700_000_000_000L,
+    mode: NoteMode = NoteMode.QUICK,
+    language: String? = "en",
+    tags: List<String> = emptyList(),
+    durationMs: Long = 12_000,
+    error: String? = null,
+    audioRemoved: Boolean = false,
+): Note = Note(
+    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags),
+    if (text.isEmpty()) emptyList() else listOf(Segment(0, 0, durationMs, null, text)),
+)
+
+fun testTag(id: String, label: String, about: String = "", noteCount: Int = 0, aliases: List<String> = listOf(label)): Tag =
+    Tag(id, label, about, aliases, noteCount)
