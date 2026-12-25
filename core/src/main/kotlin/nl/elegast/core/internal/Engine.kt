@@ -398,7 +398,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Tags
 
     override fun tags(): Flow<List<Tag>> =
-        combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeLinks(), tagDao.observeCounts(), Tags::listing)
+        combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing)
 
     override suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
         withContext(Dispatchers.IO) { tagService.tagNote(noteId, Tags.typedWords(typed), pickedTagIds) }
@@ -463,10 +463,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override suspend fun addTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.addAlias(id, alias) }
 
     override suspend fun removeTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.removeAlias(id, alias) }
-
-    override suspend fun linkTags(a: String, b: String) = withContext(Dispatchers.IO) { tagService.link(a, b) }
-
-    override suspend fun unlinkTags(a: String, b: String) = withContext(Dispatchers.IO) { tagService.unlink(a, b) }
 
     override suspend fun mergeTags(keepId: String, mergedId: String): TagResult = withContext(Dispatchers.IO) { tagService.merge(keepId, mergedId) }
 

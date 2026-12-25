@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.DeleteTable
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
@@ -15,6 +16,7 @@ import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -71,21 +73,6 @@ internal data class TagAliasEntity(
     @PrimaryKey @ColumnInfo(name = "alias_fold") val aliasFold: String,
     val alias: String,
     @ColumnInfo(name = "tag_id") val tagId: String,
-)
-
-/** A related link between two tags, stored once with the smaller id in the first column. */
-@Entity(
-    tableName = "tag_links",
-    primaryKeys = ["tag_a", "tag_b"],
-    foreignKeys = [
-        ForeignKey(TagEntity::class, ["id"], ["tag_a"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(TagEntity::class, ["id"], ["tag_b"], onDelete = ForeignKey.CASCADE),
-    ],
-    indices = [Index("tag_b")],
-)
-internal data class TagLinkEntity(
-    @ColumnInfo(name = "tag_a") val tagA: String,
-    @ColumnInfo(name = "tag_b") val tagB: String,
 )
 
 @Entity(
@@ -206,9 +193,6 @@ internal interface TagDao {
     @Query("SELECT * FROM tag_aliases")
     fun observeAliases(): Flow<List<TagAliasEntity>>
 
-    @Query("SELECT * FROM tag_links")
-    fun observeLinks(): Flow<List<TagLinkEntity>>
-
     @Query("SELECT tag_id AS tagId, COUNT(*) AS count FROM note_tags GROUP BY tag_id")
     fun observeCounts(): Flow<List<TagCount>>
 
@@ -245,15 +229,6 @@ internal interface TagDao {
     @Query("UPDATE tags SET about = :about WHERE id = :id")
     fun updateAbout(id: String, about: String)
 
-    @Query("SELECT tag_b FROM tag_links WHERE tag_a = :id UNION SELECT tag_a FROM tag_links WHERE tag_b = :id")
-    fun linksOf(id: String): List<String>
-
-    @Query("INSERT OR IGNORE INTO tag_links (tag_a, tag_b) VALUES (:a, :b)")
-    fun addLink(a: String, b: String)
-
-    @Query("DELETE FROM tag_links WHERE tag_a = :a AND tag_b = :b")
-    fun removeLink(a: String, b: String)
-
     @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (:noteId, :tagId)")
     fun addNoteTag(noteId: String, tagId: String)
 
@@ -264,13 +239,19 @@ internal interface TagDao {
     fun deleteTag(id: String)
 }
 
+@DeleteTable(tableName = "tag_links")
+internal class DropTagLinks : AutoMigrationSpec
+
 @Database(
     entities = [
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
-        TagEntity::class, TagAliasEntity::class, TagLinkEntity::class, NoteTagEntity::class,
+        TagEntity::class, TagAliasEntity::class, NoteTagEntity::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
+    ],
 )
 internal abstract class ElegastDb : RoomDatabase() {
     abstract fun notes(): NoteDao

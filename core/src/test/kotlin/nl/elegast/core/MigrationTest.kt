@@ -7,12 +7,13 @@ import java.lang.reflect.Proxy
 import java.sql.Connection
 import java.sql.DriverManager
 import nl.elegast.core.internal.ElegastDb_AutoMigration_1_2_Impl
+import nl.elegast.core.internal.ElegastDb_AutoMigration_2_3_Impl
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Runs the version 1 to 2 migration on a real SQLite database (the JDBC driver) built from the exported schema files,
- * and compares the result with a database built straight from the version 2 schema.
+ * Runs the migrations on a real SQLite database (the JDBC driver) built from the exported schema files, and compares
+ * the result with a database built straight from the newer schema.
  */
 class MigrationTest {
     private val schemaDir = File("schemas/nl.elegast.core.internal.ElegastDb")
@@ -84,6 +85,7 @@ class MigrationTest {
 
     @Test
     fun theSchemaFilesHoldTheTables() {
+        assertEquals(5, createStatements(3).count { it.startsWith("CREATE TABLE") })
         assertEquals(6, createStatements(2).count { it.startsWith("CREATE TABLE") })
         assertEquals(2, createStatements(1).count { it.startsWith("CREATE TABLE") })
     }
@@ -109,6 +111,35 @@ class MigrationTest {
             migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
             migrated.exec("DELETE FROM notes WHERE id = 'n1'")
             assertEquals(0, migrated.rows("SELECT * FROM note_tags").size)
+        } finally {
+            migrated.close()
+            fresh.close()
+        }
+    }
+
+    @Test
+    fun migratingVersionTwoDropsTheTagLinksAndKeepsTheTags() {
+        val migrated = open()
+        val fresh = open()
+        try {
+            createStatements(2).forEach { migrated.exec(it) }
+            migrated.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0)")
+            migrated.exec("INSERT INTO tags VALUES ('t1', 'Work', 'paid things')")
+            migrated.exec("INSERT INTO tags VALUES ('t2', 'Home', '')")
+            migrated.exec("INSERT INTO tag_aliases VALUES ('work', 'Work', 't1')")
+            migrated.exec("INSERT INTO tag_aliases VALUES ('home', 'Home', 't2')")
+            migrated.exec("INSERT INTO tag_links VALUES ('t1', 't2')")
+            migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
+
+            ElegastDb_AutoMigration_2_3_Impl().migrate(migrated.asRoomConnection())
+
+            createStatements(3).forEach { fresh.exec(it) }
+            assertEquals(fresh.tableNames(), migrated.tableNames())
+            for (table in fresh.tableNames()) assertEquals(table, fresh.describe(table), migrated.describe(table))
+
+            assertEquals(listOf(listOf<Any?>("Home", ""), listOf<Any?>("Work", "paid things")), migrated.rows("SELECT label, about FROM tags ORDER BY label"))
+            assertEquals(2, migrated.rows("SELECT * FROM tag_aliases").size)
+            assertEquals(listOf(listOf<Any?>("n1", "t1")), migrated.rows("SELECT * FROM note_tags"))
         } finally {
             migrated.close()
             fresh.close()

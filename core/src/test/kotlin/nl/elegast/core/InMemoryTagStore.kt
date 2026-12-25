@@ -7,7 +7,6 @@ import nl.elegast.core.internal.TagStore
 internal class InMemoryTagStore : TagStore {
     val records = LinkedHashMap<String, TagRecord>()
     val aliasRows = LinkedHashMap<String, Pair<String, String>>()
-    val linkPairs = HashSet<Set<String>>()
     val noteTags = HashSet<Pair<String, String>>()
 
     override fun <T> inTransaction(block: () -> T): T = block()
@@ -45,16 +44,6 @@ internal class InMemoryTagStore : TagStore {
         records[id] = records.getValue(id).copy(about = about)
     }
 
-    override fun links(id: String) = linkPairs.filter { id in it }.flatMap { it - id }.toSet()
-
-    override fun addLink(a: String, b: String) {
-        linkPairs.add(setOf(a, b))
-    }
-
-    override fun removeLink(a: String, b: String) {
-        linkPairs.remove(setOf(a, b))
-    }
-
     override fun addNoteTag(noteId: String, tagId: String) {
         noteTags.add(noteId to tagId)
     }
@@ -66,7 +55,6 @@ internal class InMemoryTagStore : TagStore {
     override fun deleteTag(id: String) {
         records.remove(id)
         aliasRows.values.removeAll { it.first == id }
-        linkPairs.removeAll { id in it }
         noteTags.removeAll { it.second == id }
     }
 }

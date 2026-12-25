@@ -121,19 +121,6 @@ class TagServiceTest {
     }
 
     @Test
-    fun linksGoBothWaysAndNeverToItself() {
-        val a = service.resolve("a")!!
-        val b = service.resolve("b")!!
-        service.link(a, b)
-        service.link(b, a)
-        service.link(a, a)
-        assertEquals(setOf(b), store.links(a))
-        assertEquals(setOf(a), store.links(b))
-        service.unlink(b, a)
-        assertTrue(store.links(a).isEmpty())
-    }
-
-    @Test
     fun taggingANoteResolvesWordsAndPickedTags() {
         val work = service.resolve("Work")!!
         val ideas = service.resolve("ideas")!!
@@ -145,13 +132,11 @@ class TagServiceTest {
     }
 
     @Test
-    fun mergeMovesLabelAliasesLinksAndNotes() {
+    fun mergeMovesLabelAliasesAndNotes() {
         val keep = service.resolve("Work")!!
         val gone = service.resolve("Job")!!
         val other = service.resolve("Office")!!
         service.addAlias(gone, "career")
-        service.link(gone, other)
-        service.link(gone, keep)
         service.setAbout(gone, "paid things")
         store.addNoteTag("n1", gone)
         store.addNoteTag("n2", gone)
@@ -163,7 +148,6 @@ class TagServiceTest {
         assertEquals(setOf("Work", "Job", "career"), store.aliases(keep).toSet())
         assertEquals(keep, service.resolve("career"))
         assertEquals(keep, service.resolve("job"))
-        assertEquals(setOf(other), store.links(keep))
         assertEquals(setOf("n1" to keep, "n2" to keep), store.noteTags)
         assertEquals("paid things", store.tag(keep)!!.about)
         assertEquals(setOf(keep, other), store.records.keys)

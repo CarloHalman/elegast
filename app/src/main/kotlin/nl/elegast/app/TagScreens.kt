@@ -90,19 +90,7 @@ fun TagEditScreen(elegast: Elegast, id: String, onBack: () -> Unit) {
             }, enabled = newAlias.isNotBlank()) { Text("Add") }
         }
 
-        Text("Related tags", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         val others = tags.filter { it.id != id }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(others, key = { it.id }) { other ->
-                val linked = current.related.any { it.id == other.id }
-                FilterChip(
-                    selected = linked,
-                    onClick = { scope.launch { if (linked) elegast.unlinkTags(id, other.id) else elegast.linkTags(id, other.id) } },
-                    label = { Text(other.label) },
-                )
-            }
-        }
-
         Text("Merge another tag into this one", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(others, key = { it.id }) { other ->

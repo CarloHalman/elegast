@@ -83,11 +83,7 @@ interface Elegast {
 
     suspend fun removeTagAlias(id: String, alias: String): TagResult
 
-    suspend fun linkTags(a: String, b: String)
-
-    suspend fun unlinkTags(a: String, b: String)
-
-    /** Moves the label, aliases, links and notes of [mergedId] to [keepId] and removes [mergedId]. */
+    /** Moves the label, aliases and notes of [mergedId] to [keepId] and removes [mergedId]. */
     suspend fun mergeTags(keepId: String, mergedId: String): TagResult
 
     companion object {
@@ -183,15 +179,12 @@ data class ExportResult(
     val errors: List<String>,
 )
 
-data class TagRef(val id: String, val label: String)
-
 data class Tag(
     val id: String,
     val label: String,
     val about: String,
     /** Every name that resolves to this tag, the main label included. */
     val aliases: List<String>,
-    val related: List<TagRef>,
     val noteCount: Int,
 )
 

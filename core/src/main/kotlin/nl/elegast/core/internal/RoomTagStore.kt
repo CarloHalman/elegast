@@ -25,12 +25,6 @@ internal class RoomTagStore(private val db: ElegastDb) : TagStore {
 
     override fun setAbout(id: String, about: String) = dao.updateAbout(id, about)
 
-    override fun links(id: String) = dao.linksOf(id).toSet()
-
-    override fun addLink(a: String, b: String) = if (a < b) dao.addLink(a, b) else dao.addLink(b, a)
-
-    override fun removeLink(a: String, b: String) = if (a < b) dao.removeLink(a, b) else dao.removeLink(b, a)
-
     override fun addNoteTag(noteId: String, tagId: String) = dao.addNoteTag(noteId, tagId)
 
     override fun moveNoteTags(from: String, to: String) = dao.copyNoteTags(from, to)

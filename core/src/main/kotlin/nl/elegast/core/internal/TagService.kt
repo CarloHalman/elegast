@@ -5,7 +5,7 @@ import nl.elegast.core.TagResult
 
 internal data class TagRecord(val id: String, val label: String, val about: String)
 
-/** What the tag rules need from the database. Links are unordered pairs. */
+/** What the tag rules need from the database. */
 internal interface TagStore {
     fun <T> inTransaction(block: () -> T): T
     fun tag(id: String): TagRecord?
@@ -18,15 +18,12 @@ internal interface TagStore {
     fun clearAliases(tagId: String)
     fun setLabel(id: String, label: String)
     fun setAbout(id: String, about: String)
-    fun links(id: String): Set<String>
-    fun addLink(a: String, b: String)
-    fun removeLink(a: String, b: String)
     fun addNoteTag(noteId: String, tagId: String)
     fun moveNoteTags(from: String, to: String)
     fun deleteTag(id: String)
 }
 
-/** The tag rules: resolving words, labels and aliases, links and merging. */
+/** The tag rules: resolving words, labels and aliases, and merging. */
 internal class TagService(
     private val store: TagStore,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -110,14 +107,7 @@ internal class TagService(
 
     fun setAbout(id: String, about: String) = store.inTransaction { store.setAbout(id, about.trim()) }
 
-    fun link(a: String, b: String) {
-        if (a == b) return
-        store.inTransaction { if (store.tag(a) != null && store.tag(b) != null) store.addLink(a, b) }
-    }
-
-    fun unlink(a: String, b: String) = store.inTransaction { store.removeLink(a, b) }
-
-    /** The label and aliases of [mergedId] become aliases of [keepId], its links and notes move over, and it is removed. */
+    /** The label and aliases of [mergedId] become aliases of [keepId], its notes move over, and it is removed. */
     fun merge(keepId: String, mergedId: String): TagResult {
         if (keepId == mergedId) return TagResult.Refused("Choose two different tags")
         return store.inTransaction {
@@ -130,7 +120,6 @@ internal class TagService(
                 if (store.aliasOwner(fold) == null) store.addAlias(keepId, name, fold)
             }
             store.moveNoteTags(mergedId, keepId)
-            for (other in store.links(mergedId)) if (other != keepId) store.addLink(keepId, other)
             if (keep.about.isBlank() && merged.about.isNotBlank()) store.setAbout(keepId, merged.about)
             store.deleteTag(mergedId)
             TagResult.Ok
