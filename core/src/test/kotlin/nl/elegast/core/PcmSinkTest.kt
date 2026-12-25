@@ -1,15 +1,19 @@
 package nl.elegast.core
 
-import java.io.File
 import java.io.IOException
 import nl.elegast.core.internal.BlockWriter
 import nl.elegast.core.internal.PcmSink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class PcmSinkTest {
-    private val file = File.createTempFile("recording", ".pcm").also { it.deleteOnExit() }
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val file by lazy { tmp.newFile("recording.pcm") }
 
     /** A quarter second of 16 kHz mono PCM. */
     private val block = ByteArray(8000) { (it % 11).toByte() }

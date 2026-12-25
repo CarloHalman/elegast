@@ -71,7 +71,7 @@ class AudioRetentionTest {
         val month = 31 * PipelineFixture.DAY
         for ((id, age) in listOf("a" to 3, "b" to 2, "c" to 1)) {
             f.row(id, NoteStatus.DONE, audio = f.opus(id), createdAt = PipelineFixture.NOW - age * month)
-            f.dao.insertSegments(listOf(nl.elegast.core.internal.SegmentEntity(noteId = id, index = 0, startMs = 0, endMs = 1, speaker = null, paragraphBreak = true, text = "text $id")))
+            f.addText(id)
         }
 
         // Older than two months goes, then the oldest until the rest fits in the size.
@@ -97,7 +97,7 @@ class AudioRetentionTest {
 
     private fun doneWithText(id: String, createdAt: Long) {
         f.row(id, NoteStatus.DONE, audio = f.opus(id), createdAt = createdAt)
-        runBlocking { f.dao.insertSegments(listOf(nl.elegast.core.internal.SegmentEntity(noteId = id, index = 0, startMs = 0, endMs = 1, speaker = null, paragraphBreak = true, text = "text $id"))) }
+        f.addText(id)
     }
 
     @Test

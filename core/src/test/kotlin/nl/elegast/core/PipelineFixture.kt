@@ -8,6 +8,7 @@ import nl.elegast.core.internal.AudioCodec
 import nl.elegast.core.internal.AudioFiles
 import nl.elegast.core.internal.NoteEntity
 import nl.elegast.core.internal.NotePipeline
+import nl.elegast.core.internal.SegmentEntity
 import nl.elegast.core.internal.TranscriptResult
 import nl.elegast.core.internal.Word
 import org.junit.rules.ExternalResource
@@ -77,6 +78,11 @@ internal class PipelineFixture(
         )
         runBlocking { dao.insertNote(note) }
         return note
+    }
+
+    /** Gives note [id] one paragraph of text, as a transcription would. */
+    fun addText(id: String) = runBlocking {
+        dao.insertSegments(listOf(SegmentEntity(noteId = id, index = 0, startMs = 0, endMs = 1, speaker = null, paragraphBreak = true, text = "text $id")))
     }
 
     fun status(id: String): String = dao.note(id).status
