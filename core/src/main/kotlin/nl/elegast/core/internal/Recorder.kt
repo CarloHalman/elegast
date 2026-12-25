@@ -215,20 +215,7 @@ internal class Recorder(
 
     suspend fun finishTagClip(): TagClipResult {
         val recorder = synchronized(this) { clipRecorder.also { clipRecorder = null } } ?: return TagClipResult(emptyList())
-        val samples = withContext(Dispatchers.IO) { recorder.stop() }
-        try {
-            if (samples < CLIP_MIN_SAMPLES) return TagClipResult(emptyList())
-            if (!speech.ready()) return TagClipResult(emptyList(), "The transcription model is not on this phone yet")
-            val result = speech.transcribe(clipFile)
-            return TagClipResult(Tags.spokenWords(result.words.joinToString(" ") { it.text }))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            return TagClipResult(emptyList(), e.message ?: e.javaClass.simpleName)
-        } finally {
-            clipFile.delete()
-            queue.releaseWhenIdle()
-        }
+        return readTagClip(clipFile, speech, recorder::stop, queue::releaseWhenIdle)
     }
 
     fun cancelTagClip() {
@@ -240,9 +227,30 @@ internal class Recorder(
     }
 
     private companion object {
-        const val CLIP_MIN_SAMPLES = AudioConfig.SAMPLE_RATE / 4
-
         /** About 25 minutes of raw recording. */
         const val MIN_FREE_BYTES = 50L * 1024 * 1024
+    }
+}
+
+private const val CLIP_MIN_SAMPLES = AudioConfig.SAMPLE_RATE / 4
+
+/**
+ * Stops the spoken tag clip with [stopClip], reads [clipFile] and gives its words. The file is deleted and
+ * [releaseEngine] runs in every case, also when the caller is cancelled while the clip stops.
+ */
+internal suspend fun readTagClip(clipFile: File, speech: SpeechEngine, stopClip: () -> Long, releaseEngine: () -> Unit): TagClipResult {
+    try {
+        val samples = withContext(Dispatchers.IO) { stopClip() }
+        if (samples < CLIP_MIN_SAMPLES) return TagClipResult(emptyList())
+        if (!speech.ready()) return TagClipResult(emptyList(), "The transcription model is not on this phone yet")
+        val result = speech.transcribe(clipFile)
+        return TagClipResult(Tags.spokenWords(result.words.joinToString(" ") { it.text }))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        return TagClipResult(emptyList(), e.message ?: e.javaClass.simpleName)
+    } finally {
+        clipFile.delete()
+        releaseEngine()
     }
 }
