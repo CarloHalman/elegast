@@ -1,6 +1,8 @@
 package nl.elegast.core
 
 import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import nl.elegast.core.internal.KeptAudio
 import nl.elegast.core.internal.NoteDao
@@ -19,7 +21,9 @@ internal class FakeNoteDao : NoteDao {
 
     fun note(id: String): NoteEntity = notes.getValue(id)
 
-    private fun update(id: String, change: (NoteEntity) -> NoteEntity): Int {
+    /** Room runs each call through withContext, so a change asked for in a cancelled coroutine throws before it is made. */
+    private suspend fun update(id: String, change: (NoteEntity) -> NoteEntity): Int {
+        currentCoroutineContext().ensureActive()
         val note = notes[id] ?: return 0
         notes[id] = change(note)
         return 1

@@ -6,6 +6,9 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
@@ -239,12 +242,13 @@ internal class NotePipeline(
                 dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
             }
         } catch (e: CancellationException) {
-            dao.setStatus(note.id, NoteStatus.PENDING.id, null)
+            // A call in a cancelled coroutine throws before it runs, so these writes must not be cancellable.
+            withContext(NonCancellable) { dao.setStatus(note.id, NoteStatus.PENDING.id, null) }
             throw e
         } catch (e: Throwable) {
             dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)
         } finally {
-            withContext(Dispatchers.IO) { decoded?.delete() }
+            withContext(NonCancellable + Dispatchers.IO) { decoded?.delete() }
         }
     }
 
@@ -272,8 +276,11 @@ internal class NotePipeline(
         val note = dao.getNote(id) ?: return
         if (note.status != NoteStatus.DONE.id || note.pcmPath == null) return
         if (note.audioPath == null && !textReplacesAudio) return
-        withContext(Dispatchers.IO) { File(note.pcmPath).delete() }
-        dao.clearPcmPath(id)
+        // A cancel between the two would leave the row naming a file that is gone.
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { File(note.pcmPath).delete() }
+            dao.clearPcmPath(id)
+        }
     }
 
     /** Puts a failed note back in the queue. True when it was failed. */
@@ -292,8 +299,12 @@ internal class NotePipeline(
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(now(), it, zone()) }
         for (id in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
-            withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath).delete() }
-            dao.markAudioRemoved(id)
+            // A stopped worker stops between two files, never between a file and its row.
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath).delete() }
+                dao.markAudioRemoved(id)
+            }
         }
     }
 

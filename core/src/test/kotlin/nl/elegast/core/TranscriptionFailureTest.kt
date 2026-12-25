@@ -1,6 +1,10 @@
 package nl.elegast.core
 
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,5 +85,41 @@ class TranscriptionFailureTest {
         }
 
         assertEquals(emptyList<Any>(), f.dao.segments)
+    }
+
+    /** Starts reading note [id] and cancels the work while it reads, as a stopped worker or queue does. */
+    private fun cancelWhileReading(id: String) = runBlocking {
+        val reading = CompletableDeferred<Unit>()
+        val work = launch {
+            f.pipeline.transcribe(f.dao.note(id), keepNoAudio = false) {
+                reading.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        reading.await()
+        work.cancelAndJoin()
+    }
+
+    @Test
+    fun aCancelledTranscriptionPutsTheNoteBackInTheQueue() {
+        val pcm = f.pcm("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+
+        cancelWhileReading("n1")
+
+        // Left as transcribing, the note would wait until the next start and count as cut off.
+        assertEquals("pending", f.status("n1"))
+        assertTrue(pcm.isFile)
+    }
+
+    @Test
+    fun aCancelledTranscriptionLeavesNoDecodedCopy() {
+        f.row("n1", NoteStatus.PENDING, audio = f.opus("n1"))
+
+        cancelWhileReading("n1")
+
+        // The decoded copy holds the speech of the note.
+        assertEquals(emptyList<String>(), f.cache.list().orEmpty().toList())
+        assertEquals("pending", f.status("n1"))
     }
 }
