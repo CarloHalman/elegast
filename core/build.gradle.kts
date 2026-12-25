@@ -1,4 +1,6 @@
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -7,11 +9,42 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// The sherpa-onnx Android archive holds the speech engine: Kotlin classes and native libraries. It is fetched at build
-// time, checked against its SHA-256 and kept in the Gradle user home, so no binary sits in the repository. Only the
-// phone type (arm64-v8a) is taken. Add more in the Gradle property elegastAbis, for example "arm64-v8a,x86_64" for
-// an emulator.
-abstract class FetchSherpa : DefaultTask() {
+// A file fetched at build time, checked against its SHA-256 and kept in the Gradle user home, so no binary sits in the
+// repository.
+abstract class PinnedFetch : DefaultTask() {
+    @get:Internal
+    abstract val cacheDir: DirectoryProperty
+
+    /** The cached copy of [url] named [name], downloaded first when it is missing or does not match [sha]. */
+    protected fun pinned(url: String, sha: String, name: String): File {
+        val cached = cacheDir.get().asFile.resolve(name)
+        if (matches(cached, sha)) return cached
+        cached.parentFile.mkdirs()
+        val part = File(cached.path + ".part")
+        URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+        check(matches(part, sha)) { "The download of $url does not match its checksum" }
+        Files.move(part.toPath(), cached.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        return cached
+    }
+
+    private fun matches(file: File, sha: String): Boolean {
+        if (!file.isFile) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) } == sha
+    }
+}
+
+// The sherpa-onnx Android archive holds the speech engine: Kotlin classes and native libraries. Only the phone type
+// (arm64-v8a) is taken. Add more in the Gradle property elegastAbis, for example "arm64-v8a,x86_64" for an emulator.
+abstract class FetchSherpa : PinnedFetch() {
     @get:Input
     abstract val abis: ListProperty<String>
 
@@ -21,33 +54,14 @@ abstract class FetchSherpa : DefaultTask() {
     @get:OutputDirectory
     abstract val jniDir: DirectoryProperty
 
-    @get:Internal
-    abstract val cacheDir: DirectoryProperty
-
     @TaskAction
     fun fetch() {
         val version = "2.0.4"
-        val sha = "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"
-        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
-        fun ok(f: File) = f.isFile && MessageDigest.getInstance("SHA-256").also { digest ->
-            f.inputStream().use { input ->
-                val buffer = ByteArray(1 shl 16)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    digest.update(buffer, 0, n)
-                }
-            }
-        }.digest().joinToString("") { "%02x".format(it) } == sha
-
-        val cached = cacheDir.get().asFile.resolve("sherpa-onnx-$version.aar")
-        if (!ok(cached)) {
-            cached.parentFile.mkdirs()
-            val part = File(cached.path + ".part")
-            URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-            check(ok(part)) { "The downloaded sherpa-onnx archive does not match its checksum" }
-            part.renameTo(cached)
-        }
+        val cached = pinned(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar",
+            "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc",
+            "sherpa-onnx-$version.aar",
+        )
 
         val jarTarget = classesJar.get().asFile
         val jniTarget = jniDir.get().asFile
@@ -117,30 +131,15 @@ dependencies {
     testImplementation(libs.sqlite.jdbc)
 }
 
-// The Silero voice detector model is fetched at build time the same way, checked against its SHA-256, and added to
-// the app's assets, so the repository holds no binary.
-abstract class FetchVad : DefaultTask() {
+// The Silero voice detector model is fetched the same way and added to the app's assets.
+abstract class FetchVad : PinnedFetch() {
     @get:OutputDirectory
     abstract val assetsDir: DirectoryProperty
-
-    @get:Internal
-    abstract val cacheDir: DirectoryProperty
 
     @TaskAction
     fun fetch() {
         val sha = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
-        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
-        fun ok(f: File) = f.isFile && MessageDigest.getInstance("SHA-256").digest(f.readBytes())
-            .joinToString("") { "%02x".format(it) } == sha
-
-        val cached = cacheDir.get().asFile.resolve("silero_vad-$sha.onnx")
-        if (!ok(cached)) {
-            cached.parentFile.mkdirs()
-            val part = File(cached.path + ".part")
-            URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-            check(ok(part)) { "The downloaded voice detector model does not match its checksum" }
-            part.renameTo(cached)
-        }
+        val cached = pinned("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx", sha, "silero_vad-$sha.onnx")
         val target = assetsDir.get().asFile.resolve("silero_vad.onnx")
         target.parentFile.mkdirs()
         cached.copyTo(target, overwrite = true)
