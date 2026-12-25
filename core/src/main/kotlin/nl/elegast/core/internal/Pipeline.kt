@@ -268,17 +268,20 @@ internal class NotePipeline(
     /** Puts a failed note back in the queue. True when it was failed. */
     suspend fun retry(id: String): Boolean = dao.retryFailed(id) > 0
 
-    /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
+    /**
+     * Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes
+     * keep their text and tags. Only a transcribed note with text loses its audio: without text the audio is the note.
+     */
     suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
         if (maxBytes == null && maxAgeMonths == null && !keepNoAudio) return
         val finished = NoteStatus.DONE.id
-        val notes = dao.withAudio().associateBy { it.id }
+        val notes = dao.keptAudio().associateBy { it.id }
         val files = withContext(Dispatchers.IO) {
-            notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath!!).length(), it.status == finished) }
+            notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath).length(), it.status == finished && it.hasText) }
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(now(), it, zone()) }
         for (id in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
-            withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath!!).delete() }
+            withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath).delete() }
             dao.markAudioRemoved(id)
         }
     }

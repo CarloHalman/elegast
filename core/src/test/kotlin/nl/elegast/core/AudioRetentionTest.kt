@@ -1,0 +1,82 @@
+package nl.elegast.core
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Audio retention and keep no audio delete only audio, and only of notes whose text is saved. */
+class AudioRetentionTest {
+    private val f = PipelineFixture()
+
+    @Test
+    fun keepNoAudioWaitsUntilTheTranscriptIsSaved() = runBlocking {
+        val opus = f.opus("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"), audio = opus)
+
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+        assertTrue(opus.isFile)
+
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = true) { PipelineFixture.SPEECH }
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+
+        assertFalse(opus.exists())
+        val note = f.dao.note("n1")
+        assertEquals(null, note.audioPath)
+        assertTrue(note.audioRemoved)
+        assertEquals("Buy milk today", f.dao.getSegments("n1").single().text)
+    }
+
+    @Test
+    fun keepNoAudioKeepsTheAudioOfANoteWithoutText() = runBlocking {
+        // The voice detector found no speech. Deleting the audio would leave nothing of the note.
+        val opus = f.opus("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"), audio = opus)
+
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = true) { PipelineFixture.SILENCE }
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+
+        assertEquals("done", f.status("n1"))
+        assertTrue(opus.isFile)
+        assertFalse(f.dao.note("n1").audioRemoved)
+    }
+
+    @Test
+    fun theLimitsKeepTheAudioOfANoteWithoutText() = runBlocking {
+        val opus = f.opus("old")
+        f.row("old", NoteStatus.DONE, audio = opus, createdAt = PipelineFixture.NOW - 400 * PipelineFixture.DAY, title = "(no speech)")
+
+        f.pipeline.cleanupAudio(0, 1, keepNoAudio = false)
+
+        assertTrue(opus.isFile)
+    }
+
+    @Test
+    fun theLimitsNeverTouchPendingFailedOrTranscribingNotes() = runBlocking {
+        val old = PipelineFixture.NOW - 400 * PipelineFixture.DAY
+        for ((id, status) in listOf("p" to NoteStatus.PENDING, "f" to NoteStatus.FAILED, "t" to NoteStatus.TRANSCRIBING)) {
+            f.row(id, status, audio = f.opus(id), createdAt = old)
+        }
+
+        f.pipeline.cleanupAudio(0, 1, keepNoAudio = true)
+
+        for (id in listOf("p", "f", "t")) assertTrue(id, f.file("$id.ogg").isFile)
+    }
+
+    @Test
+    fun theLimitsDeleteOnlyAudioOldestFirst() = runBlocking {
+        val month = 31 * PipelineFixture.DAY
+        for ((id, age) in listOf("a" to 3, "b" to 2, "c" to 1)) {
+            f.row(id, NoteStatus.DONE, audio = f.opus(id), createdAt = PipelineFixture.NOW - age * month)
+            f.dao.insertSegments(listOf(nl.elegast.core.internal.SegmentEntity(noteId = id, index = 0, startMs = 0, endMs = 1, speaker = null, paragraphBreak = true, text = "text $id")))
+        }
+
+        // Older than two months goes, then the oldest until the rest fits in the size.
+        f.pipeline.cleanupAudio(f.file("c.ogg").length(), 2, keepNoAudio = false)
+
+        assertEquals(listOf(false, false, true), listOf("a", "b", "c").map { f.file("$it.ogg").exists() })
+        assertEquals(3, f.dao.notes.size)
+        assertEquals(3, f.dao.segments.size)
+    }
+}

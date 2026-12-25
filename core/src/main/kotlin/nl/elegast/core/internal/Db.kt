@@ -54,6 +54,15 @@ internal data class SegmentEntity(
     val text: String,
 )
 
+/** A note's kept audio file, and whether the note has text, for the audio limits. */
+internal data class KeptAudio(
+    val id: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "audio_path") val audioPath: String,
+    val status: String,
+    @ColumnInfo(name = "has_text") val hasText: Boolean,
+)
+
 @Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "segments_fts")
 internal data class SegmentFts(val text: String)
@@ -151,8 +160,12 @@ internal interface NoteDao {
     @Query("UPDATE notes SET audio_path = :audioPath WHERE id = :id")
     suspend fun setAudioPath(id: String, audioPath: String?): Int
 
-    @Query("SELECT * FROM notes WHERE audio_path IS NOT NULL")
-    suspend fun withAudio(): List<NoteEntity>
+    @Query(
+        "SELECT id, created_at, audio_path, status, " +
+            "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = notes.id AND segments.text <> '') AS has_text " +
+            "FROM notes WHERE audio_path IS NOT NULL",
+    )
+    suspend fun keptAudio(): List<KeptAudio>
 
     @Query("UPDATE notes SET audio_path = NULL, audio_removed = 1 WHERE id = :id")
     suspend fun markAudioRemoved(id: String)

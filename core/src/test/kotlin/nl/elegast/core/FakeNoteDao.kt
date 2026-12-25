@@ -2,6 +2,7 @@ package nl.elegast.core
 
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+import nl.elegast.core.internal.KeptAudio
 import nl.elegast.core.internal.NoteDao
 import nl.elegast.core.internal.NoteEntity
 import nl.elegast.core.internal.SegmentEntity
@@ -70,7 +71,9 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun setAudioPath(id: String, audioPath: String?): Int = update(id) { it.copy(audioPath = audioPath) }
 
-    override suspend fun withAudio(): List<NoteEntity> = notes.values.filter { it.audioPath != null }
+    override suspend fun keptAudio(): List<KeptAudio> = notes.values.filter { it.audioPath != null }.map { n ->
+        KeptAudio(n.id, n.createdAt, n.audioPath!!, n.status, segments.any { it.noteId == n.id && it.text.isNotEmpty() })
+    }
 
     override suspend fun markAudioRemoved(id: String) {
         update(id) { it.copy(audioPath = null, audioRemoved = true) }
