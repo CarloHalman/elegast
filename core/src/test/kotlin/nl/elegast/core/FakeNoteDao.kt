@@ -1,0 +1,116 @@
+package nl.elegast.core
+
+import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.flow.Flow
+import nl.elegast.core.internal.NoteDao
+import nl.elegast.core.internal.NoteEntity
+import nl.elegast.core.internal.SegmentEntity
+
+/** The note queries in memory, with the same meaning as the SQL in NoteDao. [copy] is the state a new process would find. */
+internal class FakeNoteDao : NoteDao {
+    val notes = LinkedHashMap<String, NoteEntity>()
+    val segments = ArrayList<SegmentEntity>()
+
+    fun copy(): FakeNoteDao = FakeNoteDao().also {
+        it.notes.putAll(notes)
+        it.segments.addAll(segments)
+    }
+
+    fun note(id: String): NoteEntity = notes.getValue(id)
+
+    private fun update(id: String, change: (NoteEntity) -> NoteEntity): Int {
+        val note = notes[id] ?: return 0
+        notes[id] = change(note)
+        return 1
+    }
+
+    override fun observeNotes(query: SupportSQLiteQuery): Flow<List<NoteEntity>> = throw UnsupportedOperationException()
+
+    override fun observeNote(id: String): Flow<NoteEntity?> = throw UnsupportedOperationException()
+
+    override suspend fun getNote(id: String): NoteEntity? = notes[id]
+
+    override suspend fun getNotes(ids: List<String>): List<NoteEntity> = notes.values.filter { it.id in ids }.sortedByDescending { it.createdAt }
+
+    override suspend fun getAllNotes(): List<NoteEntity> = notes.values.sortedByDescending { it.createdAt }
+
+    override suspend fun firstWithStatus(status: String): NoteEntity? = notes.values.filter { it.status == status }.minByOrNull { it.createdAt }
+
+    override suspend fun withStatus(statuses: List<String>): List<NoteEntity> = notes.values.filter { it.status in statuses }
+
+    override suspend fun moveStatus(from: String, to: String) {
+        for (note in notes.values.toList()) if (note.status == from) notes[note.id] = note.copy(status = to)
+    }
+
+    override fun observeQueueSize(): Flow<Int> = throw UnsupportedOperationException()
+
+    override fun observeSegments(noteId: String): Flow<List<SegmentEntity>> = throw UnsupportedOperationException()
+
+    override suspend fun getSegments(noteId: String): List<SegmentEntity> = segments.filter { it.noteId == noteId }.sortedBy { it.index }
+
+    override suspend fun insertNote(note: NoteEntity) {
+        check(note.id !in notes) { "UNIQUE constraint failed: notes.id" }
+        notes[note.id] = note
+    }
+
+    override suspend fun insertSegments(segments: List<SegmentEntity>) {
+        for (segment in segments) check(segment.noteId in notes) { "FOREIGN KEY constraint failed" }
+        this.segments.addAll(segments)
+    }
+
+    override suspend fun setStatus(id: String, status: String, error: String?) {
+        update(id) { it.copy(status = status, error = error) }
+    }
+
+    override suspend fun finishRecording(id: String, durationMs: Long, status: String) {
+        update(id) { it.copy(durationMs = durationMs, status = status) }
+    }
+
+    override suspend fun setAudioPath(id: String, audioPath: String?) {
+        update(id) { it.copy(audioPath = audioPath) }
+    }
+
+    override suspend fun withAudio(): List<NoteEntity> = notes.values.filter { it.audioPath != null }
+
+    override suspend fun markAudioRemoved(id: String) {
+        update(id) { it.copy(audioPath = null, audioRemoved = true) }
+    }
+
+    override suspend fun clearPcmPath(id: String) {
+        update(id) { it.copy(pcmPath = null) }
+    }
+
+    override suspend fun markDone(id: String, language: String?, title: String) {
+        update(id) { it.copy(language = language, title = title, status = "done", error = null) }
+    }
+
+    override suspend fun deleteSegments(id: String) {
+        segments.removeAll { it.noteId == id }
+    }
+
+    override suspend fun deleteSegmentsOf(ids: List<String>) {
+        segments.removeAll { it.noteId in ids }
+    }
+
+    override suspend fun deleteNotesOnly(ids: List<String>) {
+        ids.forEach { notes.remove(it) }
+    }
+
+    override suspend fun needingEncoding(): List<NoteEntity> =
+        notes.values.filter { it.pcmPath != null && it.audioPath == null && it.status != "recording" }
+
+    /** Like the Room transaction: nothing of it stays when a step fails. */
+    override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>) {
+        val notesBefore = LinkedHashMap(notes)
+        val segmentsBefore = ArrayList(this.segments)
+        try {
+            super.saveTranscript(id, language, title, segments)
+        } catch (e: Throwable) {
+            notes.clear()
+            notes.putAll(notesBefore)
+            this.segments.clear()
+            this.segments.addAll(segmentsBefore)
+            throw e
+        }
+    }
+}

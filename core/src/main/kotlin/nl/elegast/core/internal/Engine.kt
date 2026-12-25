@@ -175,8 +175,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
             recordingNoteId = null
             val withTags = tagAfterStop
             tagAfterStop = false
-            val samples = withContext(Dispatchers.IO) { active.stop() }
-            if (pipeline.finishRecording(id, samples, active.failure) && withTags) tagStep.open(id)
+            withContext(Dispatchers.IO) { active.stop() }
+            if (pipeline.finishRecording(id, active.failure) && withTags) tagStep.open(id)
             mutableRecording.value = RecordingState.Idle
         }
         kickQueue()

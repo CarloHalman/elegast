@@ -66,8 +66,12 @@ internal class NotePipeline(
         return pcm
     }
 
-    /** Called once the recorder stopped. True when the note was kept and waits for transcription. */
-    suspend fun finishRecording(id: String, samples: Long, failure: Throwable?): Boolean {
+    /**
+     * Called once the recorder stopped. True when the note was kept and waits for transcription. The file decides how
+     * much was recorded: the recorder's counter misses a block whose write failed half way.
+     */
+    suspend fun finishRecording(id: String, failure: Throwable?): Boolean {
+        val samples = withContext(Dispatchers.IO) { pcmFile(id).length() } / 2
         return when {
             samples == 0L -> {
                 dao.deleteNotes(listOf(id))
