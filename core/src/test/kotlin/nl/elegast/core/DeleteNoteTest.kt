@@ -60,4 +60,38 @@ class DeleteNoteTest {
         assertEquals(setOf("rec"), f.dao.notes.keys)
         assertFalse(f.file("old.ogg").exists())
     }
+
+    @Test
+    fun aKillRightAfterTheRowsWentLeavesNoFileThatComesBack() = runBlocking {
+        f.row("n1", NoteStatus.DONE, pcm = f.pcm("n1"), audio = f.opus("n1"))
+        var killed: FakeNoteDao? = null
+        f.dao.afterDeleteNotes = {
+            killed = f.dao.copy()
+            throw ProcessKilled()
+        }
+
+        try {
+            f.pipeline.delete(listOf("n1"), activeId = null)
+        } catch (_: ProcessKilled) {
+        }
+        val restarted = f.restartWith(killed!!)
+        restarted.pipeline.recover(activeId = null)
+
+        assertEquals(emptySet<String>(), restarted.dao.notes.keys)
+        assertEquals(emptyList<String>(), f.recordings.list()!!.toList())
+    }
+
+    @Test
+    fun audioAnEncodeNamedWhileTheNoteWasDeletedGoesToo() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+        // The encode gave its file the final name after the first pass over the files.
+        f.dao.afterDeleteNotes = { f.opus("n1") }
+
+        f.pipeline.delete(listOf("n1"), activeId = null)
+
+        assertEquals(emptyList<String>(), f.recordings.list()!!.toList())
+    }
+
+    /** Stands for the process being killed: nothing after it runs. */
+    private class ProcessKilled : Error()
 }

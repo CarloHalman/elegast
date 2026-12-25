@@ -106,8 +106,12 @@ internal class FakeNoteDao : NoteDao {
         segments.removeAll { it.noteId in ids }
     }
 
+    /** Runs right after note rows are deleted, to stand for what happens next or for a kill. */
+    var afterDeleteNotes: () -> Unit = {}
+
     override suspend fun deleteNotesOnly(ids: List<String>) {
         ids.forEach { notes.remove(it) }
+        afterDeleteNotes()
     }
 
     override suspend fun needingEncoding(): List<NoteEntity> =

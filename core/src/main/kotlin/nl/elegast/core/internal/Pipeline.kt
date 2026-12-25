@@ -342,22 +342,32 @@ internal class NotePipeline(
      * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
      * at the next start. The last shared file goes too, as it may hold their text. The note being recorded, [activeId],
      * is left out: its file is still being written, and the note can be deleted once it is stopped.
+     *
+     * The files go before the rows: a kill in between leaves at most a row without audio, never audio that recovery
+     * turns back into a note. An encode that names a new audio file meanwhile deletes it once it finds the row gone;
+     * the second pass takes one it named before the rows went. A transcript saved meanwhile goes with the rows.
      */
     suspend fun delete(requested: List<String>, activeId: String?) {
         val ids = requested.filter { it != activeId }
         if (ids.isEmpty()) return
         val notes = dao.getNotes(ids)
-        dao.deleteNotes(ids)
         withContext(Dispatchers.IO) {
             notes.forEach { n ->
                 n.audioPath?.let { File(it).delete() }
                 n.pcmPath?.let { File(it).delete() }
             }
-            val gone = ids.toSet()
-            recordingsDir.listFiles()?.filter { it.name.substringBefore('.') in gone }?.forEach { it.delete() }
+            deleteRecordingFiles(ids)
             ids.forEach { decodedFile(it).delete() }
             File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
         }
+        dao.deleteNotes(ids)
+        withContext(Dispatchers.IO) { deleteRecordingFiles(ids) }
+    }
+
+    /** Deletes every file in the recordings folder named after one of these notes. */
+    private fun deleteRecordingFiles(ids: List<String>) {
+        val gone = ids.toSet()
+        recordingsDir.listFiles()?.filter { it.name.substringBefore('.') in gone }?.forEach { it.delete() }
     }
 
     /** Removes what an earlier process left in the cache: decoded audio and the last shared file, which hold note content. */
