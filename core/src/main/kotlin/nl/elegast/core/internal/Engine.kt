@@ -184,8 +184,12 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Queue: encoding to Opus and transcribing
 
+    /**
+     * Runs once at start. It holds the recording lock, so a recording that starts meanwhile is either not there yet or
+     * known as the active one, and the queue lock, so no transcription of this process is mistaken for a dead one.
+     */
     private suspend fun recoverAfterRestart() {
-        pipeline.recover(null)
+        recordLock.withLock { queueLock.withLock { pipeline.recover(recordingNoteId) } }
         kickQueue()
     }
 

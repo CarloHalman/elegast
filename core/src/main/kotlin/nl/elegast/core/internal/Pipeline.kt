@@ -95,6 +95,7 @@ internal class NotePipeline(
      */
     suspend fun recover(activeId: String?) {
         for (note in dao.withStatus(listOf(NoteStatus.RECORDING.id))) {
+            if (note.id == activeId) continue
             val pcm = note.pcmPath?.let(::File)
             val length = withContext(Dispatchers.IO) { pcm?.length() ?: 0L }
             if (length > 0) {

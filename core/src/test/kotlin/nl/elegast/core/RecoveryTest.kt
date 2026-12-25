@@ -1,0 +1,46 @@
+package nl.elegast.core
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What a new process finds after the old one was killed while recording or transcribing. */
+class RecoveryTest {
+    private val f = PipelineFixture()
+
+    @Test
+    fun aCutOffRecordingIsQueuedWithItsAudio() = runBlocking {
+        val pcm = f.pcm("n1", seconds = 3)
+        f.row("n1", NoteStatus.RECORDING, pcm = pcm)
+
+        f.pipeline.recover(activeId = null)
+
+        assertEquals("pending", f.status("n1"))
+        assertEquals(3000L, f.dao.note("n1").durationMs)
+        assertTrue(pcm.isFile)
+    }
+
+    @Test
+    fun recoveryLeavesTheRecordingThatIsRunningNowAlone() = runBlocking {
+        // A widget tap can start a new recording while the engine still recovers from the last process.
+        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0)
+        pcm.writeBytes(ByteArray(32_000))
+
+        f.pipeline.recover(activeId = "active")
+
+        assertEquals("recording", f.status("active"))
+        // Queued, it would be encoded and transcribed from half a file, and its raw audio deleted while recording.
+        assertEquals(null, f.pipeline.nextPending())
+        assertEquals(false, f.pipeline.needsEncoding())
+    }
+
+    @Test
+    fun anInterruptedTranscriptionRunsAgain() = runBlocking {
+        f.row("n1", NoteStatus.TRANSCRIBING, pcm = f.pcm("n1"))
+
+        f.pipeline.recover(activeId = null)
+
+        assertEquals("pending", f.status("n1"))
+    }
+}
