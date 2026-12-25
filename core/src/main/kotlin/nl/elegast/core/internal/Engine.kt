@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
@@ -13,6 +14,7 @@ import java.io.File
 import java.util.UUID
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +66,9 @@ internal data class HostStatus(
 }
 
 internal class Engine private constructor(private val context: Context) : Elegast {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // A failure in background work, such as a full storage, is logged and never stops the app: the app must still open
+    // to record, export or delete notes. The queue tries again later.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(TAG, "Background work failed", e) })
     private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db").addCallback(ElegastDb.SecureDelete).build()
     private val dao = db.notes()
     private val tagDao = db.tags()
@@ -84,6 +88,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private var transcriber: Transcriber? = null
     private var recorder: PcmRecorder? = null
     private var recordingNoteId: String? = null
+
+    /** True once the notes an earlier process left behind are put back in order. Changed with the queue lock held. */
+    @Volatile
+    private var recovered = false
 
     @Volatile
     private var stopRequested = false
@@ -121,8 +129,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         // A voice clip an earlier process left behind holds speech.
         clipFile.delete()
         AudioCleanupWorker.schedule(context)
+        kickQueue()
         scope.launch {
-            recoverAfterRestart()
             models.state.collect { state ->
                 if (state is ModelState.Ready) kickQueue() else releaseTranscriber()
             }
@@ -135,6 +143,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return StartResult.NEEDS_MICROPHONE_PERMISSION
         }
+        // Below this the recording, its kept audio and the database writes may not fit.
+        if (context.filesDir.usableSpace < MIN_FREE_BYTES) return StartResult.STORAGE_FULL
         val clip = synchronized(this) {
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
@@ -188,8 +198,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 } catch (e: Throwable) {
                     live.stop()
                     pcm.delete()
-                    dao.setStatus(id, NoteStatus.FAILED.id, e.message ?: "The recording could not start")
+                    // Idle first: a failing database write must not leave the screen saying it is starting.
                     mutableRecording.value = RecordingState.Idle
+                    dao.setStatus(id, NoteStatus.FAILED.id, e.message ?: "The recording could not start")
                     return@withLock
                 }
                 recorder = newRecorder
@@ -241,36 +252,55 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Queue: encoding to Opus and transcribing
 
     /**
-     * Runs once at start. It holds the recording lock, so a recording that starts meanwhile is either not there yet or
-     * known as the active one, and the queue lock, so no transcription of this process is mistaken for a dead one.
+     * Runs once per process, before the first queue run. It holds the recording lock, so a recording that starts
+     * meanwhile is either not there yet or known as the active one, and the queue lock, so no transcription of this
+     * process is mistaken for a dead one.
      */
-    private suspend fun recoverAfterRestart() {
-        recordLock.withLock { queueLock.withLock { pipeline.recover(recordingNoteId) } }
-        kickQueue()
+    private suspend fun recoverAfterRestart() = recordLock.withLock {
+        queueLock.withLock {
+            if (!recovered) {
+                pipeline.recover(recordingNoteId)
+                recovered = true
+            }
+        }
     }
 
     private fun kickQueue() {
         scope.launch { runQueue() }
     }
 
+    /**
+     * Recovers once, then encodes and transcribes the waiting notes. A failure, such as a full storage, is logged and
+     * the whole run, recovery included, is tried again at the next kick: a stop, retry, delete, model download or start.
+     */
     private suspend fun runQueue() {
-        queueLock.withLock {
-            if (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null)) {
-                RecordingService.ensureRunning(context)
-            }
-            // A note stopped while another one is read is encoded before it is read too.
-            while (true) {
-                pipeline.encodeAll()
-                if (!models.isReady) break
-                val note = pipeline.nextPending() ?: break
-                pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { source ->
-                    withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
+        try {
+            if (!recovered) recoverAfterRestart()
+            queueLock.withLock {
+                try {
+                    if (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null)) {
+                        RecordingService.ensureRunning(context)
+                    }
+                    // A note stopped while another one is read is encoded before it is read too.
+                    while (true) {
+                        pipeline.encodeAll()
+                        if (!models.isReady) break
+                        val note = pipeline.nextPending() ?: break
+                        pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { source ->
+                            withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
+                        }
+                    }
+                } finally {
+                    // A running live transcript keeps the model; the queue run after the recording stops releases it.
+                    if (!live.running) releaseTranscriber()
                 }
             }
-            // A running live transcript keeps the model; the queue run after the recording stops releases it.
-            if (!live.running) releaseTranscriber()
+            cleanupAudio()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "The queue stopped and runs again at the next kick", e)
         }
-        cleanupAudio()
     }
 
     // Audio retention
@@ -335,6 +365,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 } catch (_: Exception) {
                 }
             }
+            // The space freed may let a queue that stopped on a full storage go on.
+            kickQueue()
         }
     }
 
@@ -501,6 +533,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
         private const val KEY_MAX_MONTHS = "max_audio_age_months"
         private const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
         private const val CLIP_MIN_SAMPLES = AudioConfig.SAMPLE_RATE / 4
+        private const val TAG = "Elegast"
+
+        /** About 25 minutes of raw recording. */
+        private const val MIN_FREE_BYTES = 50L * 1024 * 1024
 
         @Volatile
         private var instance: Engine? = null

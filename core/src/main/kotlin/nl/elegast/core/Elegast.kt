@@ -137,7 +137,15 @@ enum class NoteMode(val id: String) {
 
 enum class NoteStatus { RECORDING, PENDING, TRANSCRIBING, DONE, FAILED }
 
-enum class StartResult { STARTED, NEEDS_MICROPHONE_PERMISSION, ALREADY_RECORDING, NOT_ALLOWED }
+enum class StartResult {
+    STARTED,
+    NEEDS_MICROPHONE_PERMISSION,
+    ALREADY_RECORDING,
+    NOT_ALLOWED,
+
+    /** Too little free storage to record safely. Deleting or exporting notes still works. */
+    STORAGE_FULL,
+}
 
 sealed interface RecordingState {
     data object Idle : RecordingState

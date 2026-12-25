@@ -84,6 +84,13 @@ import nl.elegast.core.ModelState
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
+/** What to tell the user when a note did not start, or null when there is nothing to say. */
+fun startProblem(result: StartResult): String? = when (result) {
+    StartResult.NOT_ALLOWED -> "Recording could not start"
+    StartResult.STORAGE_FULL -> "The phone storage is almost full. Delete or export notes, or free space, to record."
+    else -> null
+}
+
 /**
  * Starts or stops a note. It asks for the microphone and notification permissions when they are missing. Stopping opens
  * the tag step.
@@ -105,10 +112,9 @@ fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
                 ) {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                when (elegast.startQuickNote()) {
+                when (val result = elegast.startQuickNote()) {
                     StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                    StartResult.NOT_ALLOWED -> Toast.makeText(context, "Recording could not start", Toast.LENGTH_SHORT).show()
-                    else -> Unit
+                    else -> startProblem(result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                 }
             }
         }

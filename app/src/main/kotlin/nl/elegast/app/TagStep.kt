@@ -1,6 +1,7 @@
 package nl.elegast.app
 
 import android.Manifest
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -66,9 +68,9 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
-/** Work that must finish even when its screen is gone, such as saving the tags of a note. */
+/** Work that must finish even when its screen is gone, such as saving the tags of a note. A failure is logged, never a crash. */
 object Background {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("Elegast", "Background work failed", e) })
 }
 
 private enum class Speaking { IDLE, RECORDING, READING }

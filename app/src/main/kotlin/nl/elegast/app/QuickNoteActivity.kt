@@ -82,7 +82,7 @@ class QuickNoteActivity : ComponentActivity() {
 
     private fun start(): StartResult {
         val result = elegast.startQuickNote()
-        if (result == StartResult.NOT_ALLOWED) Toast.makeText(this, "Recording could not start", Toast.LENGTH_SHORT).show()
+        startProblem(result)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         return result
     }
 }
