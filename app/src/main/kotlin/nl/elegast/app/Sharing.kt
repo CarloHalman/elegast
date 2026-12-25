@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,22 +34,30 @@ private fun open(context: Context, export: ShareExport, uri: String) {
 
 /**
  * Gives a function that exports notes through the standard share and save sheet. Pass the ids, or null for every note.
- * [onMessage] gets a sentence when nothing could be exported.
+ * [onMessage] gets a sentence when nothing could be exported. A tap while an export runs, or right after one, does nothing.
  */
 @Composable
 fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (List<String>?) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(elegast, context) {
-        { ids ->
+        val guard = TapGuard()
+        var exporting = false
+        export@{ ids ->
+            if (exporting || !guard.accept(SystemClock.uptimeMillis())) return@export
+            exporting = true
             scope.launch {
-                val export = elegast.exportForShare(ids)
-                val uri = export.uri
-                if (uri == null) {
-                    onMessage(export.errors.joinToString("; ").ifEmpty { "Nothing was exported" })
-                } else {
-                    if (export.errors.isNotEmpty()) onMessage("Some problems: " + export.errors.joinToString("; "))
-                    open(context, export, uri)
+                try {
+                    val export = elegast.exportForShare(ids)
+                    val uri = export.uri
+                    if (uri == null) {
+                        onMessage(export.errors.joinToString("; ").ifEmpty { "Nothing was exported" })
+                    } else {
+                        if (export.errors.isNotEmpty()) onMessage("Some problems: " + export.errors.joinToString("; "))
+                        open(context, export, uri)
+                    }
+                } finally {
+                    exporting = false
                 }
             }
         }
