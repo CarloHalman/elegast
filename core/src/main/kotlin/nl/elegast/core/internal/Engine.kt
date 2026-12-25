@@ -41,14 +41,20 @@ import nl.elegast.core.TagClipResult
 import nl.elegast.core.TagResult
 import nl.elegast.core.Elegast
 
-/** What the foreground service shows: it keeps running while any of this is going on. */
+/**
+ * What the foreground service shows: it keeps running while any of this is going on. Queued notes count only while a
+ * model is there or on its way: without one they wait in the database, and a service kept for them would run for days
+ * until the system stops it, which can also block the next recording from starting.
+ */
 internal data class HostStatus(
     val recording: RecordingState,
     val queued: Int,
     val model: ModelState,
 ) {
+    private val modelBusy get() = model is ModelState.Downloading || model is ModelState.Unpacking
+
     val busy: Boolean
-        get() = recording != RecordingState.Idle || queued > 0 || model is ModelState.Downloading || model is ModelState.Unpacking
+        get() = recording != RecordingState.Idle || modelBusy || (queued > 0 && model is ModelState.Ready)
 }
 
 internal class Engine private constructor(private val context: Context) : Elegast {
