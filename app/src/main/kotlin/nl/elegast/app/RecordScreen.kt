@@ -184,6 +184,13 @@ private fun LibraryButton(onClick: () -> Unit) {
     }
 }
 
+/** What the empty record screen says about the speech model, or null when it is ready. */
+internal fun modelHint(model: ModelState): String? = when (model) {
+    is ModelState.Ready -> null
+    is ModelState.Downloading, is ModelState.Unpacking -> "The transcription model is downloading. Notes are recorded and wait until it is ready."
+    else -> "The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it."
+}
+
 @Composable
 private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier) {
     val live by elegast.liveTranscript.collectAsStateWithLifecycle()
@@ -207,9 +214,10 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = m.d(16)), reverseLayout = true) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
-                    if (paragraphs.isEmpty() && recording == RecordingState.Idle && model !is ModelState.Ready) {
+                    val hint = modelHint(model)
+                    if (paragraphs.isEmpty() && recording == RecordingState.Idle && hint != null) {
                         Text(
-                            "The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.",
+                            hint,
                             color = p.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
