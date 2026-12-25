@@ -3,6 +3,7 @@ package nl.elegast.core.internal
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -25,13 +26,11 @@ internal class TagStep(
     }
 
     /**
-     * Saves the tags in the engine's scope, so the save still happens when the caller's scope ends first, as when the
-     * sheet leaves the screen right after OK.
+     * Saves the tags in the engine's scope and returns at once, so the save does not depend on the caller: it still
+     * happens when the sheet leaves the screen right after OK.
      */
-    suspend fun finish(noteId: String, typed: String, pickedTagIds: List<String>) {
-        scope.launch(io) {
-            tagNote(noteId, Tags.typedWords(typed), pickedTagIds)
-            if (mutablePrompt.value == noteId) mutablePrompt.value = null
-        }.join()
+    fun finish(noteId: String, typed: String, pickedTagIds: List<String>): Job = scope.launch(io) {
+        tagNote(noteId, Tags.typedWords(typed), pickedTagIds)
+        if (mutablePrompt.value == noteId) mutablePrompt.value = null
     }
 }

@@ -1,7 +1,6 @@
 package nl.elegast.app
 
 import android.Manifest
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,14 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.IconBtn
@@ -67,11 +60,6 @@ import nl.elegast.app.ui.Divider
 import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
-
-/** Work that must finish even when its screen is gone, such as saving the tags of a note. A failure is logged, never a crash. */
-object Background {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("Elegast", "Background work failed", e) })
-}
 
 private enum class Speaking { IDLE, RECORDING, READING }
 
@@ -91,10 +79,10 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    /** Saves once, outside the screen's own scope, so closing the screen cannot cut it short. */
+    /** Saves once. The core finishes the save, so closing the screen cannot cut it short. */
     fun save() {
         val result = session.take() ?: return
-        Background.scope.launch { withContext(NonCancellable) { elegast.finishTagging(noteId, result.typed, result.pickedTagIds) } }
+        elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
     }
 
     // The screen can be removed from outside, for example when a new note starts. Whatever was entered is still saved.
@@ -102,9 +90,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
         onDispose {
             elegast.cancelTagClip()
             val result = session.take()
-            if (result != null && !result.isEmpty) {
-                Background.scope.launch { withContext(NonCancellable) { elegast.finishTagging(noteId, result.typed, result.pickedTagIds) } }
-            }
+            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
         }
     }
 
@@ -246,9 +232,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
             // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
             // and the note starts at once while this screen is still visible.
             val result = session.take()
-            if (result != null && !result.isEmpty) {
-                Background.scope.launch { withContext(NonCancellable) { elegast.finishTagging(noteId, result.typed, result.pickedTagIds) } }
-            }
+            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
             onRecordToggle(recording)
         })
     }

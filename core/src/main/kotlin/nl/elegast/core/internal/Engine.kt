@@ -420,7 +420,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun tags(): Flow<List<Tag>> =
         combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing)
 
-    override suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) = tagStep.finish(noteId, typed, pickedTagIds)
+    override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
+        tagStep.finish(noteId, typed, pickedTagIds)
+    }
 
     override fun dismissTagPrompt() = tagStep.close()
 

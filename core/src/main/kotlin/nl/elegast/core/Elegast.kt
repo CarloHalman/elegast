@@ -76,9 +76,10 @@ interface Elegast {
 
     /**
      * Gives the note its tags and closes the tag step. [typed] is split on spaces and commas and every word is resolved
-     * to a tag, a word that matches no tag makes a new one. [pickedTagIds] are existing tags.
+     * to a tag, a word that matches no tag makes a new one. [pickedTagIds] are existing tags. It returns at once: the save
+     * runs in the core and finishes also when the calling screen is gone.
      */
-    suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>)
+    fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>)
 
     /** Closes the tag step without tags. */
     fun dismissTagPrompt()
