@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import nl.elegast.core.ExportResult
 import nl.elegast.core.Note
+import nl.elegast.core.NoteStatus
 import nl.elegast.core.Segment
 
 internal object Export {
@@ -43,11 +44,16 @@ internal object Export {
     /** [name], or the name with a number before the extension when [taken] already holds it. */
     fun freeName(name: String, taken: Set<String>): String {
         if (name !in taken) return name
+        var n = 2
+        while (numberedName(name, n) in taken) n++
+        return numberedName(name, n)
+    }
+
+    /** [name] with [n] before the extension, for example `a-2.md`. */
+    fun numberedName(name: String, n: Int): String {
         val dot = name.lastIndexOf('.')
         val stem = if (dot < 0) name else name.substring(0, dot)
         val extension = if (dot < 0) "" else name.substring(dot)
-        var n = 2
-        while ("$stem-$n$extension" in taken) n++
         return "$stem-$n$extension"
     }
 
@@ -184,7 +190,11 @@ internal interface ExportFolder {
     fun delete(name: String)
 }
 
-/** Writes the markdown file of every note and one JSON file of the export into a folder. */
+/**
+ * Writes the markdown file of every note and one JSON file of the export into a folder. It never overwrites a file: a
+ * file with the same name and other text, perhaps edited by the user, stays and the note gets a numbered name. A file
+ * with the same text is left as it is. A write that fails is removed and reported, and so is a note without text yet.
+ */
 internal object ExportWriter {
     fun export(notes: List<Note>, folder: ExportFolder, nowMillis: Long, offsetSeconds: Int): ExportResult {
         val errors = ArrayList<String>()
@@ -196,15 +206,26 @@ internal object ExportWriter {
             true
         } catch (e: Exception) {
             errors.add("$name: ${e.message ?: e.javaClass.simpleName}")
+            // The name was free before, so whatever is there now is the half written file.
+            runCatching { folder.delete(name) }
             false
         }
 
-        val names = Export.fileNames(notes)
-        notes.forEachIndexed { i, note ->
-            if (write(names[i], "text/markdown", Export.markdown(note))) {
+        val planned = Export.fileNames(notes)
+        val unclaimed = planned.toHashSet()
+        val names = notes.mapIndexed { i, note ->
+            val text = Export.markdown(note)
+            unclaimed.remove(planned[i])
+            val taken = folder.names()
+            var n = 1
+            var name = planned[i]
+            while (name in unclaimed || (name in taken && folder.read(name) != text)) name = Export.numberedName(planned[i], ++n)
+            if (name in taken || write(name, "text/markdown", text)) {
                 written++
                 notesWritten++
+                if (note.summary.status != NoteStatus.DONE) errors.add("$name: the note is not transcribed yet, so the file has no text")
             }
+            name
         }
         if (notes.isNotEmpty()) {
             val jsonName = Export.freeName(Export.jsonFileName(nowMillis, offsetSeconds), folder.names())
