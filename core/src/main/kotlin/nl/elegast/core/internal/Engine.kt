@@ -116,6 +116,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         synchronized(this) {
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
+            mutableTagPrompt.value = null
         }
         stopRequested = false
         tagAfterStop = false

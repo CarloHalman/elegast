@@ -15,7 +15,7 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.Elegast
 
 /**
- * A transparent screen the widget opens. It starts the recording and closes at once, or stops it and shows the tag sheet. Starting from a visible
+ * A transparent screen the widget opens. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the tag sheet. Starting from a visible
  * screen is always allowed for a microphone service, and this is where the microphone permission can be asked for.
  */
 class QuickNoteActivity : ComponentActivity() {
@@ -28,7 +28,7 @@ class QuickNoteActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState != null || elegast.tagPrompt.value != null) {
+        if (savedInstanceState != null) {
             hostTagStep()
             return
         }
