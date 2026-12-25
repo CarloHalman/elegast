@@ -81,4 +81,15 @@ class SearchQueryTest {
         assertEquals("SELECT * FROM notes WHERE language = ? ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("nl"), built.args)
     }
+
+    @Test
+    fun wordsTagsAndLanguageKeepTheirArgumentsInTheOrderOfTheSql() {
+        val built = SearchQuery.notes("plan week", NoteFilter(tagIds = linkedSetOf("t1", "t2"), language = "en"))
+        val match = "id IN (SELECT segments.note_id FROM segments JOIN segments_fts ON segments_fts.rowid = segments.id WHERE segments_fts MATCH ?)"
+        assertEquals(
+            "SELECT * FROM notes WHERE $match AND $match AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) AND language = ? ORDER BY created_at DESC",
+            built.sql,
+        )
+        assertEquals(listOf<Any>("\"plan*\"", "\"week*\"", "t1", "t2", "en"), built.args)
+    }
 }
