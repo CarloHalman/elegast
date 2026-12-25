@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -60,8 +59,9 @@ class LiveTranscriptTest {
 
     private fun feed(session: LiveTranscript.Session, blocks: Int) = repeat(blocks) { session.offer(block, block.size) }
 
-    private fun awaitText(live: LiveTranscript, expected: String) = runBlocking {
-        withTimeout(5_000) { live.text.first { it == expected } }
+    /** Waits until the text passes [until] and gives it, so a wrong text fails on the assert and not on a timeout. */
+    private fun awaitText(live: LiveTranscript, until: (String) -> Boolean): String = runBlocking {
+        withTimeout(5_000) { live.text.first(until) }
     }
 
     @Test
@@ -73,14 +73,14 @@ class LiveTranscriptTest {
 
         feed(live.start(), 16)
 
-        awaitText(live, "Buy milk and bread.\n\nCall the plumber.")
+        assertEquals("Buy milk and bread.\n\nCall the plumber.", awaitText(live) { it.endsWith("plumber.") })
     }
 
     @Test
     fun aNewRecordingStartsWithEmptyText() {
         val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, { "Hello" })
         feed(live.start(), 1)
-        awaitText(live, "Hello")
+        assertEquals("Hello", awaitText(live) { it.isNotEmpty() })
         live.stop()
         assertEquals("Hello", live.text.value)
 
@@ -90,10 +90,17 @@ class LiveTranscriptTest {
 
     @Test
     fun withoutAModelNothingIsShownAndTheDetectorKeepsUp() {
-        val cutter = FakeCutter(mapOf(1 to (0 to 1), 2 to (1 to 1)))
-        val live = LiveTranscript(scope, { cutter }, { null })
+        // 40 blocks are 62 whole windows. The last piece closes at the last window, so its reading comes after every
+        // window went through the detector and after the earlier readings were handled.
+        val cutter = FakeCutter(mapOf(1 to (0 to 1), 2 to (1 to 1), 62 to (3 to 1)))
+        val lastReading = CompletableDeferred<Unit>()
+        val live = LiveTranscript(scope, { cutter }, {
+            if (it.startSample == 3 * 16_000L) lastReading.complete(Unit)
+            null
+        })
         feed(live.start(), 40)
-        runBlocking { withTimeout(5_000) { while (cutter.windows < 62) delay(5) } }
+        runBlocking { withTimeout(5_000) { lastReading.await() } }
+        assertEquals(62, cutter.windows)
         assertEquals("", live.text.value)
     }
 
