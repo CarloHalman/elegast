@@ -9,7 +9,6 @@ import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
 import java.io.File
-import java.time.ZoneId
 import java.util.UUID
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
@@ -63,6 +62,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val exporter = SafExporter(context)
     private val shareExporter = ShareExporter(context)
     private val recordingsDir = File(context.filesDir, "recordings").also { it.mkdirs() }
+    private val pipeline = NotePipeline(dao, recordingsDir, context.cacheDir, SystemAudioCodec)
     private val queueLock = Mutex()
     private val recordLock = Mutex()
     private val recognizerLock = Mutex()
@@ -79,8 +79,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     @Volatile
     private var tagAfterStop = false
 
-    private val mutableTagPrompt = MutableStateFlow<String?>(null)
-    override val tagPrompt: StateFlow<String?> = mutableTagPrompt
+    private val tagStep = TagStep(scope, tagService::tagNote)
+    override val tagPrompt: StateFlow<String?> = tagStep.prompt
 
     private val mutableLiveTranscript = MutableStateFlow("")
     override val liveTranscript: StateFlow<String> = mutableLiveTranscript
@@ -121,7 +121,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         synchronized(this) {
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
-            mutableTagPrompt.value = null
+            tagStep.close()
         }
         stopRequested = false
         tagAfterStop = false
@@ -140,28 +140,13 @@ internal class Engine private constructor(private val context: Context) : Elegas
             recordLock.withLock {
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
-                val pcm = File(recordingsDir, "$id.pcm")
-                dao.insertNote(
-                    NoteEntity(
-                        id = id,
-                        createdAt = now,
-                        utcOffsetSeconds = TimeZone.getDefault().getOffset(now) / 1000,
-                        durationMs = 0,
-                        mode = NoteMode.QUICK.id,
-                        language = null,
-                        title = "",
-                        audioPath = null,
-                        pcmPath = pcm.path,
-                        status = NoteStatus.RECORDING.name.lowercase(),
-                        error = null,
-                    ),
-                )
+                val pcm = pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000)
                 val newRecorder = PcmRecorder(pcm)
                 try {
                     newRecorder.start()
                 } catch (e: Throwable) {
                     pcm.delete()
-                    dao.setStatus(id, NoteStatus.FAILED.name.lowercase(), e.message ?: "The recording could not start")
+                    dao.setStatus(id, NoteStatus.FAILED.id, e.message ?: "The recording could not start")
                     mutableRecording.value = RecordingState.Idle
                     return@withLock
                 }
@@ -188,23 +173,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
             val id = recordingNoteId ?: return
             recorder = null
             recordingNoteId = null
-            val tagStep = tagAfterStop
+            val withTags = tagAfterStop
             tagAfterStop = false
             val samples = withContext(Dispatchers.IO) { active.stop() }
-            val failure = active.failure
-            val pending = NoteStatus.PENDING.name.lowercase()
-            when {
-                samples == 0L -> {
-                    dao.deleteNotes(listOf(id))
-                    File(recordingsDir, "$id.pcm").delete()
-                }
-                failure != null && samples < AudioConfig.SAMPLE_RATE ->
-                    dao.setStatus(id, NoteStatus.FAILED.name.lowercase(), failure.message ?: "The recording stopped")
-                else -> {
-                    dao.finishRecording(id, AudioFiles.durationMs(samples), pending)
-                    if (tagStep) mutableTagPrompt.value = id
-                }
-            }
+            if (pipeline.finishRecording(id, samples, active.failure) && withTags) tagStep.open(id)
             mutableRecording.value = RecordingState.Idle
         }
         kickQueue()
@@ -213,16 +185,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Queue: encoding to Opus and transcribing
 
     private suspend fun recoverAfterRestart() {
-        val recording = NoteStatus.RECORDING.name.lowercase()
-        for (note in dao.withStatus(listOf(recording))) {
-            val pcm = note.pcmPath?.let(::File)
-            if (pcm != null && pcm.length() > 0) {
-                dao.finishRecording(note.id, AudioFiles.durationMs(pcm.length() / 2), NoteStatus.PENDING.name.lowercase())
-            } else {
-                dao.setStatus(note.id, NoteStatus.FAILED.name.lowercase(), "The recording was lost when the app stopped")
-            }
-        }
-        dao.moveStatus(NoteStatus.TRANSCRIBING.name.lowercase(), NoteStatus.PENDING.name.lowercase())
+        pipeline.recover(null)
         kickQueue()
     }
 
@@ -232,39 +195,19 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     private suspend fun runQueue() {
         queueLock.withLock {
-            val pending = NoteStatus.PENDING.name.lowercase()
-            if (dao.needingEncoding().isNotEmpty() || (models.isReady && dao.firstWithStatus(pending) != null)) {
+            if (pipeline.needsEncoding() || (models.isReady && pipeline.nextPending() != null)) {
                 RecordingService.ensureRunning(context)
             }
-            for (note in dao.needingEncoding()) encodeAudio(note)
+            pipeline.encodeAll()
             while (models.isReady) {
-                val note = dao.firstWithStatus(pending) ?: break
-                transcribe(note)
+                val note = pipeline.nextPending() ?: break
+                pipeline.transcribe(note, mutableSettings.value.keepNoAudio) { source ->
+                    withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
+                }
             }
             releaseTranscriber()
         }
         cleanupAudio()
-    }
-
-    private suspend fun encodeAudio(note: NoteEntity) = withContext(Dispatchers.IO) {
-        val pcm = File(note.pcmPath ?: return@withContext)
-        if (!pcm.isFile) return@withContext
-        val opus = File(recordingsDir, "${note.id}.ogg")
-        val audio = try {
-            OpusEncoder.encode(pcm, opus)
-            opus
-        } catch (e: Throwable) {
-            opus.delete()
-            val wav = File(recordingsDir, "${note.id}.wav")
-            try {
-                AudioFiles.writeWav(pcm, wav)
-                wav
-            } catch (e2: Throwable) {
-                wav.delete()
-                null
-            }
-        }
-        if (audio != null) dao.setAudioPath(note.id, audio.path)
     }
 
     // Audio retention
@@ -272,79 +215,12 @@ internal class Engine private constructor(private val context: Context) : Elegas
     /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
     suspend fun cleanupAudio() = retentionLock.withLock {
         val limits = mutableSettings.value
-        if (limits.maxAudioBytes == null && limits.maxAudioAgeMonths == null && !limits.keepNoAudio) return@withLock
-        val finished = NoteStatus.DONE.name.lowercase()
-        val notes = dao.withAudio().associateBy { it.id }
-        val files = withContext(Dispatchers.IO) {
-            notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath!!).length(), it.status == finished) }
-        }
-        val cutoff = limits.maxAudioAgeMonths?.let { Retention.cutoff(System.currentTimeMillis(), it, ZoneId.systemDefault()) }
-        for (id in Retention.select(files, limits.maxAudioBytes, cutoff, limits.keepNoAudio)) {
-            withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath!!).delete() }
-            dao.markAudioRemoved(id)
-        }
-    }
-
-
-    private suspend fun transcribe(note: NoteEntity) {
-        dao.setStatus(note.id, NoteStatus.TRANSCRIBING.name.lowercase(), null)
-        var decoded: File? = null
-        try {
-            val source = note.pcmPath?.let(::File)?.takeIf { it.isFile }
-                ?: withContext(Dispatchers.IO) { decodeKeptAudio(note) }?.also { decoded = it }
-                ?: throw IllegalStateException("The audio to read is missing")
-            val result = withContext(Dispatchers.Default) { withTranscriber { it.transcribe(source) } }
-            val paragraphs = splitParagraphs(result.words)
-            val segments = paragraphs.mapIndexed { i, paragraph ->
-                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = null, paragraphBreak = true, text = paragraph.text)
-            }
-            val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
-            dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)
-            deleteRawRecording(note.id, always = true)
-        } catch (e: CancellationException) {
-            dao.setStatus(note.id, NoteStatus.PENDING.name.lowercase(), null)
-            throw e
-        } catch (e: Throwable) {
-            dao.setStatus(note.id, NoteStatus.FAILED.name.lowercase(), e.message ?: e.javaClass.simpleName)
-            deleteRawRecording(note.id, always = false)
-        } finally {
-            decoded?.delete()
-        }
-    }
-
-    /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
-    private fun decodeKeptAudio(note: NoteEntity): File? {
-        val audio = note.audioPath?.let(::File)?.takeIf { it.isFile } ?: return null
-        val target = File(context.cacheDir, "decoded-${note.id}.pcm")
-        try {
-            AudioFiles.toPcm(audio, target)
-        } catch (e: Throwable) {
-            target.delete()
-            throw e
-        }
-        return target
-    }
-
-    /**
-     * Deletes the raw recording of a note once its audio is kept. After a failed transcription this happens only for
-     * Opus, which can be decoded again for a retry.
-     */
-    private suspend fun deleteRawRecording(id: String, always: Boolean) {
-        val note = dao.getNote(id) ?: return
-        val audio = note.audioPath ?: return
-        if (!always && !audio.endsWith(OPUS_EXTENSION)) return
-        withContext(Dispatchers.IO) { note.pcmPath?.let { File(it).delete() } }
-        dao.clearPcmPath(id)
+        pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
     }
 
     private suspend fun <T> withTranscriber(block: (Transcriber) -> T): T = recognizerLock.withLock {
         val engine = transcriber ?: Transcriber(context, models.files).also { transcriber = it }
         block(engine)
-    }
-
-    private fun titleFrom(paragraphs: List<Paragraph>): String {
-        val words = paragraphs.joinToString(" ") { it.text }.split(' ').filter { it.isNotEmpty() }.take(TITLE_WORDS)
-        return words.joinToString(" ").take(TITLE_MAX_CHARS).ifEmpty { NO_SPEECH_TITLE }
     }
 
     private suspend fun releaseTranscriber() = recognizerLock.withLock {
@@ -354,11 +230,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun retry(id: String) {
         scope.launch {
-            val note = dao.getNote(id) ?: return@launch
-            if (note.status == NoteStatus.FAILED.name.lowercase()) {
-                dao.setStatus(id, NoteStatus.PENDING.name.lowercase(), null)
-                kickQueue()
-            }
+            if (pipeline.retry(id)) kickQueue()
         }
     }
 
@@ -381,16 +253,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private fun sortedLabels(labels: List<String>?): List<String> = labels.orEmpty().sortedBy { Tags.fold(it) }
 
     override fun delete(ids: List<String>) {
-        scope.launch {
-            val notes = dao.getNotes(ids)
-            dao.deleteNotes(ids)
-            withContext(Dispatchers.IO) {
-                notes.forEach { n ->
-                    n.audioPath?.let { File(it).delete() }
-                    n.pcmPath?.let { File(it).delete() }
-                }
-            }
-        }
+        scope.launch { pipeline.delete(ids) }
     }
 
     // Export
@@ -414,14 +277,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun tags(): Flow<List<Tag>> =
         combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing)
 
-    override suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
-        withContext(Dispatchers.IO) { tagService.tagNote(noteId, Tags.typedWords(typed), pickedTagIds) }
-        if (mutableTagPrompt.value == noteId) mutableTagPrompt.value = null
-    }
+    override suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) = tagStep.finish(noteId, typed, pickedTagIds)
 
-    override fun dismissTagPrompt() {
-        mutableTagPrompt.value = null
-    }
+    override fun dismissTagPrompt() = tagStep.close()
 
     override fun startTagClip(): StartResult {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -536,7 +394,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         durationMs = durationMs,
         mode = NoteMode.fromId(mode),
         language = language,
-        status = NoteStatus.entries.firstOrNull { it.name.lowercase() == status } ?: NoteStatus.FAILED,
+        status = NoteStatus.entries.firstOrNull { it.id == status } ?: NoteStatus.FAILED,
         error = error,
         audioRemoved = audioRemoved,
         tags = tags,
@@ -554,11 +412,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         private const val KEY_MAX_BYTES = "max_audio_bytes"
         private const val KEY_MAX_MONTHS = "max_audio_age_months"
         private const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
-        private const val OPUS_EXTENSION = ".ogg"
         private const val CLIP_MIN_SAMPLES = AudioConfig.SAMPLE_RATE / 4
-        private const val TITLE_WORDS = 6
-        private const val TITLE_MAX_CHARS = 50
-        private const val NO_SPEECH_TITLE = "(no speech)"
 
         @Volatile
         private var instance: Engine? = null

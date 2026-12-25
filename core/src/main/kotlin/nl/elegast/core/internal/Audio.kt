@@ -9,6 +9,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
 import java.io.BufferedOutputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
@@ -60,13 +61,13 @@ internal class PcmRecorder(private val file: File) {
         val shorts = ShortArray(AudioConfig.SAMPLE_RATE / 4)
         val bytes = ByteBuffer.allocate(shorts.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         try {
-            BufferedOutputStream(file.outputStream(), 1 shl 16).use { out ->
+            PcmSink(file).use { sink ->
                 while (recording) {
                     val n = audioRecord.read(shorts, 0, shorts.size)
                     if (n < 0) throw IllegalStateException("The microphone stopped with error $n")
                     bytes.clear()
                     bytes.asShortBuffer().put(shorts, 0, n)
-                    out.write(bytes.array(), 0, n * 2)
+                    sink.write(bytes.array(), n * 2)
                     samplesWritten += n
                 }
             }
@@ -89,6 +90,15 @@ internal class PcmRecorder(private val file: File) {
         record = null
         return samplesWritten
     }
+}
+
+/** Writes the recorded PCM blocks to the file. */
+internal class PcmSink(file: File) : Closeable {
+    private val out = BufferedOutputStream(file.outputStream(), 1 shl 16)
+
+    fun write(bytes: ByteArray, length: Int) = out.write(bytes, 0, length)
+
+    override fun close() = out.close()
 }
 
 internal object AudioFiles {

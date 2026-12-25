@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import nl.elegast.core.ExportResult
 import nl.elegast.core.Note
 import nl.elegast.core.Segment
 
@@ -166,5 +167,49 @@ internal object Export {
         }
         out.append(if (notes.isEmpty()) "]\n}\n" else "\n  ]\n}\n")
         return out.toString()
+    }
+}
+
+/** A folder to export into: the system folder picker in the app, a plain folder in the tests. */
+internal interface ExportFolder {
+    /** The names of the files in the folder now, including the ones this export wrote. */
+    fun names(): Set<String>
+
+    /** The text of the file [name], or null when there is no such file. */
+    fun read(name: String): String?
+
+    /** Writes [text] to the file [name] and makes the file when it is missing. */
+    fun write(name: String, mime: String, text: String)
+
+    fun delete(name: String)
+}
+
+/** Writes the markdown file of every note and one JSON file of the export into a folder. */
+internal object ExportWriter {
+    fun export(notes: List<Note>, folder: ExportFolder, nowMillis: Long, offsetSeconds: Int): ExportResult {
+        val errors = ArrayList<String>()
+        var written = 0
+        var notesWritten = 0
+
+        fun write(name: String, mime: String, text: String): Boolean = try {
+            folder.write(name, mime, text)
+            true
+        } catch (e: Exception) {
+            errors.add("$name: ${e.message ?: e.javaClass.simpleName}")
+            false
+        }
+
+        val names = Export.fileNames(notes)
+        notes.forEachIndexed { i, note ->
+            if (write(names[i], "text/markdown", Export.markdown(note))) {
+                written++
+                notesWritten++
+            }
+        }
+        if (notes.isNotEmpty()) {
+            val jsonName = Export.freeName(Export.jsonFileName(nowMillis, offsetSeconds), folder.names())
+            if (write(jsonName, "application/json", Export.json(notes, names, nowMillis))) written++
+        }
+        return ExportResult(notesWritten, written, errors)
     }
 }

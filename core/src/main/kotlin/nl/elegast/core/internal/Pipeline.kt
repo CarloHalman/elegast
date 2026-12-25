@@ -1,0 +1,233 @@
+package nl.elegast.core.internal
+
+import java.io.File
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
+
+/** The value of [NoteStatus] in the database. */
+internal val NoteStatus.id: String get() = name.lowercase()
+
+/** Encoding and decoding of the kept audio: the system codecs in the app, a fake in the tests. */
+internal interface AudioCodec {
+    /** Compresses a 16 kHz mono PCM file to Opus in an Ogg file. */
+    fun encodeOpus(pcm: File, target: File)
+
+    /** Wraps a PCM file in a WAV header. */
+    fun writeWav(pcm: File, target: File)
+
+    /** Turns a kept audio file back into a 16 kHz mono PCM file. */
+    fun toPcm(audio: File, target: File)
+}
+
+internal object SystemAudioCodec : AudioCodec {
+    override fun encodeOpus(pcm: File, target: File) = OpusEncoder.encode(pcm, target)
+
+    override fun writeWav(pcm: File, target: File) = AudioFiles.writeWav(pcm, target)
+
+    override fun toPcm(audio: File, target: File) = AudioFiles.toPcm(audio, target)
+}
+
+/**
+ * What happens to a note between the recorder and its finished transcript, and to its audio after that: recovery after
+ * a restart, encoding, transcribing, audio retention and deleting. The engine holds the locks around these calls.
+ */
+internal class NotePipeline(
+    private val dao: NoteDao,
+    private val recordingsDir: File,
+    private val cacheDir: File,
+    private val codec: AudioCodec,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+) {
+    fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
+
+    /** Makes the note row of a new recording, before the microphone starts, and returns the file to record into. */
+    suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int): File {
+        val pcm = pcmFile(id)
+        dao.insertNote(
+            NoteEntity(
+                id = id,
+                createdAt = createdAt,
+                utcOffsetSeconds = utcOffsetSeconds,
+                durationMs = 0,
+                mode = NoteMode.QUICK.id,
+                language = null,
+                title = "",
+                audioPath = null,
+                pcmPath = pcm.path,
+                status = NoteStatus.RECORDING.id,
+                error = null,
+            ),
+        )
+        return pcm
+    }
+
+    /** Called once the recorder stopped. True when the note was kept and waits for transcription. */
+    suspend fun finishRecording(id: String, samples: Long, failure: Throwable?): Boolean {
+        return when {
+            samples == 0L -> {
+                dao.deleteNotes(listOf(id))
+                withContext(Dispatchers.IO) { pcmFile(id).delete() }
+                false
+            }
+            failure != null && samples < AudioConfig.SAMPLE_RATE -> {
+                dao.setStatus(id, NoteStatus.FAILED.id, failure.message ?: "The recording stopped")
+                false
+            }
+            else -> {
+                dao.finishRecording(id, AudioFiles.durationMs(samples), NoteStatus.PENDING.id)
+                true
+            }
+        }
+    }
+
+    /**
+     * Puts the notes that an earlier process left behind back in order: a recording that was cut off is queued, an
+     * interrupted transcription runs again. [activeId] is the note being recorded now, if any.
+     */
+    suspend fun recover(activeId: String?) {
+        for (note in dao.withStatus(listOf(NoteStatus.RECORDING.id))) {
+            val pcm = note.pcmPath?.let(::File)
+            val length = withContext(Dispatchers.IO) { pcm?.length() ?: 0L }
+            if (length > 0) {
+                dao.finishRecording(note.id, AudioFiles.durationMs(length / 2), NoteStatus.PENDING.id)
+            } else {
+                dao.setStatus(note.id, NoteStatus.FAILED.id, "The recording was lost when the app stopped")
+            }
+        }
+        dao.moveStatus(NoteStatus.TRANSCRIBING.id, NoteStatus.PENDING.id)
+    }
+
+    suspend fun needsEncoding(): Boolean = dao.needingEncoding().isNotEmpty()
+
+    suspend fun encodeAll() {
+        for (note in dao.needingEncoding()) encode(note)
+    }
+
+    /** Compresses the raw recording of a note to Opus, or wraps it as WAV when the encoder fails. */
+    suspend fun encode(note: NoteEntity) = withContext(Dispatchers.IO) {
+        val pcm = File(note.pcmPath ?: return@withContext)
+        if (!pcm.isFile) return@withContext
+        val opus = File(recordingsDir, "${note.id}.ogg")
+        val audio = try {
+            codec.encodeOpus(pcm, opus)
+            opus
+        } catch (e: Throwable) {
+            opus.delete()
+            val wav = File(recordingsDir, "${note.id}.wav")
+            try {
+                codec.writeWav(pcm, wav)
+                wav
+            } catch (e2: Throwable) {
+                wav.delete()
+                null
+            }
+        }
+        if (audio != null) dao.setAudioPath(note.id, audio.path)
+    }
+
+    suspend fun nextPending(): NoteEntity? = dao.firstWithStatus(NoteStatus.PENDING.id)
+
+    /** Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. */
+    suspend fun transcribe(note: NoteEntity, keepNoAudio: Boolean, read: suspend (File) -> TranscriptResult) {
+        dao.setStatus(note.id, NoteStatus.TRANSCRIBING.id, null)
+        var decoded: File? = null
+        try {
+            val source = note.pcmPath?.let(::File)?.takeIf { it.isFile }
+                ?: withContext(Dispatchers.IO) { decodeKeptAudio(note) }?.also { decoded = it }
+                ?: throw IllegalStateException("The audio to read is missing")
+            val result = read(source)
+            val paragraphs = splitParagraphs(result.words)
+            val segments = paragraphs.mapIndexed { i, paragraph ->
+                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = null, paragraphBreak = true, text = paragraph.text)
+            }
+            val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
+            dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)
+            deleteRawRecording(note.id, always = true)
+        } catch (e: CancellationException) {
+            dao.setStatus(note.id, NoteStatus.PENDING.id, null)
+            throw e
+        } catch (e: Throwable) {
+            dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)
+            deleteRawRecording(note.id, always = false)
+        } finally {
+            withContext(Dispatchers.IO) { decoded?.delete() }
+        }
+    }
+
+    /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
+    private fun decodeKeptAudio(note: NoteEntity): File? {
+        val audio = note.audioPath?.let(::File)?.takeIf { it.isFile } ?: return null
+        val target = File(cacheDir, "decoded-${note.id}.pcm")
+        try {
+            codec.toPcm(audio, target)
+        } catch (e: Throwable) {
+            target.delete()
+            throw e
+        }
+        return target
+    }
+
+    /**
+     * Deletes the raw recording of a note once its audio is kept. After a failed transcription this happens only for
+     * Opus, which can be decoded again for a retry.
+     */
+    private suspend fun deleteRawRecording(id: String, always: Boolean) {
+        val note = dao.getNote(id) ?: return
+        val audio = note.audioPath ?: return
+        if (!always && !audio.endsWith(OPUS_EXTENSION)) return
+        withContext(Dispatchers.IO) { note.pcmPath?.let { File(it).delete() } }
+        dao.clearPcmPath(id)
+    }
+
+    /** Puts a failed note back in the queue. True when it was failed. */
+    suspend fun retry(id: String): Boolean {
+        val note = dao.getNote(id) ?: return false
+        if (note.status != NoteStatus.FAILED.id) return false
+        dao.setStatus(id, NoteStatus.PENDING.id, null)
+        return true
+    }
+
+    /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
+    suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
+        if (maxBytes == null && maxAgeMonths == null && !keepNoAudio) return
+        val finished = NoteStatus.DONE.id
+        val notes = dao.withAudio().associateBy { it.id }
+        val files = withContext(Dispatchers.IO) {
+            notes.values.map { AudioFile(it.id, it.createdAt, File(it.audioPath!!).length(), it.status == finished) }
+        }
+        val cutoff = maxAgeMonths?.let { Retention.cutoff(now(), it, zone()) }
+        for (id in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
+            withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath!!).delete() }
+            dao.markAudioRemoved(id)
+        }
+    }
+
+    /** Deletes the notes with their text, tags and audio files. */
+    suspend fun delete(ids: List<String>) {
+        val notes = dao.getNotes(ids)
+        dao.deleteNotes(ids)
+        withContext(Dispatchers.IO) {
+            notes.forEach { n ->
+                n.audioPath?.let { File(it).delete() }
+                n.pcmPath?.let { File(it).delete() }
+            }
+        }
+    }
+
+    private fun titleFrom(paragraphs: List<Paragraph>): String {
+        val words = paragraphs.joinToString(" ") { it.text }.split(' ').filter { it.isNotEmpty() }.take(TITLE_WORDS)
+        return words.joinToString(" ").take(TITLE_MAX_CHARS).ifEmpty { NO_SPEECH_TITLE }
+    }
+
+    private companion object {
+        const val OPUS_EXTENSION = ".ogg"
+        const val TITLE_WORDS = 6
+        const val TITLE_MAX_CHARS = 50
+        const val NO_SPEECH_TITLE = "(no speech)"
+    }
+}

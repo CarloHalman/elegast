@@ -16,34 +16,30 @@ internal class SafExporter(private val context: Context) {
         if (folder == null || !folder.isDirectory || !folder.canWrite()) {
             return@withContext ExportResult(0, 0, listOf("The export folder cannot be written to"))
         }
-        val existing = folder.listFiles().mapNotNull { file -> file.name?.let { it to file } }.toMap(HashMap())
-        val errors = ArrayList<String>()
-        var written = 0
-        var notesWritten = 0
+        val now = System.currentTimeMillis()
+        ExportWriter.export(notes, SafFolder(context, folder), now, TimeZone.getDefault().getOffset(now) / 1000)
+    }
+}
 
-        fun write(name: String, mime: String, text: String): Boolean = try {
-            val target = existing[name] ?: folder.createFile(mime, name)?.also { existing[name] = it }
-                ?: throw IllegalStateException("The file could not be created")
-            val out = context.contentResolver.openOutputStream(target.uri, "wt") ?: throw IllegalStateException("The file could not be opened")
-            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-            true
-        } catch (e: Exception) {
-            errors.add("$name: ${e.message ?: e.javaClass.simpleName}")
-            false
-        }
+/** A folder from the system folder picker. */
+private class SafFolder(private val context: Context, private val folder: DocumentFile) : ExportFolder {
+    private val files = folder.listFiles().mapNotNull { file -> file.name?.let { it to file } }.toMap(HashMap())
 
-        val names = Export.fileNames(notes)
-        notes.forEachIndexed { i, note ->
-            if (write(names[i], "text/markdown", Export.markdown(note))) {
-                written++
-                notesWritten++
-            }
-        }
-        if (notes.isNotEmpty()) {
-            val now = System.currentTimeMillis()
-            val jsonName = Export.freeName(Export.jsonFileName(now, TimeZone.getDefault().getOffset(now) / 1000), existing.keys)
-            if (write(jsonName, "application/json", Export.json(notes, names, now))) written++
-        }
-        ExportResult(notesWritten, written, errors)
+    override fun names(): Set<String> = files.keys
+
+    override fun read(name: String): String? {
+        val file = files[name]?.takeIf { it.isFile } ?: return null
+        return context.contentResolver.openInputStream(file.uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    override fun write(name: String, mime: String, text: String) {
+        val target = files[name] ?: folder.createFile(mime, name)?.also { files[name] = it }
+            ?: throw IllegalStateException("The file could not be created")
+        val out = context.contentResolver.openOutputStream(target.uri, "wt") ?: throw IllegalStateException("The file could not be opened")
+        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+    }
+
+    override fun delete(name: String) {
+        files.remove(name)?.delete()
     }
 }
