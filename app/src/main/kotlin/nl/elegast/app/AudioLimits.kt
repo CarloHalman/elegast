@@ -1,5 +1,7 @@
 package nl.elegast.app
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 
 /** What the user typed in a limit field. An empty field means no limit. */
@@ -13,13 +15,16 @@ sealed interface LimitInput<out T> {
 object AudioLimits {
     const val BYTES_PER_GB = 1024L * 1024 * 1024
 
-    /** Gigabytes, a comma or a point for decimals. Empty is no limit, a negative or unreadable number is invalid. */
+    /**
+     * Gigabytes, a comma or a point for decimals, rounded to the two decimals [formatGb] shows. Empty is no limit, a
+     * negative or unreadable number is invalid.
+     */
     fun parseGb(text: String): LimitInput<Long> {
         val t = text.trim().replace(',', '.')
         if (t.isEmpty()) return LimitInput.NoLimit
-        val gb = t.toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() } ?: return LimitInput.Invalid
-        val bytes = gb * BYTES_PER_GB
-        return if (bytes >= Long.MAX_VALUE) LimitInput.Invalid else LimitInput.Value(bytes.toLong())
+        val gb = t.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }?.setScale(2, RoundingMode.HALF_UP) ?: return LimitInput.Invalid
+        val bytes = gb.multiply(BigDecimal.valueOf(BYTES_PER_GB)).setScale(0, RoundingMode.HALF_UP)
+        return if (bytes >= BigDecimal.valueOf(Long.MAX_VALUE)) LimitInput.Invalid else LimitInput.Value(bytes.toLong())
     }
 
     /** Whole months, at least 1. Empty is no limit. */

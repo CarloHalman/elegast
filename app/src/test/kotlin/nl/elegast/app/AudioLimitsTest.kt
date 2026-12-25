@@ -59,6 +59,16 @@ class AudioLimitsTest {
     }
 
     @Test
+    fun aSavedSizeReadsBackAsTheSameLimit() {
+        // The field shows the saved limit with two decimals. Read again, it must be the saved limit, or the
+        // screen offers to save a change nobody made.
+        for (typed in listOf("1.234", "0.001", "7.777", "2.5", "10")) {
+            val saved = AudioLimits.parseGb(typed).orNull()!!
+            assertEquals(typed, saved, AudioLimits.parseGb(AudioLimits.formatGb(saved)).orNull())
+        }
+    }
+
+    @Test
     fun theSummaryNamesWhatIsKept() {
         assertEquals("10 GB, 6 months", AudioLimits.summary(10 * gb, 6, false))
         assertEquals("no size limit, 1 month", AudioLimits.summary(null, 1, false))
