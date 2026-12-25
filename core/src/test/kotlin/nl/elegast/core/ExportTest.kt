@@ -39,6 +39,14 @@ class ExportTest {
     }
 
     @Test
+    fun slugKeepsLettersThatHaveNoAccent() {
+        assertEquals("strasse-ae-o-l", Export.slug("Stra\u00dfe \u00c6 \u00d8 \u0141"))
+        assertEquals("gro-ss", Export.slug("gro-\u1e9e"))
+        assertEquals("lodz-oeuvre", Export.slug("\u0141\u00f3d\u017a \u0153uvre"))
+        assertEquals("ss-o", Export.slug("\u00df/\u00f8:*?"))
+    }
+
+    @Test
     fun sameNamesGetANumber() {
         val names = Export.fileNames(listOf(note(), note(), note()))
         assertEquals(3, names.toSet().size)

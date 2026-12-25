@@ -20,9 +20,16 @@ internal object Export {
 
     fun isoWithOffset(millis: Long, offsetSeconds: Int): String = local(millis, offsetSeconds).format(isoFormat)
 
+    /** Letters that have no accent to strip and would otherwise vanish from a file name. */
+    private val plainLetters = mapOf(
+        '\u00df' to "ss", '\u00e6' to "ae", '\u0153' to "oe", '\u00f8' to "o", '\u0142' to "l",
+        '\u0111' to "d", '\u00f0' to "d", '\u00fe' to "th", '\u0131' to "i",
+    )
+
     fun slug(title: String): String {
-        val plain = Normalizer.normalize(title, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        val words = Regex("[a-z0-9]+").findAll(plain.lowercase()).map { it.value }.take(SLUG_MAX_WORDS).toList()
+        val unaccented = Normalizer.normalize(title, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+        val plain = buildString { for (c in unaccented) append(plainLetters[c] ?: c) }
+        val words = Regex("[a-z0-9]+").findAll(plain).map { it.value }.take(SLUG_MAX_WORDS).toList()
         val joined = words.joinToString("-")
         return joined.take(SLUG_MAX_CHARS).trim('-').ifEmpty { "note" }
     }
