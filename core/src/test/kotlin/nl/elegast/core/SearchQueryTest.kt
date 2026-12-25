@@ -1,5 +1,6 @@
 package nl.elegast.core
 
+import java.time.LocalDate
 import nl.elegast.core.internal.SearchQuery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,11 +40,13 @@ class SearchQueryTest {
 
     @Test
     fun filtersAddConditionsAndArguments() {
-        val built = SearchQuery.notes("hi", NoteFilter(fromMillis = 100, toMillis = 200, mode = NoteMode.MEETING))
-        assertTrue(built.sql.contains("created_at >= ?"))
-        assertTrue(built.sql.contains("created_at <= ?"))
+        val day = LocalDate.of(2026, 12, 25)
+        val built = SearchQuery.notes("hi", NoteFilter(fromDate = day, toDate = day, mode = NoteMode.MEETING))
+        assertTrue(built.sql.contains("(created_at + utc_offset_seconds * 1000) >= ?"))
+        assertTrue(built.sql.contains("(created_at + utc_offset_seconds * 1000) < ?"))
         assertTrue(built.sql.contains("mode = ?"))
-        assertEquals(listOf<Any>("\"hi*\"", 100L, 200L, "meeting"), built.args)
+        // 25 and 26 December 2026 00:00 UTC
+        assertEquals(listOf<Any>("\"hi*\"", 1_798_156_800_000L, 1_798_243_200_000L, "meeting"), built.args)
         assertTrue(built.sql.endsWith("ORDER BY created_at DESC"))
     }
 

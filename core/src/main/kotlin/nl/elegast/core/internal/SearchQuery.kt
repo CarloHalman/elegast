@@ -1,10 +1,16 @@
 package nl.elegast.core.internal
 
+import java.time.LocalDate
 import nl.elegast.core.NoteFilter
 
 internal data class BuiltQuery(val sql: String, val args: List<Any>)
 
 internal object SearchQuery {
+    /** The clock time a note was made at, as epoch milliseconds of that time in UTC. */
+    private const val LOCAL_TIME = "(created_at + utc_offset_seconds * 1000)"
+
+    private fun startOfDay(day: LocalDate): Long = day.toEpochDay() * 86_400_000L
+
     /**
      * One FTS match term per word the user typed, each matching words that start with it. A word keeps the accent marks
      * written as characters of their own. Characters with a meaning in the FTS syntax are dropped.
@@ -21,13 +27,13 @@ internal object SearchQuery {
             where.add("id IN (SELECT segments.note_id FROM segments JOIN segments_fts ON segments_fts.rowid = segments.id WHERE segments_fts MATCH ?)")
             args.add(term)
         }
-        filter.fromMillis?.let {
-            where.add("created_at >= ?")
-            args.add(it)
+        filter.fromDate?.let {
+            where.add("$LOCAL_TIME >= ?")
+            args.add(startOfDay(it))
         }
-        filter.toMillis?.let {
-            where.add("created_at <= ?")
-            args.add(it)
+        filter.toDate?.let {
+            where.add("$LOCAL_TIME < ?")
+            args.add(startOfDay(it.plusDays(1)))
         }
         filter.mode?.let {
             where.add("mode = ?")

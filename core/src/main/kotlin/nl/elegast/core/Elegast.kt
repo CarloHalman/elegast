@@ -1,6 +1,7 @@
 package nl.elegast.core
 
 import android.content.Context
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import nl.elegast.core.internal.Engine
@@ -175,12 +176,12 @@ data class Settings(
 )
 
 /**
- * Date range in epoch milliseconds, both ends inclusive and optional, an optional mode, tags (a note matches when it
- * has any of them) and an optional language.
+ * A range of days, both ends inclusive and optional, an optional mode, tags (a note matches when it has any of them) and
+ * an optional language. The day of a note is its date in the time zone it was made in, the date the screens show.
  */
 data class NoteFilter(
-    val fromMillis: Long? = null,
-    val toMillis: Long? = null,
+    val fromDate: LocalDate? = null,
+    val toDate: LocalDate? = null,
     val mode: NoteMode? = null,
     val tagIds: Set<String> = emptySet(),
     /** A language code such as `en`. */

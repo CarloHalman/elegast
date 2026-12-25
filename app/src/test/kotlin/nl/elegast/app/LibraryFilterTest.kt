@@ -24,31 +24,29 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun theDateRangeCoversWholeDaysInTheLocalZone() {
-        val core = LibraryFilter(from = LocalDate.of(2026, 12, 14), to = LocalDate.of(2026, 12, 25)).toCore(zone)
-        // 14 Dec 00:00 at +01:00 is 13 Dec 23:00 UTC
-        assertEquals(1_797_202_800_000L, core.fromMillis)
-        // 25 Dec 23:59:59.999 at +01:00
-        assertEquals(1_798_239_599_999L, core.toMillis)
+    fun theDateRangeGoesToTheCoreAsDays() {
+        val core = LibraryFilter(from = LocalDate.of(2026, 12, 14), to = LocalDate.of(2026, 12, 25)).toCore()
+        assertEquals(LocalDate.of(2026, 12, 14), core.fromDate)
+        assertEquals(LocalDate.of(2026, 12, 25), core.toDate)
     }
 
     @Test
     fun openEndedRangesStayOpen() {
-        val core = LibraryFilter(from = LocalDate.of(2026, 12, 14)).toCore(zone)
-        assertNull(core.toMillis)
-        assertNull(LibraryFilter().toCore(zone).fromMillis)
+        val core = LibraryFilter(from = LocalDate.of(2026, 12, 14)).toCore()
+        assertNull(core.toDate)
+        assertNull(LibraryFilter().toCore().fromDate)
     }
 
     @Test
     fun tagsAndModeGoToTheCore() {
-        val core = LibraryFilter(tagIds = setOf("x"), mode = NoteMode.MEETING).toCore(zone)
+        val core = LibraryFilter(tagIds = setOf("x"), mode = NoteMode.MEETING).toCore()
         assertEquals(setOf("x"), core.tagIds)
         assertEquals(NoteMode.MEETING, core.mode)
     }
 
     @Test
     fun languageGoesToTheCore() {
-        assertEquals("nl", LibraryFilter(language = "nl").toCore(zone).language)
+        assertEquals("nl", LibraryFilter(language = "nl").toCore().language)
     }
 
     @Test

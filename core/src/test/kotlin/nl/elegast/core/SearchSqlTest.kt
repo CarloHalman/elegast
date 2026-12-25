@@ -3,6 +3,7 @@ package nl.elegast.core
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
+import java.time.LocalDate
 import nl.elegast.core.internal.SearchQuery
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,6 +68,31 @@ class SearchSqlTest {
         assertEquals(listOf("a"), search("na\u00efef"))
         // The same word with the mark as its own character, as some keyboards and pasted text give it.
         assertEquals(listOf("a"), search("nai\u0308ef"))
+    }
+
+    @Test
+    fun aDayHoldsTheNotesMadeOnItWhereverThePhoneIsNow() {
+        val hour = 3_600_000L
+        // 25 December 2026 00:00 UTC
+        val christmas = 1_798_156_800_000L
+        note("just-after-midnight-in-amsterdam", createdAt = christmas - hour / 2, offsetSeconds = 3600)
+        note("late-evening-in-london", createdAt = christmas + 23 * hour + hour / 2, offsetSeconds = 0)
+        note("next-morning-in-amsterdam", createdAt = christmas + 23 * hour + hour / 2, offsetSeconds = 3600)
+        note("evening-before-in-new-york", createdAt = christmas + 2 * hour, offsetSeconds = -5 * 3600)
+
+        val day = LocalDate.of(2026, 12, 25)
+        assertEquals(
+            setOf("just-after-midnight-in-amsterdam", "late-evening-in-london"),
+            search("", NoteFilter(fromDate = day, toDate = day)).toSet(),
+        )
+        assertEquals(
+            setOf("evening-before-in-new-york"),
+            search("", NoteFilter(toDate = day.minusDays(1))).toSet(),
+        )
+        assertEquals(
+            setOf("next-morning-in-amsterdam"),
+            search("", NoteFilter(fromDate = day.plusDays(1))).toSet(),
+        )
     }
 
     @Test

@@ -72,7 +72,6 @@ private enum class FilterPage { MAIN, MODE, TAGS, LANGUAGE }
 fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit, onExport: (List<String>?) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val zone = remember { ZoneId.systemDefault() }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(LibraryFilter()) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -81,7 +80,7 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
     var confirmDelete by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     val allTags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val coreFilter: NoteFilter = remember(filter) { filter.toCore(zone) }
+    val coreFilter: NoteFilter = remember(filter) { filter.toCore() }
     val notes by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle(emptyList())
     val languages by remember { elegast.languages() }.collectAsStateWithLifecycle(emptyList())
     val selecting = selected.isNotEmpty()

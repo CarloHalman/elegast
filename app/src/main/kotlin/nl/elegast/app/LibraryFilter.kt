@@ -22,9 +22,9 @@ data class LibraryFilter(
     val activeCount: Int
         get() = listOf(tagIds.isNotEmpty(), from != null || to != null, mode != null, language != null).count { it }
 
-    fun toCore(zone: ZoneId): NoteFilter = NoteFilter(
-        fromMillis = from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(),
-        toMillis = to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()?.minus(1),
+    fun toCore(): NoteFilter = NoteFilter(
+        fromDate = from,
+        toDate = to,
         mode = mode,
         tagIds = tagIds,
         language = language,
