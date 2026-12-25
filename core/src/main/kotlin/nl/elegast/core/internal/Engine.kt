@@ -130,12 +130,18 @@ internal class Engine private constructor(private val context: Context) : Elegas
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return StartResult.NEEDS_MICROPHONE_PERMISSION
         }
-        synchronized(this) {
+        val clip = synchronized(this) {
             if (mutableRecording.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableRecording.value = RecordingState.Starting
             tagStep.close()
             stopRequested = false
             tagAfterStop = false
+            clipRecorder.also { clipRecorder = null }
+        }
+        // A tag voice clip lets go of the microphone before the recording takes it.
+        clip?.let {
+            it.stop()
+            clipFile.delete()
         }
         return try {
             ContextCompat.startForegroundService(context, RecordingService.recordIntent(context))
