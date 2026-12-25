@@ -10,6 +10,7 @@ Private Android dictation app. Quick notes are recorded, transcribed on the phon
 - No Google Play services, Firebase, ML Kit, Google speech APIs or analytics. The only network use is the model download.
 - The speech engine (sherpa-onnx) is fetched at build time by the `fetchSherpa` task in `core/build.gradle.kts`, pinned by SHA-256. No binary goes into the repository.
 - The model is not in the APK. It is downloaded once into the app's no backup storage. The weights file must stay next to the encoder file.
+- The default model archive is pinned by size and SHA-256 in `ModelArchive.PINS`: a new default address needs a new pin. Every archive, also a custom or imported one, is held to `UnpackLimits`.
 - The voice detector needs blocks of exactly 512 samples. Bigger blocks make it miss pauses.
 - The widget opens a transparent activity that starts or stops the recording. Keep it: it also asks for the microphone permission and, after a stop, hosts the tag sheet (it closes when `tagPrompt` is empty and the recording is idle).
 - Meeting mode is not built. `mode` and a nullable `speaker` per line are in the data, and `Diarizer` is an interface without an implementation.

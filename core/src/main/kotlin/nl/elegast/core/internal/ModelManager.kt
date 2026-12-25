@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
@@ -41,11 +43,12 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     fun download(url: String) = start(ModelState.Downloading(0, 0)) {
         val archive = fetch(url)
         try {
+            ModelArchive.PINS[url]?.let { ModelArchive.verify(archive, it) }
             archive.inputStream().use { unpack(it, archive.length()) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
-            // A broken archive would otherwise be resumed and fail again at every try.
+            // A broken or wrong archive would otherwise be resumed and fail again at every try.
             archive.delete()
             throw e
         }
@@ -174,6 +177,9 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     }
 }
 
+/** The known size and SHA-256 of a model archive, checked before it is unpacked. */
+internal class ArchivePin(val bytes: Long, val sha256: String)
+
 /**
  * How much an archive may unpack. Twice the real model is plenty; the limits and the free space that must stay keep a
  * hostile archive from filling the storage, which would cut the next recording short.
@@ -186,6 +192,27 @@ internal class UnpackLimits(
 
 /** Checks, unpacks and puts in place a model archive. */
 internal object ModelArchive {
+    /** A custom address or an imported file has no known hash: it is only held to the [UnpackLimits]. */
+    val PINS = mapOf(
+        Elegast.DEFAULT_MODEL_URL to ArchivePin(488_140_948, "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d"),
+    )
+
+    /** Refuses a file whose size or SHA-256 differs from [pin]. */
+    fun verify(file: File, pin: ArchivePin) {
+        if (file.length() != pin.bytes) throw IOException("The download has ${file.length()} bytes instead of ${pin.bytes}")
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        if (hex != pin.sha256) throw IOException("The download is not the expected model archive")
+    }
+
     /**
      * Writes the files the recogniser needs from a tar.bz2 archive into [staging], under their own name only, so no
      * entry can write outside it. [freeBytes] is the free space on the storage.
