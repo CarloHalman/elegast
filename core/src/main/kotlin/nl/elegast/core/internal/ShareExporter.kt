@@ -72,7 +72,8 @@ internal class ShareExporter(private val context: Context) {
     }
 
     companion object {
-        private const val FOLDER = "share"
+        /** The folder in the cache that holds the last shared file. */
+        const val FOLDER = "share"
 
         fun authority(context: Context): String = context.packageName + ".elegast.share"
     }

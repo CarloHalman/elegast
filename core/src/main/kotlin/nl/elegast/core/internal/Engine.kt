@@ -113,6 +113,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     val hostStatus: Flow<HostStatus> = combine(mutableRecording, dao.observeQueueSize(), models.state, ::HostStatus)
 
     init {
+        // A voice clip an earlier process left behind holds speech.
+        clipFile.delete()
         AudioCleanupWorker.schedule(context)
         scope.launch {
             recoverAfterRestart()

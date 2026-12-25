@@ -1,5 +1,6 @@
 package nl.elegast.core
 
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,5 +45,16 @@ class RecoveryTest {
         f.pipeline.recover(activeId = null)
 
         assertEquals("pending", f.status("n1"))
+    }
+
+    @Test
+    fun theStartClearsDecodedAudioAndTheLastSharedFile() = runBlocking {
+        File(f.cache, "decoded-n1.pcm").writeBytes(ByteArray(100))
+        File(f.cache, "share").mkdirs()
+        File(f.cache, "share/notes.zip").writeBytes(ByteArray(100))
+
+        f.pipeline.recover(activeId = null)
+
+        assertEquals(emptyList<String>(), f.cache.list()!!.toList())
     }
 }

@@ -101,7 +101,10 @@ internal class NotePipeline(
      * audio file never has its final name, so it is removed.
      */
     suspend fun recover(activeId: String?) {
-        withContext(Dispatchers.IO) { recordingsDir.listFiles()?.filter { it.name.endsWith(PART_EXTENSION) }?.forEach { it.delete() } }
+        withContext(Dispatchers.IO) {
+            recordingsDir.listFiles()?.filter { it.name.endsWith(PART_EXTENSION) }?.forEach { it.delete() }
+            clearPrivateCache()
+        }
         for (note in dao.withStatus(listOf(NoteStatus.RECORDING.id))) {
             if (note.id == activeId) continue
             val pcm = note.pcmPath?.let(::File) ?: pcmFile(note.id)
@@ -242,7 +245,7 @@ internal class NotePipeline(
     }
 
     /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
-    private fun decodedFile(id: String) = File(cacheDir, "decoded-$id.pcm")
+    private fun decodedFile(id: String) = File(cacheDir, "$DECODED_PREFIX$id.pcm")
 
     private fun decodeKeptAudio(note: NoteEntity): File? {
         val audio = note.audioPath?.let(::File)?.takeIf { it.isFile } ?: return null
@@ -291,7 +294,7 @@ internal class NotePipeline(
     /**
      * Deletes the notes with their text, tags and every file of theirs: the files the row names, and any other file of
      * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
-     * at the next start.
+     * at the next start. The last shared file goes too, as it may hold their text.
      */
     suspend fun delete(ids: List<String>) {
         val notes = dao.getNotes(ids)
@@ -304,7 +307,14 @@ internal class NotePipeline(
             val gone = ids.toSet()
             recordingsDir.listFiles()?.filter { it.name.substringBefore('.') in gone }?.forEach { it.delete() }
             ids.forEach { decodedFile(it).delete() }
+            File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
         }
+    }
+
+    /** Removes what an earlier process left in the cache: decoded audio and the last shared file, which hold note content. */
+    private fun clearPrivateCache() {
+        cacheDir.listFiles()?.filter { it.name.startsWith(DECODED_PREFIX) }?.forEach { it.delete() }
+        File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
     }
 
     private fun titleFrom(paragraphs: List<Paragraph>): String {
@@ -315,6 +325,7 @@ internal class NotePipeline(
     private companion object {
         const val MAX_CUT_OFF_ATTEMPTS = 2
         const val PART_EXTENSION = ".part"
+        const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         const val WAV_HEADER_BYTES = 44L
         val OGG_MARK = "OggS".toByteArray()
