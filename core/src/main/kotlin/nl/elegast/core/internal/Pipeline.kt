@@ -206,13 +206,12 @@ internal class NotePipeline(
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)
-            deleteRawRecording(note.id, always = true)
+            dropRawRecording(note.id)
         } catch (e: CancellationException) {
             dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             throw e
         } catch (e: Throwable) {
             dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)
-            deleteRawRecording(note.id, always = false)
         } finally {
             withContext(Dispatchers.IO) { decoded?.delete() }
         }
@@ -232,13 +231,12 @@ internal class NotePipeline(
     }
 
     /**
-     * Deletes the raw recording of a note once its audio is kept. After a failed transcription this happens only for
-     * Opus, which can be decoded again for a retry.
+     * Deletes the raw recording of a transcribed note once its audio is kept. A failed note keeps it: a retry reads it,
+     * and the kept audio alone may be a file the decoder cannot read.
      */
-    private suspend fun deleteRawRecording(id: String, always: Boolean) {
+    private suspend fun dropRawRecording(id: String) {
         val note = dao.getNote(id) ?: return
-        val audio = note.audioPath ?: return
-        if (!always && !audio.endsWith(OPUS_EXTENSION)) return
+        if (note.audioPath == null) return
         withContext(Dispatchers.IO) { note.pcmPath?.let { File(it).delete() } }
         dao.clearPcmPath(id)
     }
@@ -287,7 +285,6 @@ internal class NotePipeline(
         const val PART_EXTENSION = ".part"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         const val WAV_HEADER_BYTES = 44L
-        const val OPUS_EXTENSION = ".ogg"
         const val TITLE_WORDS = 6
         const val TITLE_MAX_CHARS = 50
         const val NO_SPEECH_TITLE = "(no speech)"
