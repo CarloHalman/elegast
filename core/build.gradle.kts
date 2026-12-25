@@ -9,7 +9,7 @@ plugins {
 
 // The sherpa-onnx Android archive holds the speech engine: Kotlin classes and native libraries. It is fetched at build
 // time, checked against its SHA-256 and kept in the Gradle user home, so no binary sits in the repository. Only the
-// phone type (arm64-v8a) is taken. Add more in the Gradle property voiceNotesAbis, for example "arm64-v8a,x86_64" for
+// phone type (arm64-v8a) is taken. Add more in the Gradle property elegastAbis, for example "arm64-v8a,x86_64" for
 // an emulator.
 abstract class FetchSherpa : DefaultTask() {
     @get:Input
@@ -68,7 +68,7 @@ abstract class FetchSherpa : DefaultTask() {
     }
 }
 
-val abiList = (providers.gradleProperty("voiceNotesAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() }
+val abiList = (providers.gradleProperty("elegastAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() }
 
 val fetchSherpa = tasks.register<FetchSherpa>("fetchSherpa") {
     abis.set(abiList)
@@ -82,7 +82,7 @@ androidComponents {
 }
 
 android {
-    namespace = "nl.voicenotes.core"
+    namespace = "nl.elegast.core"
     compileSdk = 36
     defaultConfig {
         minSdk = 29

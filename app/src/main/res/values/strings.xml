@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Voice notes</string>
+    <string name="app_name">Elegast</string>
     <string name="widget_description">Tap to start a quick note, tap again to stop.</string>
     <string name="widget_idle">Tap to record</string>
     <string name="widget_recording">Recording, tap to stop</string>

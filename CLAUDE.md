@@ -1,11 +1,11 @@
-# voice-notes
+# elegast
 
 Private Android dictation app. Quick notes are recorded, transcribed on the phone and exported as markdown.
 
 ## Rules that are easy to break
 
 - Two modules. `:core` (Android library) holds recording, transcription, storage, search, export and model handling. `:app` holds the screens and the widget.
-- `:app` only uses the public API in `core/src/main/kotlin/nl/voicenotes/core/` (`VoiceNotes` and its data classes). Never import from `nl.voicenotes.core.internal`. Anything the screens need goes into the API first.
+- `:app` only uses the public API in `core/src/main/kotlin/nl/elegast/core/` (`Elegast` and its data classes). Never import from `nl.elegast.core.internal`. Anything the screens need goes into the API first.
 - `:app` stays thin and plain. A new design replaces it later, so do not put logic there.
 - No Google Play services, Firebase, ML Kit, Google speech APIs or analytics. The only network use is the model download.
 - The speech engine (sherpa-onnx) is fetched at build time by the `fetchSherpa` task in `core/build.gradle.kts`, pinned by SHA-256. No binary goes into the repository.

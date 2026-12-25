@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-    namespace = "nl.voicenotes.app"
+    namespace = "nl.elegast.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "nl.voicenotes.app"
+        applicationId = "nl.elegast.app"
         minSdk = 29
         targetSdk = 36
         versionCode = 2
         versionName = "0.2.0"
         // Same property as in :core. The default is the phone type only.
-        ndk { abiFilters += (providers.gradleProperty("voiceNotesAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() } }
+        ndk { abiFilters += (providers.gradleProperty("elegastAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() } }
     }
     buildFeatures {
         compose = true

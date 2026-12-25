@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "voice-notes"
+rootProject.name = "elegast"
 
 include(":app")
 include(":core")

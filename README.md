@@ -1,4 +1,4 @@
-# Voice notes
+# Elegast
 
 A private Android app for dictation. You tap to record, tap again to stop, and the phone turns the speech into text by itself. Nothing leaves the phone, except the one download of the speech model.
 
@@ -47,11 +47,11 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 
 - Model address: Settings, default is the official sherpa-onnx release archive.
 - Export folder: Settings, chosen with the system folder picker.
-- `voiceNotesAbis`: Gradle property, default `arm64-v8a`. Use `arm64-v8a,x86_64` to also run on an x86_64 emulator.
+- `elegastAbis`: Gradle property, default `arm64-v8a`. Use `arm64-v8a,x86_64` to also run on an x86_64 emulator.
 
 ## Layout
 
-- `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `VoiceNotes` interface.
+- `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `Elegast` interface.
 - `app`: the screens and the widget. It only uses the `core` API.
 
 ## Tests
