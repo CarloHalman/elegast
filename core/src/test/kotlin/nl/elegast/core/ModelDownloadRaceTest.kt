@@ -174,7 +174,7 @@ class ModelDownloadRaceTest {
                 out.write(body)
                 out.flush()
             } catch (e: IOException) {
-                // The client went away.
+                println("test server: the client went away: ${e.message}")
             }
         }
 
