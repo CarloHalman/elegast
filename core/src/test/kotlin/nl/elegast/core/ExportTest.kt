@@ -117,6 +117,18 @@ class ExportTest {
     }
 
     @Test
+    fun yamlQuotesTagsThatWouldReadAsADateANumberOrYesNo() {
+        assertEquals("\"2026-12-25\"", Export.yamlScalar("2026-12-25"))
+        assertEquals("\"0x1f\"", Export.yamlScalar("0x1f"))
+        assertEquals("\"0b101\"", Export.yamlScalar("0b101"))
+        assertEquals("\"1_000\"", Export.yamlScalar("1_000"))
+        assertEquals("\"y\"", Export.yamlScalar("y"))
+        assertEquals("\"N\"", Export.yamlScalar("N"))
+        assertEquals("work", Export.yamlScalar("work"))
+        assertEquals("3f2a9c1e-0000-4000-8000-000000000001", Export.yamlScalar("3f2a9c1e-0000-4000-8000-000000000001"))
+    }
+
+    @Test
     fun jsonStringsAreEscaped() {
         assertEquals("\"a\\\"b\\\\c\\nd\\te\"", Export.jsonString("a\"b\\c\nd\te"))
         assertEquals("\"\\u0001\"", Export.jsonString("\u0001"))

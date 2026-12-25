@@ -59,12 +59,15 @@ internal object Export {
     private fun seconds(ms: Long): String = "%.1f".format(Locale.ROOT, ms / 1000.0)
 
     private val yamlPlain = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
-    private val yamlReserved = setOf("null", "true", "false", "yes", "no", "on", "off", "~")
+    private val yamlReserved = setOf("null", "true", "false", "yes", "no", "y", "n", "on", "off", "~")
+
+    /** What a YAML reader takes for a number or a date: decimal, hex, octal and binary numbers, and `2026-12-25`. */
+    private val yamlNumberOrDate = Regex("[0-9][0-9_]*(\\.[0-9_]*)?([eE][-+]?[0-9]+)?|0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}")
 
     /** A YAML scalar: plain when that is safe, else in double quotes. */
     fun yamlScalar(value: String?): String {
         if (value == null) return "null"
-        if (yamlPlain.matches(value) && value.lowercase() !in yamlReserved && value.toDoubleOrNull() == null) return value
+        if (yamlPlain.matches(value) && value.lowercase() !in yamlReserved && !yamlNumberOrDate.matches(value) && value.toDoubleOrNull() == null) return value
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
     }
 
