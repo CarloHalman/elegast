@@ -50,12 +50,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
-import nl.elegast.app.ui.Divider
 import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
@@ -68,7 +68,7 @@ private enum class Speaking { IDLE, RECORDING, READING }
  * then saves whatever was typed or ticked. The record button starts the next note and saves what was entered first.
  */
 @Composable
-fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, onRecordToggle: (Boolean) -> Unit) {
+fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, onRecordToggle: (Boolean) -> Boolean) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
@@ -230,9 +230,10 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
         RecordSplitButton(recording, { recording ->
             // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
             // and the note starts at once while this screen is still visible.
-            val result = session.take()
-            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
-            onRecordToggle(recording)
+            if (onRecordToggle(recording)) {
+                val result = session.take()
+                if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+            }
         })
     }
 }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,15 +109,18 @@ fun missingRecordPermissions(sdk: Int, granted: (String) -> Boolean): List<Strin
 /**
  * Starts or stops a note. It asks for the missing permissions in one request, as Android drops a second request made
  * while the first is shown. Without the microphone the note starts once it is granted. Stopping opens the tag step.
+ * A second tap right after the first does nothing, and then the toggle gives false.
  */
 @Composable
-fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
+fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Boolean {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.RECORD_AUDIO] == true) startQuickNote(context, elegast)
     }
+    val guard = remember { TapGuard() }
     return remember(elegast) {
-        { recording: Boolean ->
+        toggle@{ recording: Boolean ->
+            if (!guard.accept(SystemClock.uptimeMillis())) return@toggle false
             if (recording) {
                 elegast.stop(withTagStep = true)
             } else {
@@ -126,6 +130,7 @@ fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
                 if (missing.isNotEmpty()) ask.launch(missing.toTypedArray())
                 if (Manifest.permission.RECORD_AUDIO !in missing) startQuickNote(context, elegast)
             }
+            true
         }
     }
 }
@@ -154,7 +159,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
-                RecordSplitButton(recording, toggle)
+                RecordSplitButton(recording, { val _ = toggle(it) })
             }
         }
     }
