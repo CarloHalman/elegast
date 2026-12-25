@@ -1,0 +1,147 @@
+package nl.elegast.app.screens
+
+import nl.elegast.app.*
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.Note
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
+import nl.elegast.core.Segment
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NoteScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeElegast()
+    private var backs = 0
+    private val exported = mutableListOf<List<String>>()
+
+    private fun show(id: String = "n1") {
+        rule.setScreen { NoteScreen(fake, id, onBack = { backs++ }, onExport = { exported += it }) }
+        rule.waitForIdle()
+    }
+
+    @Test fun showsTitleFactsTagsAndText() {
+        fake.setNotes(testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home", "urgent"), language = "nl"))
+        show()
+        rule.onAllNodesWithText("Call the plumber").assertCountEquals(1)
+        rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
+        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText("urgent").assertIsDisplayed()
+        rule.onNodeWithText("Nederlands").assertIsDisplayed()
+        rule.onNodeWithText("Quick").assertIsDisplayed()
+        rule.onNodeWithText("00:12").assertIsDisplayed()
+    }
+
+    @Test fun anUnknownNoteShowsOnlyTheBarWithDisabledActions() {
+        show("missing")
+        rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Export this note").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Delete this note").assertIsNotEnabled()
+    }
+
+    @Test fun paragraphsShowTheirTimeAndSpeaker() {
+        val two = Note(
+            testNote("n1", "Two parts", durationMs = 3_700_000).summary,
+            listOf(Segment(0, 0, 5_000, "Anna", "First part"), Segment(1, 65_000, 70_000, null, "Second part")),
+        )
+        fake.setNotes(two)
+        show()
+        rule.onNodeWithText("First part").assertIsDisplayed()
+        rule.onNodeWithText("Second part").assertIsDisplayed()
+        rule.onNodeWithText("Anna").assertIsDisplayed()
+        // The note is over an hour long, so the times carry an hour.
+        rule.onNodeWithText("0:00:00").assertIsDisplayed()
+    }
+
+    @Test fun statesWithoutTextExplainThemselves() {
+        fake.setNotes(
+            testNote("done", "Silent", NoteStatus.DONE, text = ""),
+            testNote("fail", "Broken", NoteStatus.FAILED, text = "", error = "No model"),
+            testNote("wait", "Waiting", NoteStatus.TRANSCRIBING, text = ""),
+        )
+        show("done")
+        rule.onNodeWithText("No words were heard in this note.").assertIsDisplayed()
+    }
+
+    @Test fun aFailedNoteCanBeRetried() {
+        fake.setNotes(testNote("fail", "Broken", NoteStatus.FAILED, text = "", error = "No model"))
+        show("fail")
+        rule.onNodeWithText("No model").assertIsDisplayed()
+        rule.onNodeWithText("This note could not be transcribed. The recording is kept. Use the retry button.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Try the transcription again").performClick()
+        assertEquals(listOf("fail"), fake.retried)
+    }
+
+    @Test fun aNoteInTheQueueSaysTheWordsComeLater() {
+        fake.setNotes(testNote("wait", "Waiting", NoteStatus.TRANSCRIBING, text = ""))
+        show("wait")
+        rule.onNodeWithText("The words will appear here when the transcription is done.").assertIsDisplayed()
+        rule.onNodeWithText("transcribing").assertIsDisplayed()
+    }
+
+    @Test fun meetingNoteShowsItsMode() {
+        fake.setNotes(testNote("m", "Standup", mode = NoteMode.MEETING))
+        show("m")
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
+    }
+
+    @Test fun exportSendsTheNoteId() {
+        fake.setNotes(testNote("n1", "Note"))
+        show()
+        rule.onNodeWithContentDescription("Export this note").performClick()
+        assertEquals(listOf(listOf("n1")), exported)
+    }
+
+    @Test fun deleteAsksFirstAndThenGoesBack() {
+        fake.setNotes(testNote("n1", "Note"))
+        show()
+        rule.onNodeWithContentDescription("Delete this note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete this note?").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<List<String>>(), fake.deleted)
+        assertEquals(0, backs)
+        rule.onNodeWithContentDescription("Delete this note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("n1")), fake.deleted)
+        assertEquals(1, backs)
+    }
+
+    @Test fun aNoteDeletedWhileOpenDoesNotCrash() {
+        fake.setNotes(testNote("n1", "Note"))
+        show()
+        fake.delete(listOf("n1"))
+        rule.waitForIdle()
+        rule.onNodeWithText("Note").assertIsDisplayed()
+    }
+
+    @Test fun aVeryLongTitleAndTagStayInside() {
+        val long = "word".repeat(300)
+        fake.setNotes(testNote("n1", long, tags = listOf(long)))
+        show()
+        rule.onNodeWithContentDescription("Back").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Delete this note").assertIsDisplayed()
+    }
+
+    @Test fun backArrowGoesBack() {
+        fake.setNotes(testNote("n1", "Note"))
+        show()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+    }
+}

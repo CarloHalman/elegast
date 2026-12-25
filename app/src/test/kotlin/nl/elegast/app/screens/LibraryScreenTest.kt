@@ -1,0 +1,302 @@
+package nl.elegast.app.screens
+
+import nl.elegast.app.*
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.NoteMode
+import nl.elegast.core.NoteStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LibraryScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeElegast()
+    private var backs = 0
+    private val opened = mutableListOf<String>()
+    private val exported = mutableListOf<List<String>?>()
+
+    private val plumber = testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home"), createdAtMillis = 1_700_000_300_000L)
+    private val meeting = testNote("n2", "Budget review", text = "The budget is fine", mode = NoteMode.MEETING, language = "nl", tags = listOf("work"), createdAtMillis = 1_700_000_200_000L)
+    private val failed = testNote("n3", "Broken note", NoteStatus.FAILED, text = "", error = "The model is missing", createdAtMillis = 1_700_000_100_000L)
+
+    private fun show() {
+        rule.setScreen {
+            LibraryScreen(fake, onBack = { backs++ }, onOpen = { opened += it }, onExport = { exported += it })
+        }
+        rule.waitForIdle()
+    }
+
+    private fun search(text: String) {
+        rule.onNode(hasSetTextAction()).performTextInput(text)
+        rule.waitForIdle()
+    }
+
+    @Test fun emptyLibraryTellsThereAreNoNotes() {
+        show()
+        rule.onNodeWithText("No notes yet.").assertIsDisplayed()
+    }
+
+    @Test fun notesAreListedWithTheirFacts() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").assertIsDisplayed()
+        rule.onNodeWithText("Budget review").assertIsDisplayed()
+        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText("NL").assertIsDisplayed()
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
+        rule.onAllNodesWithText("00:12").assertCountEquals(2)
+    }
+
+    @Test fun noteStatesGetTheirLabels() {
+        fake.setNotes(
+            testNote("a", "", NoteStatus.DONE, text = ""),
+            testNote("b", "", NoteStatus.PENDING, text = ""),
+            testNote("c", "Audio gone", audioRemoved = true),
+            testNote("d", "", NoteStatus.RECORDING, text = ""),
+        )
+        show()
+        rule.onNodeWithText("(no words)").assertIsDisplayed()
+        rule.onNodeWithText("(not transcribed yet)").assertIsDisplayed()
+        rule.onNodeWithText("(recording)").assertIsDisplayed()
+        rule.onNodeWithText("waiting to be transcribed").assertIsDisplayed()
+        rule.onNodeWithText("audio deleted").assertIsDisplayed()
+    }
+
+    @Test fun failedNoteShowsItsErrorAndCanBeRetried() {
+        fake.setNotes(failed)
+        show()
+        rule.onNodeWithText("The model is missing").assertIsDisplayed()
+        rule.onNodeWithText("failed").assertIsDisplayed()
+        rule.onNodeWithText("Retry").performClick()
+        assertEquals(listOf("n3"), fake.retried)
+    }
+
+    @Test fun tappingANoteOpensIt() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Budget review").performClick()
+        assertEquals(listOf("n2"), opened)
+    }
+
+    @Test fun backArrowGoesBack() {
+        show()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test fun searchPassesTheQueryAndNarrowsTheList() {
+        fake.setNotes(plumber, meeting)
+        show()
+        search("plumber")
+        assertEquals("plumber", fake.noteQueries.last().first)
+        rule.onNodeWithText("Call the plumber").assertIsDisplayed()
+        rule.onAllNodesWithText("Budget review").assertCountEquals(0)
+    }
+
+    @Test fun searchWithoutAMatchSaysSo() {
+        fake.setNotes(plumber)
+        show()
+        search("zebra")
+        rule.onNodeWithText("No notes match.").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).performTextClearance()
+        rule.waitForIdle()
+        rule.onNodeWithText("Call the plumber").assertIsDisplayed()
+        assertEquals("", fake.noteQueries.last().first)
+    }
+
+    @Test fun searchTakesQuotesSymbolsAndEmojiAsPlainText() {
+        val emoji = testNote("e", "Idea", text = "Great idea \uD83D\uDE00 with \"quotes\" and 100% of it")
+        fake.setNotes(plumber, emoji)
+        show()
+        val queries = listOf("\"quotes\"", "'", "\"", "100%", "_", "\\", "*", "a\" OR \"b", "(", "[", "%00", "\uD83D\uDE00", "\uD83C\uDF99\uFE0F", "<b>x</b>", "'; DROP TABLE notes; --", "\u202Eabc")
+        for (q in queries) {
+            search(q)
+            assertEquals("the query reaches the core as typed", q, fake.noteQueries.last().first)
+            rule.onNode(hasSetTextAction()).performTextClearance()
+            rule.waitForIdle()
+        }
+        search("\"quotes\"")
+        rule.onNodeWithText("Idea").assertIsDisplayed()
+        rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
+        rule.onNode(hasSetTextAction()).performTextClearance()
+        search("\uD83D\uDE00")
+        rule.onNodeWithText("Idea").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).performTextClearance()
+        search("\uD83C\uDF99\uFE0F")
+        rule.onNodeWithText("No notes match.").assertIsDisplayed()
+    }
+
+    @Test fun veryLongSearchTextIsKept() {
+        fake.setNotes(plumber)
+        show()
+        val long = "word ".repeat(2000)
+        search(long)
+        assertEquals(long, fake.noteQueries.last().first)
+        rule.onNodeWithText("No notes match.").assertIsDisplayed()
+    }
+
+    private fun openFilter() {
+        rule.onNodeWithContentDescription("Filter notes").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun modeFilterNarrowsTheListAndShowsABadge() {
+        fake.setNotes(plumber, meeting)
+        fake.setTags(testTag("t1", "home"), testTag("t2", "work"))
+        show()
+        openFilter()
+        rule.menuItem("Mode").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Meeting").assertIsDisplayed()
+        rule.menuItem("Meeting").performClick()
+        rule.waitForIdle()
+        assertEquals(NoteMode.MEETING, fake.noteQueries.last().second.mode)
+        rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
+        rule.onNodeWithText("Budget review").assertIsDisplayed()
+        rule.onNodeWithText("1").assertIsDisplayed()
+    }
+
+    @Test fun tagAndLanguageFiltersCombine() {
+        fake.setNotes(plumber, meeting)
+        fake.setTags(testTag("t1", "home"), testTag("t2", "work"))
+        show()
+        openFilter()
+        rule.menuItem("Tags").performClick()
+        rule.waitForIdle()
+        rule.menuItem("work").performClick()
+        rule.waitForIdle()
+        assertEquals(setOf("t2"), fake.noteQueries.last().second.tagIds)
+        // A tag stays ticked, the menu stays on its page, so a second tag can be added.
+        rule.menuItem("home").performClick()
+        rule.waitForIdle()
+        assertEquals(setOf("t1", "t2"), fake.noteQueries.last().second.tagIds)
+        rule.menuItem("Filter").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Language").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Nederlands").performClick()
+        rule.waitForIdle()
+        assertEquals("nl", fake.noteQueries.last().second.language)
+        rule.onNodeWithText("2").assertIsDisplayed()
+        rule.onNodeWithText("Budget review").assertIsDisplayed()
+        rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
+    }
+
+    @Test fun clearFiltersRestoresTheList() {
+        fake.setNotes(plumber, meeting)
+        show()
+        openFilter()
+        rule.menuItem("Mode").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Quick").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Budget review").assertCountEquals(0)
+        openFilter()
+        rule.menuItem("Clear filters").performClick()
+        rule.waitForIdle()
+        assertEquals(null, fake.noteQueries.last().second.mode)
+        rule.onNodeWithText("Budget review").assertIsDisplayed()
+    }
+
+    @Test fun filterWithoutMatchSaysSoAndNoTagsYetIsShown() {
+        fake.setNotes(plumber)
+        show()
+        openFilter()
+        rule.menuItem("Tags").performClick()
+        rule.waitForIdle()
+        rule.menuItem("No tags yet").assertIsDisplayed()
+        rule.menuItem("Filter").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Mode").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Meeting").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("No notes match.").assertIsDisplayed()
+    }
+
+    @Test fun dateDialogOpensAndCancels() {
+        fake.setNotes(plumber)
+        show()
+        openFilter()
+        rule.menuItem("Date").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Date range").assertIsDisplayed()
+        rule.onNodeWithText("Start date").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Date range").assertCountEquals(0)
+        assertTrue(fake.noteQueries.last().second.fromDate == null)
+    }
+
+    @Test fun longPressSelectsAndExportsAndDeletes() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("1 selected").assertIsDisplayed()
+        rule.onNodeWithText("Budget review").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2 selected").assertIsDisplayed()
+        assertTrue("a tap while selecting does not open the note", opened.isEmpty())
+        rule.onNodeWithContentDescription("Export selected notes").performClick()
+        assertEquals(listOf(listOf("n1", "n2")), exported)
+        rule.onNodeWithContentDescription("Delete selected notes").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete 2 notes?").assertIsDisplayed()
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("n1", "n2")), fake.deleted)
+        rule.onNodeWithText("No notes yet.").assertIsDisplayed()
+    }
+
+    @Test fun deleteCanBeCancelledAndSelectionCanBeDropped() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete selected notes").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete this note?").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.deleted.isEmpty())
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Library").assertIsDisplayed()
+        assertEquals("the back arrow only drops the selection", 0, backs)
+    }
+
+    @Test fun aSelectedNoteThatIsFilteredAwayLeavesTheSelection() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        search("budget")
+        rule.onNodeWithText("Library").assertIsDisplayed()
+    }
+
+    @Test fun aNoteDeletedElsewhereLeavesTheList() {
+        fake.setNotes(plumber, meeting)
+        show()
+        fake.delete(listOf("n1"))
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
+        rule.onNodeWithText("Budget review").assertIsDisplayed()
+    }
+}
