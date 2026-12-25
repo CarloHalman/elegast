@@ -242,9 +242,11 @@ internal class NotePipeline(
     }
 
     /** Turns the kept audio file back into PCM in the cache folder, or null when the note has no audio file. */
+    private fun decodedFile(id: String) = File(cacheDir, "decoded-$id.pcm")
+
     private fun decodeKeptAudio(note: NoteEntity): File? {
         val audio = note.audioPath?.let(::File)?.takeIf { it.isFile } ?: return null
-        val target = File(cacheDir, "decoded-${note.id}.pcm")
+        val target = decodedFile(note.id)
         try {
             codec.toPcm(audio, target)
         } catch (e: Throwable) {
@@ -286,7 +288,11 @@ internal class NotePipeline(
         }
     }
 
-    /** Deletes the notes with their text, tags and audio files. */
+    /**
+     * Deletes the notes with their text, tags and every file of theirs: the files the row names, and any other file of
+     * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
+     * at the next start.
+     */
     suspend fun delete(ids: List<String>) {
         val notes = dao.getNotes(ids)
         dao.deleteNotes(ids)
@@ -295,6 +301,9 @@ internal class NotePipeline(
                 n.audioPath?.let { File(it).delete() }
                 n.pcmPath?.let { File(it).delete() }
             }
+            val gone = ids.toSet()
+            recordingsDir.listFiles()?.filter { it.name.substringBefore('.') in gone }?.forEach { it.delete() }
+            ids.forEach { decodedFile(it).delete() }
         }
     }
 
