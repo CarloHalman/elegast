@@ -14,6 +14,9 @@ interface Elegast {
     /** The id of a just stopped note that waits for its tag step, or null. See [stop] and [finishTagging]. */
     val tagPrompt: StateFlow<String?>
 
+    /** The words heard so far in the running recording. Empty when nothing is shown. */
+    val liveTranscript: StateFlow<String>
+
     /**
      * Starts a quick note. An open tag step is closed without tags first. The result says why nothing started, for
      * example when the microphone permission is missing.

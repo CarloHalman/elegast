@@ -82,6 +82,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val mutableTagPrompt = MutableStateFlow<String?>(null)
     override val tagPrompt: StateFlow<String?> = mutableTagPrompt
 
+    private val mutableLiveTranscript = MutableStateFlow("")
+    override val liveTranscript: StateFlow<String> = mutableLiveTranscript
+
     private val mutableRecording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     override val recordingState: StateFlow<RecordingState> = mutableRecording
     override val modelState: StateFlow<ModelState> = models.state
