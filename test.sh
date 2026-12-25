@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# Runs all tests of the repository. Replace the body with the real tests.
+# Runs the unit tests. Needs a JDK 17 or newer and the Android SDK.
+# When GRADLE_LOCK names a lock file, Gradle runs under flock on it, so two builds on one machine never run at once.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-echo "no tests yet"
+run() {
+  if [ -n "${GRADLE_LOCK:-}" ]; then flock "$GRADLE_LOCK" "$@"; else "$@"; fi
+}
+
+status=0
+run ./gradlew --max-workers=4 test || status=$?
+./gradlew --stop >/dev/null || true
+exit $status

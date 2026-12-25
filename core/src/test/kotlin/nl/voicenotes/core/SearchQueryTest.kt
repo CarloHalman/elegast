@@ -1,0 +1,77 @@
+package nl.voicenotes.core
+
+import nl.voicenotes.core.internal.SearchQuery
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SearchQueryTest {
+    @Test
+    fun emptyQueryListsEverythingNewestFirst() {
+        val built = SearchQuery.notes("  ", NoteFilter())
+        assertEquals("SELECT * FROM notes ORDER BY created_at DESC", built.sql)
+        assertTrue(built.args.isEmpty())
+    }
+
+    @Test
+    fun everyWordIsAPrefixTerm() {
+        assertEquals(listOf("\"hello*\"", "\"wor*\""), SearchQuery.matchTerms("hello wor"))
+    }
+
+    @Test
+    fun syntaxCharactersAreDropped() {
+        assertEquals(listOf("\"foo*\"", "\"OR*\"", "\"bar*\"", "\"NEAR*\""), SearchQuery.matchTerms("foo\" OR* (bar) NEAR:"))
+        assertTrue(SearchQuery.matchTerms("\"*()-:^").isEmpty())
+    }
+
+    @Test
+    fun lettersWithAccentsAndDigitsSurvive() {
+        assertEquals(listOf("\"caf\u00e9*\"", "\"2026*\""), SearchQuery.matchTerms("caf\u00e9, 2026!"))
+    }
+
+    @Test
+    fun eachWordGetsItsOwnSubquery() {
+        val built = SearchQuery.notes("meeting budget", NoteFilter())
+        assertEquals(2, Regex("segments_fts MATCH \\?").findAll(built.sql).count())
+        assertEquals(listOf<Any>("\"meeting*\"", "\"budget*\""), built.args)
+    }
+
+    @Test
+    fun filtersAddConditionsAndArguments() {
+        val built = SearchQuery.notes("hi", NoteFilter(fromMillis = 100, toMillis = 200, mode = NoteMode.MEETING))
+        assertTrue(built.sql.contains("created_at >= ?"))
+        assertTrue(built.sql.contains("created_at <= ?"))
+        assertTrue(built.sql.contains("mode = ?"))
+        assertEquals(listOf<Any>("\"hi*\"", 100L, 200L, "meeting"), built.args)
+        assertTrue(built.sql.endsWith("ORDER BY created_at DESC"))
+    }
+
+    @Test
+    fun filterOnlyHasNoTextCondition() {
+        val built = SearchQuery.notes("", NoteFilter(mode = NoteMode.QUICK))
+        assertFalse(built.sql.contains("MATCH"))
+        assertEquals("SELECT * FROM notes WHERE mode = ? ORDER BY created_at DESC", built.sql)
+        assertEquals(listOf<Any>("quick"), built.args)
+    }
+
+    @Test
+    fun valuesNeverEndUpInTheSql() {
+        val built = SearchQuery.notes("x'; DROP TABLE notes;--", NoteFilter())
+        assertFalse(built.sql.contains("DROP"))
+    }
+
+    @Test
+    fun tagFilterMatchesNotesWithAnyOfTheTags() {
+        val built = SearchQuery.notes("", NoteFilter(tagIds = linkedSetOf("t1", "t2")))
+        assertEquals("SELECT * FROM notes WHERE id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) ORDER BY created_at DESC", built.sql)
+        assertEquals(listOf<Any>("t1", "t2"), built.args)
+    }
+
+    @Test
+    fun tagFilterCombinesWithTheOtherFilters() {
+        val built = SearchQuery.notes("hello", NoteFilter(mode = NoteMode.QUICK, tagIds = setOf("t1")))
+        assertTrue(built.sql.contains("AND mode = ? AND id IN (SELECT note_id FROM note_tags"))
+        assertEquals(listOf<Any>("\"hello*\"", "quick", "t1"), built.args)
+    }
+}

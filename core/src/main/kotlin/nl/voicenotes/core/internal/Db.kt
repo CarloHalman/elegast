@@ -1,0 +1,279 @@
+package nl.voicenotes.core.internal
+
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Fts4
+import androidx.room.FtsOptions
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "notes", indices = [Index("created_at")])
+internal data class NoteEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "utc_offset_seconds") val utcOffsetSeconds: Int,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    val mode: String,
+    val language: String?,
+    val title: String,
+    @ColumnInfo(name = "audio_path") val audioPath: String?,
+    @ColumnInfo(name = "pcm_path") val pcmPath: String?,
+    val status: String,
+    val error: String?,
+    @ColumnInfo(name = "audio_removed", defaultValue = "0") val audioRemoved: Boolean = false,
+)
+
+@Entity(
+    tableName = "segments",
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("note_id", "idx")],
+)
+internal data class SegmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "note_id") val noteId: String,
+    @ColumnInfo(name = "idx") val index: Int,
+    @ColumnInfo(name = "start_ms") val startMs: Long,
+    @ColumnInfo(name = "end_ms") val endMs: Long,
+    val speaker: String?,
+    @ColumnInfo(name = "paragraph_break") val paragraphBreak: Boolean,
+    val text: String,
+)
+
+@Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "segments_fts")
+internal data class SegmentFts(val text: String)
+
+@Entity(tableName = "tags")
+internal data class TagEntity(
+    @PrimaryKey val id: String,
+    val label: String,
+    val about: String,
+)
+
+/** Every label and alias of a tag, with the folded form that must be unique over all tags. */
+@Entity(
+    tableName = "tag_aliases",
+    foreignKeys = [ForeignKey(TagEntity::class, ["id"], ["tag_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("tag_id")],
+)
+internal data class TagAliasEntity(
+    @PrimaryKey @ColumnInfo(name = "alias_fold") val aliasFold: String,
+    val alias: String,
+    @ColumnInfo(name = "tag_id") val tagId: String,
+)
+
+/** A related link between two tags, stored once with the smaller id in the first column. */
+@Entity(
+    tableName = "tag_links",
+    primaryKeys = ["tag_a", "tag_b"],
+    foreignKeys = [
+        ForeignKey(TagEntity::class, ["id"], ["tag_a"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(TagEntity::class, ["id"], ["tag_b"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("tag_b")],
+)
+internal data class TagLinkEntity(
+    @ColumnInfo(name = "tag_a") val tagA: String,
+    @ColumnInfo(name = "tag_b") val tagB: String,
+)
+
+@Entity(
+    tableName = "note_tags",
+    primaryKeys = ["note_id", "tag_id"],
+    foreignKeys = [
+        ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(TagEntity::class, ["id"], ["tag_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("tag_id")],
+)
+internal data class NoteTagEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    @ColumnInfo(name = "tag_id") val tagId: String,
+)
+
+internal data class NoteLabel(val noteId: String, val label: String)
+
+internal data class TagCount(val tagId: String, val count: Int)
+
+@Dao
+internal interface NoteDao {
+    @RawQuery(observedEntities = [NoteEntity::class, SegmentEntity::class, NoteTagEntity::class])
+    fun observeNotes(query: SupportSQLiteQuery): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    fun observeNote(id: String): Flow<NoteEntity?>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun getNote(id: String): NoteEntity?
+
+    @Query("SELECT * FROM notes WHERE id IN (:ids) ORDER BY created_at DESC")
+    suspend fun getNotes(ids: List<String>): List<NoteEntity>
+
+    @Query("SELECT * FROM notes ORDER BY created_at DESC")
+    suspend fun getAllNotes(): List<NoteEntity>
+
+    @Query("SELECT * FROM notes WHERE status = :status ORDER BY created_at ASC LIMIT 1")
+    suspend fun firstWithStatus(status: String): NoteEntity?
+
+    @Query("SELECT * FROM notes WHERE status IN (:statuses)")
+    suspend fun withStatus(statuses: List<String>): List<NoteEntity>
+
+    @Query("UPDATE notes SET status = :to WHERE status = :from")
+    suspend fun moveStatus(from: String, to: String)
+
+    @Query("SELECT COUNT(*) FROM notes WHERE status IN ('pending', 'transcribing')")
+    fun observeQueueSize(): Flow<Int>
+
+    @Query("SELECT * FROM segments WHERE note_id = :noteId ORDER BY idx")
+    fun observeSegments(noteId: String): Flow<List<SegmentEntity>>
+
+    @Query("SELECT * FROM segments WHERE note_id = :noteId ORDER BY idx")
+    suspend fun getSegments(noteId: String): List<SegmentEntity>
+
+    @Insert
+    suspend fun insertNote(note: NoteEntity)
+
+    @Insert
+    suspend fun insertSegments(segments: List<SegmentEntity>)
+
+    @Query("UPDATE notes SET status = :status, error = :error WHERE id = :id")
+    suspend fun setStatus(id: String, status: String, error: String?)
+
+    @Query("UPDATE notes SET duration_ms = :durationMs, status = :status WHERE id = :id")
+    suspend fun finishRecording(id: String, durationMs: Long, status: String)
+
+    @Query("UPDATE notes SET audio_path = :audioPath WHERE id = :id")
+    suspend fun setAudioPath(id: String, audioPath: String?)
+
+    @Query("SELECT * FROM notes WHERE audio_path IS NOT NULL")
+    suspend fun withAudio(): List<NoteEntity>
+
+    @Query("UPDATE notes SET audio_path = NULL, audio_removed = 1 WHERE id = :id")
+    suspend fun markAudioRemoved(id: String)
+
+    @Query("UPDATE notes SET pcm_path = NULL WHERE id = :id")
+    suspend fun clearPcmPath(id: String)
+
+    @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL WHERE id = :id")
+    suspend fun markDone(id: String, language: String?, title: String)
+
+    @Query("DELETE FROM segments WHERE note_id = :id")
+    suspend fun deleteSegments(id: String)
+
+    @Query("DELETE FROM segments WHERE note_id IN (:ids)")
+    suspend fun deleteSegmentsOf(ids: List<String>)
+
+    @Query("DELETE FROM notes WHERE id IN (:ids)")
+    suspend fun deleteNotesOnly(ids: List<String>)
+
+    @Transaction
+    suspend fun deleteNotes(ids: List<String>) {
+        deleteSegmentsOf(ids)
+        deleteNotesOnly(ids)
+    }
+
+    @Query("SELECT * FROM notes WHERE pcm_path IS NOT NULL AND audio_path IS NULL AND status != 'recording'")
+    suspend fun needingEncoding(): List<NoteEntity>
+
+    @Transaction
+    suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>) {
+        deleteSegments(id)
+        insertSegments(segments)
+        markDone(id, language, title)
+    }
+}
+
+/** The tag queries run on the calling thread, inside a transaction where they change data. */
+@Dao
+internal interface TagDao {
+    @Query("SELECT * FROM tags")
+    fun allTags(): List<TagEntity>
+
+    @Query("SELECT * FROM tags")
+    fun observeTags(): Flow<List<TagEntity>>
+
+    @Query("SELECT * FROM tag_aliases")
+    fun observeAliases(): Flow<List<TagAliasEntity>>
+
+    @Query("SELECT * FROM tag_links")
+    fun observeLinks(): Flow<List<TagLinkEntity>>
+
+    @Query("SELECT tag_id AS tagId, COUNT(*) AS count FROM note_tags GROUP BY tag_id")
+    fun observeCounts(): Flow<List<TagCount>>
+
+    @Query("SELECT note_tags.note_id AS noteId, tags.label AS label FROM note_tags JOIN tags ON tags.id = note_tags.tag_id")
+    fun observeNoteLabels(): Flow<List<NoteLabel>>
+
+    @Query("SELECT note_tags.note_id AS noteId, tags.label AS label FROM note_tags JOIN tags ON tags.id = note_tags.tag_id")
+    fun allNoteLabels(): List<NoteLabel>
+
+    @Query("SELECT * FROM tags WHERE id = :id")
+    fun tag(id: String): TagEntity?
+
+    @Query("SELECT tag_id FROM tag_aliases WHERE alias_fold = :fold")
+    fun aliasOwner(fold: String): String?
+
+    @Query("SELECT alias FROM tag_aliases WHERE tag_id = :id")
+    fun aliases(id: String): List<String>
+
+    @Insert
+    fun insertTag(tag: TagEntity)
+
+    @Insert
+    fun insertAlias(alias: TagAliasEntity)
+
+    @Query("DELETE FROM tag_aliases WHERE tag_id = :id AND alias_fold = :fold")
+    fun deleteAlias(id: String, fold: String)
+
+    @Query("DELETE FROM tag_aliases WHERE tag_id = :id")
+    fun deleteAliasesOf(id: String)
+
+    @Query("UPDATE tags SET label = :label WHERE id = :id")
+    fun updateLabel(id: String, label: String)
+
+    @Query("UPDATE tags SET about = :about WHERE id = :id")
+    fun updateAbout(id: String, about: String)
+
+    @Query("SELECT tag_b FROM tag_links WHERE tag_a = :id UNION SELECT tag_a FROM tag_links WHERE tag_b = :id")
+    fun linksOf(id: String): List<String>
+
+    @Query("INSERT OR IGNORE INTO tag_links (tag_a, tag_b) VALUES (:a, :b)")
+    fun addLink(a: String, b: String)
+
+    @Query("DELETE FROM tag_links WHERE tag_a = :a AND tag_b = :b")
+    fun removeLink(a: String, b: String)
+
+    @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (:noteId, :tagId)")
+    fun addNoteTag(noteId: String, tagId: String)
+
+    @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) SELECT note_id, :to FROM note_tags WHERE tag_id = :from")
+    fun copyNoteTags(from: String, to: String)
+
+    @Query("DELETE FROM tags WHERE id = :id")
+    fun deleteTag(id: String)
+}
+
+@Database(
+    entities = [
+        NoteEntity::class, SegmentEntity::class, SegmentFts::class,
+        TagEntity::class, TagAliasEntity::class, TagLinkEntity::class, NoteTagEntity::class,
+    ],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
+internal abstract class VoiceNotesDb : RoomDatabase() {
+    abstract fun notes(): NoteDao
+
+    abstract fun tags(): TagDao
+}

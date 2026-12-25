@@ -1,0 +1,117 @@
+package nl.voicenotes.core
+
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import java.io.File
+import java.lang.reflect.Proxy
+import java.sql.Connection
+import java.sql.DriverManager
+import nl.voicenotes.core.internal.VoiceNotesDb_AutoMigration_1_2_Impl
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * Runs the version 1 to 2 migration on a real SQLite database (the JDBC driver) built from the exported schema files,
+ * and compares the result with a database built straight from the version 2 schema.
+ */
+class MigrationTest {
+    private val schemaDir = File("schemas/nl.voicenotes.core.internal.VoiceNotesDb")
+
+    /** The create statements of a schema file, each index after its table. The full text search table is left out. */
+    private fun createStatements(version: Int): List<String> {
+        val text = File(schemaDir, "$version.json").readText()
+        val pattern = Regex("\"tableName\":\\s*\"([^\"]+)\"|\"createSql\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+        var table = ""
+        val statements = ArrayList<String>()
+        for (match in pattern.findAll(text)) {
+            val name = match.groupValues[1]
+            if (name.isNotEmpty()) {
+                table = name
+            } else {
+                statements.add(match.groupValues[2].replace("\\\"", "\"").replace("\\\\", "\\").replace("\${TABLE_NAME}", table))
+            }
+        }
+        return statements.filterNot { it.startsWith("CREATE VIRTUAL TABLE") }
+    }
+
+    private fun open(): Connection = DriverManager.getConnection("jdbc:sqlite::memory:").also {
+        it.createStatement().use { s -> s.execute("PRAGMA foreign_keys = ON") }
+    }
+
+    private fun Connection.exec(sql: String) = createStatement().use { it.execute(sql) }
+
+    private fun Connection.rows(sql: String): List<List<Any?>> = createStatement().use { statement ->
+        statement.executeQuery(sql).use { rs ->
+            val out = ArrayList<List<Any?>>()
+            while (rs.next()) out.add((1..rs.metaData.columnCount).map { rs.getObject(it)?.toString() })
+            out
+        }
+    }
+
+    /** Only what the generated migration uses: prepare a statement and step it once. */
+    private fun Connection.asRoomConnection(): SQLiteConnection {
+        val jdbc = this
+        val loader = SQLiteConnection::class.java.classLoader
+        return Proxy.newProxyInstance(loader, arrayOf(SQLiteConnection::class.java)) { _, method, args ->
+            when (method.name) {
+                "prepare" -> {
+                    val sql = args[0] as String
+                    Proxy.newProxyInstance(loader, arrayOf(SQLiteStatement::class.java)) { _, call, _ ->
+                        when (call.name) {
+                            "step" -> {
+                                jdbc.exec(sql)
+                                false
+                            }
+                            "close" -> null
+                            else -> throw UnsupportedOperationException(call.name)
+                        }
+                    }
+                }
+                "close" -> null
+                else -> throw UnsupportedOperationException(method.name)
+            }
+        } as SQLiteConnection
+    }
+
+    private fun Connection.tableNames() =
+        rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map { it[0] as String }
+
+    private fun Connection.describe(table: String) = listOf(
+        rows("PRAGMA table_info(`$table`)").map { it.drop(1) }.sortedBy { it[0].toString() },
+        rows("PRAGMA foreign_key_list(`$table`)").map { it.drop(1) }.sortedBy { it.toString() },
+        rows("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '$table' AND sql IS NOT NULL ORDER BY name"),
+    )
+
+    @Test
+    fun theSchemaFilesHoldTheTables() {
+        assertEquals(6, createStatements(2).count { it.startsWith("CREATE TABLE") })
+        assertEquals(2, createStatements(1).count { it.startsWith("CREATE TABLE") })
+    }
+
+    @Test
+    fun migratingVersionOneGivesTheVersionTwoSchemaAndKeepsTheNotes() {
+        val migrated = open()
+        val fresh = open()
+        try {
+            createStatements(1).forEach { migrated.exec(it) }
+            migrated.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL)")
+            migrated.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 0, 'Hello')")
+
+            VoiceNotesDb_AutoMigration_1_2_Impl().migrate(migrated.asRoomConnection())
+
+            createStatements(2).forEach { fresh.exec(it) }
+            assertEquals(fresh.tableNames(), migrated.tableNames())
+            for (table in fresh.tableNames()) assertEquals(table, fresh.describe(table), migrated.describe(table))
+
+            assertEquals(listOf(listOf<Any?>("n1", "0")), migrated.rows("SELECT id, audio_removed FROM notes"))
+            migrated.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
+            migrated.exec("INSERT INTO tag_aliases VALUES ('work', 'Work', 't1')")
+            migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
+            migrated.exec("DELETE FROM notes WHERE id = 'n1'")
+            assertEquals(0, migrated.rows("SELECT * FROM note_tags").size)
+        } finally {
+            migrated.close()
+            fresh.close()
+        }
+    }
+}

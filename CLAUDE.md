@@ -1,5 +1,27 @@
-# Project name
+# voice-notes
 
-## Tests
+Private Android dictation app. Quick notes are recorded, transcribed on the phone and exported as markdown.
 
-Run `./test.sh` from the root.
+## Rules that are easy to break
+
+- Two modules. `:core` (Android library) holds recording, transcription, storage, search, export and model handling. `:app` holds the screens and the widget.
+- `:app` only uses the public API in `core/src/main/kotlin/nl/voicenotes/core/` (`VoiceNotes` and its data classes). Never import from `nl.voicenotes.core.internal`. Anything the screens need goes into the API first.
+- `:app` stays thin and plain. A new design replaces it later, so do not put logic there.
+- No Google Play services, Firebase, ML Kit, Google speech APIs or analytics. The only network use is the model download.
+- The speech engine (sherpa-onnx) is fetched at build time by the `fetchSherpa` task in `core/build.gradle.kts`, pinned by SHA-256. No binary goes into the repository.
+- The model is not in the APK. It is downloaded once into the app's no backup storage. The weights file must stay next to the encoder file.
+- The voice detector needs blocks of exactly 512 samples. Bigger blocks make it miss pauses.
+- The widget opens a transparent activity that starts or stops the recording. Keep it: it also asks for the microphone permission and, after a stop, hosts the tag sheet (it closes when `tagPrompt` is empty and the recording is idle).
+- Meeting mode is not built. `mode` and a nullable `speaker` per line are in the data, and `Diarizer` is an interface without an implementation.
+- Room schema files in `core/schemas/` are generated and kept. A schema change needs a new database version and a migration. Version 2 uses an automatic migration; `MigrationTest` runs it on SQLite through the JDBC driver and compares it with the version 2 schema.
+- Paragraph splitting and file naming have tuning constants (`Splitting` in `Transcript.kt`). One `Segment` is one paragraph: a pause over 5 seconds starts the next. The database column `paragraph_break` is kept but always true.
+- Tags: logic is in `TagService` over the `TagStore` interface, so it is tested without a database. Every label is also an alias, and aliases are unique by `Tags.fold` (NFKC, case fold, NFKC), also enforced by the primary key of `tag_aliases`. Do not write alias rows around `TagService`.
+- Audio is deleted only by `Engine.cleanupAudio` (limits in `Retention`). Only notes with status done may lose audio. The raw PCM is deleted after transcription, and also after a failed one when the Opus file exists; a retry decodes the Opus file.
+- `stop(withTagStep = true)` is what the screens call. The notification stop button does not ask for tags.
+
+## Building and tests
+
+- On the shared workspace every Gradle command runs under `flock` on the workspace lock file, with `--max-workers=4`, and `./gradlew --stop` follows a build session. `./test.sh` does this.
+- `./gradlew test assembleDebug` must pass. The unit tests are plain JVM tests in `core/src/test`.
+- Do not start an Android emulator or use adb without the owner's go.
+- Versions are X.Y.Z, set in `app/build.gradle.kts`.

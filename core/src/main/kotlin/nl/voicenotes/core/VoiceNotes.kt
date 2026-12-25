@@ -1,0 +1,203 @@
+package nl.voicenotes.core
+
+import android.content.Context
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import nl.voicenotes.core.internal.Engine
+
+/** The one entry point of the core module. The app talks to the core only through this interface. */
+interface VoiceNotes {
+    val recordingState: StateFlow<RecordingState>
+    val modelState: StateFlow<ModelState>
+    val settings: StateFlow<Settings>
+
+    /** The id of a just stopped note that waits for its tag step, or null. See [stop] and [finishTagging]. */
+    val tagPrompt: StateFlow<String?>
+
+    /** Starts a quick note. The result says why nothing started, for example when the microphone permission is missing. */
+    fun startQuickNote(): StartResult
+
+    /**
+     * Stops the running recording. The note is then transcribed in the background. With [withTagStep] the id of the
+     * kept note appears in [tagPrompt] before [recordingState] goes back to idle. Nothing appears when the recording
+     * held no sound.
+     */
+    fun stop(withTagStep: Boolean = false)
+
+    /** Notes newest first. An empty [query] matches every note. The query searches the transcript text. */
+    fun notes(query: String = "", filter: NoteFilter = NoteFilter()): Flow<List<NoteSummary>>
+
+    fun note(id: String): Flow<Note?>
+
+    /** Puts a failed note back in the transcription queue. */
+    fun retry(id: String)
+
+    fun delete(ids: List<String>)
+
+    /** Exports the notes with these ids, or every note when [ids] is null, to the folder behind [treeUri]. */
+    suspend fun export(ids: List<String>?, treeUri: String): ExportResult
+
+    /** Downloads the transcription model from [Settings.modelUrl]. */
+    fun downloadModel()
+
+    fun cancelModelDownload()
+
+    /** Unpacks a model archive (tar.bz2) that the user already has, given as a content or file URI. */
+    fun importModel(archiveUri: String)
+
+    fun deleteModel()
+
+    fun setModelUrl(url: String)
+
+    /** Sets the audio limits. A null value means no limit. Audio past a limit is deleted, oldest first. */
+    fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?)
+
+    /** Remembers the export folder and keeps the permission to write to it. */
+    fun setExportFolder(treeUri: String?)
+
+    /** Every tag, sorted by label. */
+    fun tags(): Flow<List<Tag>>
+
+    /**
+     * Gives the note its tags and closes the tag step. [typed] is split on spaces and commas and every word is resolved
+     * to a tag, a word that matches no tag makes a new one. [pickedTagIds] are existing tags.
+     */
+    suspend fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>)
+
+    /** Closes the tag step without tags. */
+    fun dismissTagPrompt()
+
+    /** Starts recording a short spoken clip of tag words. */
+    fun startTagClip(): StartResult
+
+    /** Stops the clip and reads it. The words are lowercase without punctuation, ready to be used as typed words. */
+    suspend fun finishTagClip(): TagClipResult
+
+    fun cancelTagClip()
+
+    suspend fun renameTag(id: String, label: String): TagResult
+
+    suspend fun setTagAbout(id: String, about: String)
+
+    suspend fun addTagAlias(id: String, alias: String): TagResult
+
+    suspend fun removeTagAlias(id: String, alias: String): TagResult
+
+    suspend fun linkTags(a: String, b: String)
+
+    suspend fun unlinkTags(a: String, b: String)
+
+    /** Moves the label, aliases, links and notes of [mergedId] to [keepId] and removes [mergedId]. */
+    suspend fun mergeTags(keepId: String, mergedId: String): TagResult
+
+    companion object {
+        /** 10 GiB. */
+        const val DEFAULT_MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
+        const val DEFAULT_MAX_AUDIO_AGE_MONTHS = 6
+
+        const val DEFAULT_MODEL_URL =
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+
+        fun get(context: Context): VoiceNotes = Engine.get(context.applicationContext)
+    }
+}
+
+enum class NoteMode(val id: String) {
+    QUICK("quick"),
+    MEETING("meeting");
+
+    companion object {
+        fun fromId(id: String): NoteMode = entries.firstOrNull { it.id == id } ?: QUICK
+    }
+}
+
+enum class NoteStatus { RECORDING, PENDING, TRANSCRIBING, DONE, FAILED }
+
+enum class StartResult { STARTED, NEEDS_MICROPHONE_PERMISSION, ALREADY_RECORDING, NOT_ALLOWED }
+
+sealed interface RecordingState {
+    data object Idle : RecordingState
+    data object Starting : RecordingState
+    data class Recording(val noteId: String, val startedAtMillis: Long) : RecordingState
+}
+
+sealed interface ModelState {
+    data object Missing : ModelState
+    data class Downloading(val bytesDone: Long, val bytesTotal: Long) : ModelState
+    data class Unpacking(val bytesDone: Long, val bytesTotal: Long) : ModelState
+    data class Ready(val sizeBytes: Long) : ModelState
+    data class Failed(val message: String) : ModelState
+}
+
+data class Settings(
+    val modelUrl: String = VoiceNotes.DEFAULT_MODEL_URL,
+    val exportFolderUri: String? = null,
+    /** Null means no limit. */
+    val maxAudioBytes: Long? = VoiceNotes.DEFAULT_MAX_AUDIO_BYTES,
+    /** Null means no limit. */
+    val maxAudioAgeMonths: Int? = VoiceNotes.DEFAULT_MAX_AUDIO_AGE_MONTHS,
+)
+
+/** Date range in epoch milliseconds, both ends inclusive and optional, an optional mode and tags: a note matches when it has any of them. */
+data class NoteFilter(
+    val fromMillis: Long? = null,
+    val toMillis: Long? = null,
+    val mode: NoteMode? = null,
+    val tagIds: Set<String> = emptySet(),
+)
+
+data class NoteSummary(
+    val id: String,
+    val title: String,
+    val createdAtMillis: Long,
+    val utcOffsetSeconds: Int,
+    val durationMs: Long,
+    val mode: NoteMode,
+    val language: String?,
+    val status: NoteStatus,
+    val error: String?,
+    /** True when the audio file was deleted to keep within the audio limits. */
+    val audioRemoved: Boolean = false,
+    /** Main labels of the tags. */
+    val tags: List<String> = emptyList(),
+)
+
+/** One paragraph of a transcript: continuous speech that starts at [startMs]. A pause over 5 seconds starts the next one. */
+data class Segment(
+    val index: Int,
+    val startMs: Long,
+    val endMs: Long,
+    val speaker: String?,
+    val text: String,
+)
+
+data class Note(
+    val summary: NoteSummary,
+    val audioPath: String?,
+    val segments: List<Segment>,
+)
+
+data class ExportResult(
+    val notesExported: Int,
+    val filesWritten: Int,
+    val errors: List<String>,
+)
+
+data class TagRef(val id: String, val label: String)
+
+data class Tag(
+    val id: String,
+    val label: String,
+    val about: String,
+    /** Every name that resolves to this tag, the main label included. */
+    val aliases: List<String>,
+    val related: List<TagRef>,
+    val noteCount: Int,
+)
+
+sealed interface TagResult {
+    data object Ok : TagResult
+    data class Refused(val message: String) : TagResult
+}
+
+data class TagClipResult(val words: List<String>, val error: String? = null)

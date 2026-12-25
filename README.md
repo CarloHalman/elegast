@@ -1,17 +1,67 @@
-# Project name
+# Voice notes
 
-One or two sentences: what it does, or the problem it solves.
+A private Android app for dictation. You tap to record, tap again to stop, and the phone turns the speech into text by itself. Nothing leaves the phone, except the one download of the speech model.
+
+```
+home screen widget or app button
+        |  tap
+        v
+  record 16 kHz mono  -->  Opus audio kept in the app
+        |  tap to stop
+        v
+  tag sheet (5 seconds, then it closes)
+        v
+  find speech (Silero)  -->  read it (Parakeet, on the phone)
+        |
+        v
+  timed paragraphs in a local database  -->  search, filter by tag, export as markdown and JSON
+```
 
 ## Quick start
 
+On a computer with a JDK 17 or newer and the Android SDK:
+
+```
+./gradlew assembleDebug
+```
+
+The first build downloads the speech engine library (about 58 MB) and checks its checksum. The debug app is then in `app/build/outputs/apk/debug/`. Install it on a phone, open it, then open Settings and press Download. The model is about 466 MB to download and about 640 MB once unpacked. Until it is there, notes are recorded and wait.
+
 ## Features
+
+- Quick note: tap the widget or the big button to start, tap again to stop. No hold to record.
+- Transcription on the phone with NVIDIA Parakeet TDT 0.6B v3 (English and Dutch among 25 languages). Each note is one language.
+- Continuous speech is one paragraph, also across short pauses. A pause over 5 seconds starts a new paragraph. Each paragraph has its start time (and later its speaker) as a header.
+- Language: the speech model gives none, so a small offline check on the transcript picks English or Dutch, or nothing when unsure.
+- Tags: a tag has a label, an about text, aliases and links to related tags. Its label is also an alias. Aliases are unique over all tags, compared case insensitively with accents kept. A word resolves to the tag with that exact label, else to the tag holding it as an alias, else it makes a new tag. Typed, picked and spoken words all resolve the same way.
+- Tag step: when a quick note is stopped, a sheet offers a text box (words split on spaces and commas), the existing tags and a speak button. It closes and saves without tags after 5 seconds without a touch. After a widget stop the sheet shows over the home screen, hosted by the transparent activity.
+- Tag page (Settings, Tags): rename, about text, aliases, related tags and merging two tags.
+- Library: full text search, date range, mode and tag filter (a note matches any chosen tag). A failed transcription keeps the audio and can be retried, also later from the kept Opus file.
+- Audio retention: Settings sets the largest total audio size (default 10 GB) and the longest age (default 6 months), each can be switched off. After every note and once a day the oldest audio is deleted until both hold. Only audio goes: the note, text and tags stay, and the note says its audio is gone. A note that still waits for transcription or failed keeps its audio.
+- Export one note, a selection or all notes to a folder you pick: one markdown file per note with a YAML front matter block (including `tags`) and one JSON file per export for other programs, named like `notes-2026-12-25_1432.json`. Each paragraph is a header line such as `##### 00:12` or `##### 00:12 · Speaker 1`, then its text. The note file name looks like `2026-12-25_1407_quick_first-words.md`.
+- Settings: model status, download, delete, import from a file, export folder, audio limits, tags.
+
+It does not do meeting mode with speakers yet. The data already has the mode and a speaker field per line.
 
 ## Configuration
 
+- Model address: Settings, default is the official sherpa-onnx release archive.
+- Export folder: Settings, chosen with the system folder picker.
+- `voiceNotesAbis`: Gradle property, default `arm64-v8a`. Use `arm64-v8a,x86_64` to also run on an x86_64 emulator.
+
+## Layout
+
+- `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `VoiceNotes` interface.
+- `app`: the screens and the widget. It only uses the `core` API.
+
 ## Tests
 
-    ./test.sh
+```
+./test.sh
+```
 
 ## Licence
 
-Written by <model name>.
+No licence: all rights reserved.
+
+Written by Claude Sonnet 5.5

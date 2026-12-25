@@ -16,3 +16,17 @@ handoffs/
 planning/
 decision-log.md
 *.jsonl
+
+# Android and Gradle
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
+.idea/
+captures/
+.kotlin/
+*.iml
+.cxx/

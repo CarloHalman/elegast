@@ -1,0 +1,124 @@
+package nl.voicenotes.core.internal
+
+internal data class Word(val text: String, val startMs: Long, val endMs: Long)
+
+/** One paragraph of a transcript: continuous speech from [startMs] to [endMs]. */
+internal data class Paragraph(val startMs: Long, val endMs: Long, val text: String)
+
+/** Tuning values for turning words into paragraphs. */
+internal object Splitting {
+    /** A silence longer than this starts a new paragraph. Shorter pauses stay inside the paragraph. */
+    const val PARAGRAPH_GAP_MS = 5000L
+
+    /** A token never counts as longer than this, so a long skip in the model does not hide a pause. */
+    const val MAX_TOKEN_MS = 400L
+}
+
+internal fun splitParagraphs(words: List<Word>, paragraphGapMs: Long = Splitting.PARAGRAPH_GAP_MS): List<Paragraph> {
+    val paragraphs = ArrayList<Paragraph>()
+    var text = StringBuilder()
+    var start = 0L
+    var end = 0L
+    var previous: Word? = null
+
+    fun flush() {
+        if (text.isNotEmpty()) paragraphs.add(Paragraph(start, end, text.toString()))
+        text = StringBuilder()
+    }
+
+    for (word in words) {
+        if (previous == null) {
+            start = word.startMs
+        } else if (word.startMs - previous.endMs > paragraphGapMs) {
+            flush()
+            start = word.startMs
+        } else {
+            text.append(' ')
+        }
+        text.append(word.text)
+        end = word.endMs
+        previous = word
+    }
+    flush()
+    return paragraphs
+}
+
+/** Builds words with start and end times from the tokens of one recognised speech segment. */
+internal object WordTimings {
+    /** The recogniser marks the start of a word with a space, and some models with this mark. */
+    private const val WORD_MARK = '\u2581'
+
+    /**
+     * [tokens] are SentencePiece tokens, where a leading space or word mark starts a word. [timestampsSec] and [durationsSec] are
+     * relative to the segment, which starts at [offsetMs] and ends at [segmentEndMs]. Without usable timestamps the
+     * words are spread evenly over the segment.
+     */
+    fun fromTokens(
+        tokens: List<String>,
+        timestampsSec: FloatArray,
+        durationsSec: FloatArray,
+        offsetMs: Long,
+        segmentEndMs: Long,
+    ): List<Word> {
+        val groups = groupTokens(tokens)
+        if (groups.isEmpty()) return emptyList()
+        val hasTimes = timestampsSec.size == tokens.size
+        val words = if (hasTimes) {
+            groups.map { group ->
+                val first = group.tokenIndexes.first()
+                val last = group.tokenIndexes.last()
+                val start = offsetMs + (timestampsSec[first] * 1000).toLong()
+                val lastStart = offsetMs + (timestampsSec[last] * 1000).toLong()
+                val nextStart = if (last + 1 < tokens.size) offsetMs + (timestampsSec[last + 1] * 1000).toLong() else segmentEndMs
+                val tokenMs = if (durationsSec.size == tokens.size && durationsSec[last] > 0f) {
+                    (durationsSec[last] * 1000).toLong()
+                } else {
+                    nextStart - lastStart
+                }
+                val end = lastStart + tokenMs.coerceIn(0L, Splitting.MAX_TOKEN_MS)
+                Word(group.text, start, maxOf(end, start))
+            }
+        } else {
+            val span = (segmentEndMs - offsetMs).coerceAtLeast(0L)
+            groups.mapIndexed { i, group ->
+                val start = offsetMs + span * i / groups.size
+                val end = offsetMs + span * (i + 1) / groups.size
+                Word(group.text, start, end)
+            }
+        }
+        return words.mapIndexed { i, word ->
+            val next = words.getOrNull(i + 1)
+            if (next != null && word.endMs > next.startMs) word.copy(endMs = maxOf(word.startMs, next.startMs)) else word
+        }
+    }
+
+    private class Group(val text: String, val tokenIndexes: List<Int>)
+
+    private fun groupTokens(tokens: List<String>): List<Group> {
+        val groups = ArrayList<Group>()
+        var text = StringBuilder()
+        var indexes = ArrayList<Int>()
+        var pendingBreak = true
+
+        fun flush() {
+            if (text.isNotEmpty()) groups.add(Group(text.toString(), indexes))
+            text = StringBuilder()
+            indexes = ArrayList()
+        }
+
+        tokens.forEachIndexed { i, token ->
+            val piece = token.trimStart(' ', WORD_MARK)
+            val startsWord = piece.length < token.length || pendingBreak
+            if (piece.isEmpty()) {
+                pendingBreak = true
+                return@forEachIndexed
+            }
+            if (startsWord) flush()
+            pendingBreak = false
+            text.append(piece)
+            indexes.add(i)
+        }
+        flush()
+        return groups
+    }
+}
