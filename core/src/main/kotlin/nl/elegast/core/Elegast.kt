@@ -68,6 +68,9 @@ interface Elegast {
     /** Sets the audio limits. A null value means no limit. Audio past a limit is deleted, oldest first. [maxAgeMonths] is at least 1. */
     fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?)
 
+    /** The total size in bytes of the kept audio files, the size the audio limit counts. It follows every change. */
+    fun keptAudioBytes(): Flow<Long>
+
     /** When true, the audio file of a note is deleted once the note is transcribed. The note then shows its audio is gone. */
     fun setKeepNoAudio(keepNoAudio: Boolean)
 

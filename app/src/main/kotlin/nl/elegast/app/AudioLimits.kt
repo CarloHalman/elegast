@@ -42,6 +42,19 @@ object AudioLimits {
     fun formatGb(bytes: Long?): String =
         bytes?.let { String.format(Locale.ROOT, "%.2f", it.toDouble() / BYTES_PER_GB).trimEnd('0').trimEnd('.') }.orEmpty()
 
+    /** For example `3.2 GB`, or `640 MB` below a gigabyte. */
+    fun formatSize(bytes: Long): String {
+        if (bytes < BYTES_PER_GB) return String.format(Locale.ROOT, "%.0f MB", bytes / 1_048_576.0)
+        return String.format(Locale.ROOT, "%.1f", bytes.toDouble() / BYTES_PER_GB).removeSuffix(".0") + " GB"
+    }
+
+    /** How much of the size limit is in use, from 0 to 1. Null without a size limit. */
+    fun usedFraction(bytes: Long, maxBytes: Long?): Float? = when {
+        maxBytes == null -> null
+        maxBytes <= 0 -> 1f
+        else -> (bytes.toDouble() / maxBytes).toFloat().coerceIn(0f, 1f)
+    }
+
     /** For example `10 GB, 6 months`. */
     fun summary(bytes: Long?, months: Int?, keepNoAudio: Boolean): String {
         if (keepNoAudio) return "Audio is not kept"

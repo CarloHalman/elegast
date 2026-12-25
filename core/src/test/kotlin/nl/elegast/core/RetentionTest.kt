@@ -1,5 +1,7 @@
 package nl.elegast.core
 
+import java.io.File
+import java.nio.file.Files
 import java.time.ZoneId
 import nl.elegast.core.internal.AudioFile
 import nl.elegast.core.internal.Retention
@@ -70,5 +72,16 @@ class RetentionTest {
         val utc = ZoneId.of("UTC")
         val now = 1_798_204_053_000L // 2026-12-25T13:07:33Z
         assertEquals(1_782_392_853_000L, Retention.cutoff(now, 6, utc)) // 2026-06-25T13:07:33Z
+    }
+
+    @Test
+    fun theAudioInUseIsTheSizeOfTheKeptFilesTogether() {
+        val dir = Files.createTempDirectory("elegast-audio").toFile()
+        val ogg = File(dir, "n1.ogg").also { it.writeBytes(ByteArray(3_000)) }
+        val wav = File(dir, "n2.wav").also { it.writeBytes(ByteArray(44 + 1_000)) }
+        val lost = File(dir, "n3.ogg")
+
+        assertEquals(4_044L, Retention.totalBytes(listOf(ogg.path, wav.path, lost.path)))
+        assertEquals(0L, Retention.totalBytes(emptyList()))
     }
 }

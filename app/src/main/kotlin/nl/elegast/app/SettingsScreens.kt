@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -244,6 +246,7 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
 fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     val p = LocalPalette.current
     val settings by elegast.settings.collectAsStateWithLifecycle()
+    val inUse by remember { elegast.keptAudioBytes() }.collectAsStateWithLifecycle(null)
     var sizeText by remember(settings.maxAudioBytes) { mutableStateOf(AudioLimits.formatGb(settings.maxAudioBytes)) }
     var ageText by remember(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths?.toString().orEmpty()) }
     var confirmKeepNone by remember { mutableStateOf(false) }
@@ -268,6 +271,7 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
                 )
             }
         }
+        inUse?.takeIf { !limitsOff }?.let { bytes -> AudioInUse(bytes, settings.maxAudioBytes) }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LimitField("Maximum size", "GB", sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
             LimitField("Keep for", "months", ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
@@ -308,6 +312,34 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             },
             onDismiss = { confirmLimits = false },
         )
+    }
+}
+
+/** How much audio is kept, and with a size limit a bar that shows how much of it is in use. */
+@Composable
+private fun AudioInUse(bytes: Long, maxBytes: Long?) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    Column {
+        SectionLabel("In use")
+        SettingGroup {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = m.d(12))) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(AudioLimits.formatSize(bytes), Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        maxBytes?.let { "of ${AudioLimits.formatGb(it)} GB" } ?: "no limit",
+                        Modifier.alignByBaseline(),
+                        color = p.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                AudioLimits.usedFraction(bytes, maxBytes)?.let { part ->
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.surface)) {
+                        Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(p.accent))
+                    }
+                }
+            }
+        }
     }
 }
 

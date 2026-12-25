@@ -65,4 +65,20 @@ class AudioLimitsTest {
         assertEquals("10 GB, no time limit", AudioLimits.summary(10 * gb, null, false))
         assertEquals("Audio is not kept", AudioLimits.summary(10 * gb, 6, true))
     }
+
+    @Test
+    fun theAudioInUseIsShownInGigabytesOrMegabytes() {
+        assertEquals("3.2 GB", AudioLimits.formatSize(3 * gb + gb / 5))
+        assertEquals("10 GB", AudioLimits.formatSize(10 * gb))
+        assertEquals("640 MB", AudioLimits.formatSize(640L * 1_048_576))
+        assertEquals("0 MB", AudioLimits.formatSize(0))
+    }
+
+    @Test
+    fun theBarShowsThePartOfTheSizeLimitInUse() {
+        assertEquals(0.32f, AudioLimits.usedFraction(32 * gb / 10, 10 * gb)!!, 0.001f)
+        assertEquals(1f, AudioLimits.usedFraction(12 * gb, 10 * gb))
+        assertEquals(1f, AudioLimits.usedFraction(0, 0))
+        assertNull(AudioLimits.usedFraction(3 * gb, null))
+    }
 }

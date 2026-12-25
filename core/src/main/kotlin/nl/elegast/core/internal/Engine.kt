@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -421,6 +422,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         mutableSettings.value = mutableSettings.value.copy(maxAudioBytes = bytes, maxAudioAgeMonths = months)
         scope.launch { cleanupAudio() }
     }
+
+    override fun keptAudioBytes(): Flow<Long> = dao.observeAudioPaths().map(Retention::totalBytes).flowOn(Dispatchers.IO)
 
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         prefs.edit().putBoolean(KEY_KEEP_NO_AUDIO, keepNoAudio).apply()

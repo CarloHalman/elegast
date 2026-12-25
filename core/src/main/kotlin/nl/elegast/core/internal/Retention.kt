@@ -1,5 +1,6 @@
 package nl.elegast.core.internal
 
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
@@ -28,6 +29,9 @@ internal object Retention {
         }
         return oldestFirst.filter { it.id in doomed }.map { it.id }
     }
+
+    /** The size of the files at [paths] together. A missing file counts as empty. */
+    fun totalBytes(paths: List<String>): Long = paths.sumOf { File(it).length() }
 
     /** The moment [months] calendar months before [nowMillis]. */
     fun cutoff(nowMillis: Long, months: Int, zone: ZoneId): Long =

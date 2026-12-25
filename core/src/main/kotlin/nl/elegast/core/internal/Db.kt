@@ -167,6 +167,9 @@ internal interface NoteDao {
     )
     suspend fun keptAudio(): List<KeptAudio>
 
+    @Query("SELECT audio_path FROM notes WHERE audio_path IS NOT NULL")
+    fun observeAudioPaths(): Flow<List<String>>
+
     @Query("UPDATE notes SET audio_path = NULL, audio_removed = 1 WHERE id = :id")
     suspend fun markAudioRemoved(id: String)
 
