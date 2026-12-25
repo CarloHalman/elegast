@@ -244,7 +244,7 @@ internal object AudioFiles {
     /** Wraps a PCM file in a WAV header. Used when the Opus encoder is not available. */
     fun writeWav(pcm: File, wav: File) {
         val dataBytes = pcm.length()
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        val header = ByteBuffer.allocate(WAV_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         header.put("RIFF".toByteArray()).putInt((36 + dataBytes).toInt()).put("WAVE".toByteArray())
         header.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
         header.putInt(AudioConfig.SAMPLE_RATE).putInt(AudioConfig.SAMPLE_RATE * 2).putShort(2).putShort(16)
@@ -269,13 +269,14 @@ internal object AudioFiles {
         }
     }
 
-    private const val WAV_HEADER_BYTES = 44
+    const val WAV_HEADER_BYTES = 44
 }
+
+/** How long the system codec calls wait for a buffer, in microseconds. */
+private const val CODEC_TIMEOUT_US = 10_000L
 
 /** Compresses PCM to Opus in an Ogg file with the system encoder. */
 internal object OpusEncoder {
-    private const val TIMEOUT_US = 10_000L
-
     fun encode(pcm: File, target: File) {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, AudioConfig.SAMPLE_RATE, 1)
         format.setInteger(MediaFormat.KEY_BIT_RATE, AudioConfig.OPUS_BITRATE)
@@ -295,7 +296,7 @@ internal object OpusEncoder {
                 val chunk = ByteArray(8192)
                 while (!outputDone) {
                     if (!inputDone) {
-                        val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                        val index = codec.dequeueInputBuffer(CODEC_TIMEOUT_US)
                         if (index >= 0) {
                             val buffer = codec.getInputBuffer(index)!!
                             val n = input.read(chunk, 0, minOf(chunk.size, buffer.capacity()))
@@ -311,7 +312,7 @@ internal object OpusEncoder {
                             }
                         }
                     }
-                    when (val out = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                    when (val out = codec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)) {
                         MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             track = muxer.addTrack(codec.outputFormat)
                             muxer.start()
@@ -355,8 +356,6 @@ internal object OpusEncoder {
 
 /** Turns an Opus file back into 16 kHz mono 16 bit PCM with the system decoder. */
 internal object OpusDecoder {
-    private const val TIMEOUT_US = 10_000L
-
     fun decode(source: File, target: File) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
@@ -381,7 +380,7 @@ internal object OpusDecoder {
             BufferedOutputStream(target.outputStream(), 1 shl 16).use { out ->
                 while (!outputDone) {
                     if (!inputDone) {
-                        val index = decoder.dequeueInputBuffer(TIMEOUT_US)
+                        val index = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
                         if (index >= 0) {
                             val size = extractor.readSampleData(decoder.getInputBuffer(index)!!, 0)
                             if (size < 0) {
@@ -393,7 +392,7 @@ internal object OpusDecoder {
                             }
                         }
                     }
-                    when (val index = decoder.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                    when (val index = decoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)) {
                         MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             val changed = decoder.outputFormat
                             rate = changed.intOr(MediaFormat.KEY_SAMPLE_RATE, rate)

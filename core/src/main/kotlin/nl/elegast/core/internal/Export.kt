@@ -2,6 +2,7 @@ package nl.elegast.core.internal
 
 import java.text.Normalizer
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -14,10 +15,10 @@ internal object Export {
     private val fileDate = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")
     private val isoFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssxxx")
 
-    fun isoWithOffset(millis: Long, offsetSeconds: Int): String {
-        val offset = ZoneOffset.ofTotalSeconds(offsetSeconds)
-        return Instant.ofEpochMilli(millis).atOffset(offset).format(isoFormat)
-    }
+    /** The local date and time of [millis] at a UTC offset of [offsetSeconds]. */
+    fun local(millis: Long, offsetSeconds: Int): OffsetDateTime = Instant.ofEpochMilli(millis).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds))
+
+    fun isoWithOffset(millis: Long, offsetSeconds: Int): String = local(millis, offsetSeconds).format(isoFormat)
 
     fun slug(title: String): String {
         val plain = Normalizer.normalize(title, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
@@ -29,35 +30,20 @@ internal object Export {
     /** For example `2026-12-25_1407_quick_first-words.md`, in the time zone the note was made in. */
     fun fileName(note: Note): String {
         val summary = note.summary
-        val local = Instant.ofEpochMilli(summary.createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(summary.utcOffsetSeconds))
-        return "${local.format(fileDate)}_${summary.mode.id}_${slug(summary.title)}.md"
+        return "${local(summary.createdAtMillis, summary.utcOffsetSeconds).format(fileDate)}_${summary.mode.id}_${slug(summary.title)}.md"
     }
 
     /** For example `notes-2026-12-25_1432.json`: one file per export, in the given offset. */
-    fun jsonFileName(exportedAtMillis: Long, offsetSeconds: Int): String {
-        val local = Instant.ofEpochMilli(exportedAtMillis).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds))
-        return "notes-${local.format(fileDate)}.json"
-    }
+    fun jsonFileName(exportedAtMillis: Long, offsetSeconds: Int): String = "notes-${local(exportedAtMillis, offsetSeconds).format(fileDate)}.json"
 
-    /** [name] with [n] before the extension, for example `a-2.md`. */
-    fun numberedName(name: String, n: Int): String {
-        val dot = name.lastIndexOf('.')
-        val stem = if (dot < 0) name else name.substring(0, dot)
-        val extension = if (dot < 0) "" else name.substring(dot)
-        return "$stem-$n$extension"
-    }
-
-    /** Gives every note a different file name: a repeat gets a number before the extension. */
+    /** Gives every note a different file name: a repeat gets a number before the extension, for example `a-2.md`. */
     fun fileNames(notes: List<Note>): List<String> {
         val used = HashSet<String>()
         return notes.map { note ->
-            val base = fileName(note)
-            var name = base
+            val base = fileName(note).removeSuffix(".md")
+            var name = "$base.md"
             var n = 2
-            while (!used.add(name)) {
-                name = base.removeSuffix(".md") + "-$n.md"
-                n++
-            }
+            while (!used.add(name)) name = "$base-${n++}.md"
             name
         }
     }
@@ -93,18 +79,8 @@ internal object Export {
         out.append("mode: ").append(yamlScalar(summary.mode.id)).append('\n')
         out.append("language: ").append(yamlScalar(summary.language)).append('\n')
         out.append("duration_seconds: ").append(seconds(summary.durationMs)).append('\n')
-        if (speakers.isEmpty()) {
-            out.append("speakers: []\n")
-        } else {
-            out.append("speakers:\n")
-            speakers.forEach { out.append("  - ").append(yamlScalar(it)).append('\n') }
-        }
-        if (summary.tags.isEmpty()) {
-            out.append("tags: []\n")
-        } else {
-            out.append("tags:\n")
-            summary.tags.forEach { out.append("  - ").append(yamlScalar(it)).append('\n') }
-        }
+        yamlList(out, "speakers", speakers)
+        yamlList(out, "tags", summary.tags)
         out.append("---\n")
         out.append('\n')
         for (segment in note.segments) {
@@ -113,6 +89,15 @@ internal object Export {
             out.append('\n').append(oneLine(segment.text)).append("\n\n")
         }
         return out.toString()
+    }
+
+    private fun yamlList(out: StringBuilder, key: String, values: List<String>) {
+        if (values.isEmpty()) {
+            out.append(key).append(": []\n")
+        } else {
+            out.append(key).append(":\n")
+            values.forEach { out.append("  - ").append(yamlScalar(it)).append('\n') }
+        }
     }
 
     private fun oneLine(text: String): String = text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim()

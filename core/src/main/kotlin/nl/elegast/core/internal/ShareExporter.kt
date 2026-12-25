@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.time.Instant
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.TimeZone
 import java.util.zip.ZipEntry
@@ -23,10 +21,7 @@ internal object ShareBundle {
     private val zipDate = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     /** For example `voice-notes-2026-12-25.zip`, in the given offset. */
-    fun zipName(exportedAtMillis: Long, offsetSeconds: Int): String {
-        val local = Instant.ofEpochMilli(exportedAtMillis).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds))
-        return "voice-notes-${local.format(zipDate)}.zip"
-    }
+    fun zipName(exportedAtMillis: Long, offsetSeconds: Int): String = "voice-notes-${Export.local(exportedAtMillis, offsetSeconds).format(zipDate)}.zip"
 
     /** A markdown file for one note, a zip with every markdown file and a JSON index for more. Null for no notes. */
     fun build(notes: List<Note>, exportedAtMillis: Long, offsetSeconds: Int): ShareFile? {

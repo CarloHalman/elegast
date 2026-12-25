@@ -53,7 +53,8 @@ internal class ModelFiles(val dir: File) {
     fun sizeBytes() = all.sumOf { if (it.isFile) it.length() else 0L }
 
     companion object {
-        val REQUIRED_NAMES = setOf("encoder.int8.onnx", "encoder.int8.weights", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+        /** The names of the files above, the only ones taken out of a model archive. */
+        val REQUIRED_NAMES = ModelFiles(File("")).all.map { it.name }.toSet()
     }
 }
 

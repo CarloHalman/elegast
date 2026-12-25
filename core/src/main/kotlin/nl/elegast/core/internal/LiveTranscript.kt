@@ -11,8 +11,8 @@ import kotlinx.coroutines.launch
 
 /** A piece of speech the voice detector closed: where it starts in the recording, in samples, and its samples. */
 internal class Speech(val startSample: Long, val samples: FloatArray) {
-    val startMs: Long get() = startSample * 1000 / AudioConfig.SAMPLE_RATE
-    val endMs: Long get() = startMs + samples.size * 1000L / AudioConfig.SAMPLE_RATE
+    val startMs: Long get() = AudioFiles.durationMs(startSample)
+    val endMs: Long get() = startMs + AudioFiles.durationMs(samples.size.toLong())
 }
 
 /** A voice detector: it takes windows of [WINDOW] samples and hands out each piece of speech once it is closed. */

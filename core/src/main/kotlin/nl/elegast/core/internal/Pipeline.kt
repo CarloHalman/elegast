@@ -176,7 +176,7 @@ internal class NotePipeline(
     /** The finished audio file of a note in the recordings folder, whether or not its row knows it. */
     private fun keptAudio(id: String): File? =
         File(recordingsDir, "$id.ogg").takeIf { it.length() > 0 }
-            ?: File(recordingsDir, "$id.wav").takeIf { it.length() > WAV_HEADER_BYTES }
+            ?: File(recordingsDir, "$id.wav").takeIf { it.length() > AudioFiles.WAV_HEADER_BYTES }
 
     suspend fun needsEncoding(): Boolean = dao.needingEncoding().isNotEmpty()
 
@@ -194,7 +194,7 @@ internal class NotePipeline(
         if (!pcm.isFile) return@withContext
         val audio = writeChecked(File(recordingsDir, "${note.id}.ogg"), { codec.encodeOpus(pcm, it) }, ::isOgg)
             ?: writeChecked(File(recordingsDir, "${note.id}.wav"), { codec.writeWav(pcm, it) }) {
-                it.length() == WAV_HEADER_BYTES + pcm.length()
+                it.length() == AudioFiles.WAV_HEADER_BYTES + pcm.length()
             }
             ?: return@withContext
         if (dao.setAudioPath(note.id, audio.path) == 0) audio.delete() else dropRawRecording(note.id, textReplacesAudio = false)
@@ -364,7 +364,6 @@ internal class NotePipeline(
         const val PART_EXTENSION = ".part"
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
-        const val WAV_HEADER_BYTES = 44L
         val OGG_MARK = "OggS".toByteArray()
         const val TITLE_WORDS = 6
         const val TITLE_MAX_CHARS = 50
