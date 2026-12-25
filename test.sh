@@ -32,16 +32,21 @@ local_tests() {
   return "$status"
 }
 
-# Runs inside the container as user builder. The files come in on stdin. The last line sums the test results of all
-# variants, so a test that runs for debug and release counts twice.
+# Runs inside the container as user builder. The files come in on stdin. It sums the test results of all variants, so
+# a test that runs for debug and release counts twice, and fails when Gradle passed without running a test.
 # shellcheck disable=SC2016
 container_script='
 mkdir src && tar -x -C src && cd src || exit 1
 status=0
 gradle --console=plain --max-workers=4 test || status=$?
-find . -path "*/build/test-results/*" -name "TEST-*.xml" -exec cat {} + \
+runs=$(find . -path "*/build/test-results/*" -name "TEST-*.xml" -exec cat {} + \
   | grep -o "<testsuite [^>]*" | sed "s/.* tests=\"\([0-9]*\)\".*/\1/" \
-  | awk "{n += \$1} END {print \"test.sh: \" n+0 \" test runs\"}"
+  | awk "{n += \$1} END {print n+0}")
+echo "test.sh: $runs test runs"
+if [ "$status" -eq 0 ] && [ "$runs" -eq 0 ]; then
+  echo "test.sh: Gradle ran no tests" >&2
+  status=1
+fi
 exit $status'
 
 # Gradle runs in the container at the version and checksum of the wrapper, so the wrapper jar is not needed. The
@@ -70,15 +75,18 @@ container_tests() {
     return 1
   fi
 
-  docker build -q -f docker/test.Dockerfile -t elegast-test:ci \
-    --build-arg "GRADLE_VERSION=$version" --build-arg "GRADLE_SHA256=$sha" --build-arg "PLATFORM=$platform" docker >/dev/null
+  # The run uses the image id this build gave, so two runs at once never use each other's image. The image stays
+  # afterwards as a cache for the next run, under the tag of the newest build.
+  local image
+  image=$(docker build -q -f docker/test.Dockerfile -t elegast-test:ci \
+    --build-arg "GRADLE_VERSION=$version" --build-arg "GRADLE_SHA256=$sha" --build-arg "PLATFORM=$platform" docker)
 
   # The trap runs after this function ends, so the name is not local.
   name="elegast-test-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
   trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
   trap 'exit 130' INT TERM
-  git ls-files -z --cached --others --exclude-standard | tar --null -T - --ignore-failed-read -c \
-    | docker run -i --name "$name" elegast-test:ci sh -c "$container_script"
+  git ls-files -z --cached --others --exclude-standard | tar --null -T - -c \
+    | docker run -i --name "$name" "$image" sh -c "$container_script"
 }
 
 if have_jdk && have_sdk && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
