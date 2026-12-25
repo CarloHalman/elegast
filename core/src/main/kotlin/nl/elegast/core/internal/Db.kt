@@ -300,10 +300,15 @@ internal abstract class ElegastDb : RoomDatabase() {
     /** Merges the search index, so the words of deleted notes do not stay in its older parts. */
     fun optimizeSearch() = openHelper.writableDatabase.execSQL("INSERT INTO segments_fts(segments_fts) VALUES('optimize')")
 
-    /** Overwrites deleted text in the database file instead of only marking its space free. Set on the write connection. */
-    object SecureDelete : Callback() {
+    /**
+     * Set on the write connection. secure_delete overwrites deleted text in the database file instead of only marking
+     * its space free. synchronous FULL makes a commit reach the storage before it returns: Android opens a WAL database
+     * with NORMAL, and then a power loss can undo a saved transcript after its raw recording was already deleted.
+     */
+    object WriteSettings : Callback() {
         override fun onOpen(db: SupportSQLiteDatabase) {
             db.query("PRAGMA secure_delete = ON").close()
+            db.query("PRAGMA synchronous = FULL").close()
         }
     }
 }

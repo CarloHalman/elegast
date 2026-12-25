@@ -39,7 +39,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // A failure in background work, such as a full storage, is logged and never stops the app: the app must still open
     // to record, export or delete notes. The queue tries again later.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(TAG, "Background work failed", e) })
-    private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db").addCallback(ElegastDb.SecureDelete).build()
+    private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db").addCallback(ElegastDb.WriteSettings).build()
     private val dao = db.notes()
     private val tagDao = db.tags()
     private val tagService = TagService(RoomTagStore(db))
