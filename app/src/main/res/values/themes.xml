@@ -1,5 +1,8 @@
 <resources>
-    <style name="Theme.Elegast" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Elegast" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+    </style>
 
     <style name="Theme.Elegast.Transparent" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
