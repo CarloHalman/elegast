@@ -22,7 +22,6 @@ class ExportTest {
         tags: List<String> = emptyList(),
     ) = Note(
         NoteSummary(id, title, created, offset, durationMs, NoteMode.QUICK, language, NoteStatus.DONE, null, tags = tags),
-        null,
         segments,
     )
 

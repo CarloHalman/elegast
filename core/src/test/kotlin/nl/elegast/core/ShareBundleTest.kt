@@ -15,7 +15,6 @@ class ShareBundleTest {
 
     private fun note(id: String, title: String, text: String, tags: List<String> = emptyList()) = Note(
         NoteSummary(id, title, created, 3600, 63_400, NoteMode.QUICK, "en", NoteStatus.DONE, null, tags = tags),
-        null,
         listOf(Segment(0, 0, 5_000, null, text)),
     )
 

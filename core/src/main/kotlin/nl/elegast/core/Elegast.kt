@@ -206,7 +206,6 @@ data class Segment(
 
 data class Note(
     val summary: NoteSummary,
-    val audioPath: String?,
     val segments: List<Segment>,
 )
 
