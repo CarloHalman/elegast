@@ -44,17 +44,13 @@ class QuickNoteActivity : ComponentActivity() {
             hostTagStep()
             return
         }
-        when (elegast.recordingState.value) {
-            is RecordingState.Recording -> {
-                elegast.stop(withTagStep = true)
-                hostTagStep()
-            }
-            RecordingState.Starting -> finish()
-            RecordingState.Idle -> if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
-                askPermission.launch(Manifest.permission.RECORD_AUDIO)
-            } else {
-                finish()
-            }
+        if (widgetStops(elegast.recordingState.value)) {
+            elegast.stop(withTagStep = true)
+            hostTagStep()
+        } else if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
+            askPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            finish()
         }
     }
 
@@ -87,3 +83,6 @@ class QuickNoteActivity : ComponentActivity() {
 
     private fun start(): StartResult = startQuickNote(this, elegast)
 }
+
+/** True when a tap on the widget stops the note: one is running, or still starting while the widget shows it as running. */
+internal fun widgetStops(state: RecordingState): Boolean = state != RecordingState.Idle
