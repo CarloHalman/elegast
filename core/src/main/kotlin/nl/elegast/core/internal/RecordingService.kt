@@ -31,6 +31,10 @@ internal class RecordingService : Service() {
     /** The type this service is in the foreground with, or 0 before it is. */
     private var foregroundType = 0
 
+    /** The newest start. Stopping with it does nothing when a newer start, such as a new recording, came in meanwhile. */
+    private var lastStartId = 0
+    private var lastStatus: HostStatus? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -40,6 +44,7 @@ internal class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val engine = Engine.get(applicationContext)
+        lastStartId = startId
         when (intent?.action) {
             ACTION_STOP -> engine.stop()
             ACTION_RECORD -> {
@@ -50,17 +55,17 @@ internal class RecordingService : Service() {
             else -> show(HostStatus(engine.recordingState.value, 1, engine.modelState.value))
         }
         if (watcher == null) {
-            watcher = scope.launch {
-                engine.hostStatus.collect { status ->
-                    if (!status.busy) {
-                        stopSelf()
-                    } else {
-                        show(status)
-                    }
-                }
-            }
+            watcher = scope.launch { engine.hostStatus.collect(::update) }
+        } else if (intent?.action == ACTION_STOP) {
+            // A stop with nothing to stop brings no new status, and the last one may have tried to stop with an older start.
+            lastStatus?.let(::update)
         }
         return START_NOT_STICKY
+    }
+
+    private fun update(status: HostStatus) {
+        lastStatus = status
+        if (status.busy) show(status) else stopSelf(lastStartId)
     }
 
     /** Enters the foreground only when the type changes: each call checks the type again, so a status update only redraws the notification. */
