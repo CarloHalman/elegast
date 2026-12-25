@@ -101,30 +101,30 @@ private fun startProblem(result: StartResult): String? = when (result) {
     else -> null
 }
 
+/** The permissions a quick note still lacks: the microphone, and from Android 13 on the notifications. */
+fun missingRecordPermissions(sdk: Int, granted: (String) -> Boolean): List<String> =
+    listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { sdk >= 33 }).filterNot(granted)
+
 /**
- * Starts or stops a note. It asks for the microphone and notification permissions when they are missing. Stopping opens
- * the tag step.
+ * Starts or stops a note. It asks for the missing permissions in one request, as Android drops a second request made
+ * while the first is shown. Without the microphone the note starts once it is granted. Stopping opens the tag step.
  */
 @Composable
 fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Unit {
     val context = LocalContext.current
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) elegast.startQuickNote()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted[Manifest.permission.RECORD_AUDIO] == true) startQuickNote(context, elegast)
     }
     return remember(elegast) {
         { recording: Boolean ->
             if (recording) {
                 elegast.stop(withTagStep = true)
             } else {
-                if (Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                val missing = missingRecordPermissions(Build.VERSION.SDK_INT) {
+                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
                 }
-                if (startQuickNote(context, elegast) == StartResult.NEEDS_MICROPHONE_PERMISSION) {
-                    askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                }
+                if (missing.isNotEmpty()) ask.launch(missing.toTypedArray())
+                if (Manifest.permission.RECORD_AUDIO !in missing) startQuickNote(context, elegast)
             }
         }
     }
