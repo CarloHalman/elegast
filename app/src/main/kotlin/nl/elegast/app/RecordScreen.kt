@@ -245,12 +245,12 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val active = state is RecordingState.Recording
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(AppClock.now()) }
     val levels = remember { mutableStateListOf<Float>() }
     LaunchedEffect(state) {
         levels.clear()
         while (state is RecordingState.Recording) {
-            now = System.currentTimeMillis()
+            now = AppClock.now()
             levels.add(elegast.inputLevel.value)
             if (levels.size > MAX_LEVELS) levels.removeAt(0)
             delay(50)

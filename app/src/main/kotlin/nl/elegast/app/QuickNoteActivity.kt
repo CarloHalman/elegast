@@ -21,14 +21,13 @@ import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
-import nl.elegast.core.Elegast
 
 /**
  * A transparent screen the widget opens. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the tag step. Starting from a visible
  * screen is always allowed for a microphone service, and this is where the microphone permission can be asked for.
  */
 class QuickNoteActivity : ComponentActivity() {
-    private val elegast by lazy { Elegast.get(this) }
+    private val elegast by lazy { ElegastSource.get(this) }
 
     /** The note whose tag step this screen showed last. */
     private var shownNoteId: String? = null

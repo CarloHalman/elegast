@@ -71,7 +71,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(System.currentTimeMillis()) }
+    val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(AppClock.now()) }
     val activity = LocalContext.current as? Activity
     var secondsLeft by remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
     val clip = rememberTagClip(noteId)
@@ -98,14 +98,14 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
 
     LaunchedEffect(clip.result) {
         clip.takeResult()?.let {
-            session.addWords(it.words, System.currentTimeMillis())
+            session.addWords(it.words, AppClock.now())
             message = it.error
         }
     }
 
     LaunchedEffect(Unit) {
         while (true) {
-            val now = System.currentTimeMillis()
+            val now = AppClock.now()
             // Speaking keeps the step open.
             if (clip.speaking != Speaking.IDLE) session.touch(now)
             secondsLeft = session.secondsLeft(now)
@@ -122,7 +122,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
     }
 
     fun toggleSpeaking() {
-        session.touch(System.currentTimeMillis())
+        session.touch(AppClock.now())
         when (clip.speaking) {
             Speaking.IDLE -> when (clip.start()) {
                 StartResult.STARTED -> Unit
@@ -146,7 +146,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
                 awaitPointerEventScope {
                     while (true) {
                         awaitPointerEvent(PointerEventPass.Initial)
-                        session.touch(System.currentTimeMillis())
+                        session.touch(AppClock.now())
                     }
                 }
             },
@@ -169,7 +169,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
         ) {
             Field(
                 session.typed,
-                { session.type(it, System.currentTimeMillis()) },
+                { session.type(it, AppClock.now()) },
                 Modifier.weight(1f),
                 placeholder = "Type or speak tags",
                 singleLine = false,
@@ -198,7 +198,7 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.Checkbox) { session.toggle(tag.id, System.currentTimeMillis()) }
+                                .clickable(role = Role.Checkbox) { session.toggle(tag.id, AppClock.now()) }
                                 .padding(horizontal = 12.dp, vertical = m.d(9)),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,

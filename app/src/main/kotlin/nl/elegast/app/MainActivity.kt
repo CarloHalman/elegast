@@ -43,7 +43,7 @@ private object Route {
 }
 
 class MainActivity : ComponentActivity() {
-    private val elegast by lazy { Elegast.get(this) }
+    private val elegast by lazy { ElegastSource.get(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
