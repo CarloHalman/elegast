@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +60,8 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
-    var adding by remember { mutableStateOf(false) }
-    var newLabel by remember { mutableStateOf("") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var newLabel by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(adding) { if (adding) focus.requestFocus() }
@@ -142,10 +143,12 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var mergeWith by remember { mutableStateOf<Tag?>(null) }
-    var newAlias by remember { mutableStateOf("") }
-    var label by remember(tag?.label) { mutableStateOf(tag?.label.orEmpty()) }
-    var about by remember(tag?.about) { mutableStateOf(tag?.about.orEmpty()) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var newAlias by rememberSaveable { mutableStateOf("") }
+    var labelDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var aboutDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    val label = labelDraft ?: tag?.label.orEmpty()
+    val about = aboutDraft ?: tag?.about.orEmpty()
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
 
     /** Leaves the page once, also when the tag list and the delete both ask for it. */
@@ -194,11 +197,11 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = m.d(16)).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(m.d(16))) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("Main label")
-                Field(label, { label = it }, Modifier.fillMaxWidth())
+                Field(label, { labelDraft = it }, Modifier.fillMaxWidth())
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("About")
-                Field(about, { about = it }, Modifier.fillMaxWidth(), singleLine = false, minLines = 3)
+                Field(about, { aboutDraft = it }, Modifier.fillMaxWidth(), singleLine = false, minLines = 3)
             }
             message?.let { Text(it, color = p.mark2) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -105,4 +105,16 @@ class LibraryFilterTest {
         assertEquals(a to b, orderedRange(a, b))
         assertEquals(null to b, orderedRange(null, b))
     }
+
+    @Test
+    fun aRotationKeepsEveryPartOfTheFilter() {
+        val filter = LibraryFilter(setOf("t1", "t2"), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 9), NoteMode.QUICK, "nl")
+
+        assertEquals(filter, LibraryFilter.fromSaved(filter.toSaved()))
+    }
+
+    @Test
+    fun aRotationKeepsAnEmptyFilterEmpty() {
+        assertEquals(LibraryFilter(), LibraryFilter.fromSaved(LibraryFilter().toSaved()))
+    }
 }

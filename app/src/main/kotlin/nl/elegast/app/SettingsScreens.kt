@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.AudioLimits.orNull
 import nl.elegast.app.ui.Accent
-import nl.elegast.app.ui.Appearance
 import nl.elegast.app.ui.AppFont
+import nl.elegast.app.ui.Appearance
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.Density
@@ -247,10 +248,10 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     val p = LocalPalette.current
     val settings by elegast.settings.collectAsStateWithLifecycle()
     val inUse by remember { elegast.keptAudioBytes() }.collectAsStateWithLifecycle(null)
-    var sizeText by remember(settings.maxAudioBytes) { mutableStateOf(AudioLimits.formatGb(settings.maxAudioBytes)) }
-    var ageText by remember(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths?.toString().orEmpty()) }
-    var confirmKeepNone by remember { mutableStateOf(false) }
-    var confirmLimits by remember { mutableStateOf(false) }
+    var sizeText by rememberSaveable(settings.maxAudioBytes) { mutableStateOf(AudioLimits.formatGb(settings.maxAudioBytes)) }
+    var ageText by rememberSaveable(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths?.toString().orEmpty()) }
+    var confirmKeepNone by rememberSaveable { mutableStateOf(false) }
+    var confirmLimits by rememberSaveable { mutableStateOf(false) }
 
     val size = AudioLimits.parseGb(sizeText)
     val age = AudioLimits.parseMonths(ageText)
@@ -364,7 +365,7 @@ private fun LimitField(label: String, unit: String, value: String, onChange: (St
 fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val settings by elegast.settings.collectAsStateWithLifecycle()
-    var url by remember { mutableStateOf(settings.modelUrl) }
+    var url by rememberSaveable { mutableStateOf(settings.modelUrl) }
 
     // Saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
     fun saveUrl() {
@@ -373,7 +374,7 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
         url = elegast.settings.value.modelUrl
     }
     DisposableEffect(Unit) { onDispose { saveUrl() } }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) elegast.importModel(uri.toString())
     }

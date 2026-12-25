@@ -1,5 +1,6 @@
 package nl.elegast.app
 
+import androidx.compose.runtime.saveable.listSaver
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -23,6 +24,9 @@ data class LibraryFilter(
     val activeCount: Int
         get() = listOf(tagIds.isNotEmpty(), from != null || to != null, mode != null, language != null).count { it }
 
+    /** The filter as plain values that survive a rotation and the app being stopped in the background. */
+    fun toSaved(): List<Any> = listOf(ArrayList(tagIds), from?.toString().orEmpty(), to?.toString().orEmpty(), mode?.name.orEmpty(), language.orEmpty())
+
     fun toCore(): NoteFilter = NoteFilter(
         fromDate = from,
         toDate = to,
@@ -30,6 +34,19 @@ data class LibraryFilter(
         tagIds = tagIds,
         language = language,
     )
+
+    companion object {
+        /** Gives back a filter from [toSaved]. */
+        fun fromSaved(saved: List<Any?>): LibraryFilter = LibraryFilter(
+            tagIds = (saved[0] as List<*>).filterIsInstance<String>().toSet(),
+            from = (saved[1] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
+            to = (saved[2] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
+            mode = (saved[3] as String).ifEmpty { null }?.let { NoteMode.valueOf(it) },
+            language = (saved[4] as String).ifEmpty { null },
+        )
+
+        val Saver = listSaver<LibraryFilter, Any>(save = { it.toSaved() }, restore = { fromSaved(it) })
+    }
 }
 
 /** The native name of a language code, for example `nl` becomes Nederlands. */

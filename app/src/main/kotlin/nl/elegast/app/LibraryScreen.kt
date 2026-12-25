@@ -36,7 +36,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.ZoneId
+import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
@@ -57,7 +62,6 @@ import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
-import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.ellipsis
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteFilter
@@ -72,21 +76,22 @@ private enum class FilterPage { MAIN, MODE, TAGS, LANGUAGE }
 fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit, onExport: (List<String>?) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(LibraryFilter()) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var page by remember { mutableStateOf(FilterPage.MAIN) }
-    var dateDialog by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val selected = remember { mutableStateListOf<String>() }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable(stateSaver = LibraryFilter.Saver) { mutableStateOf(LibraryFilter()) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(FilterPage.MAIN) }
+    var dateDialog by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val selected = rememberSaveable(saver = listSaver<SnapshotStateList<String>, String>({ ArrayList(it) }, { it.toMutableStateList() })) { mutableStateListOf<String>() }
     val allTags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val coreFilter: NoteFilter = remember(filter) { filter.toCore() }
-    val notes by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle(emptyList())
+    val loadedNotes by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle<List<NoteSummary>?>(null)
+    val notes = loadedNotes.orEmpty()
     val languages by remember { elegast.languages() }.collectAsStateWithLifecycle(emptyList())
     val selecting = selected.isNotEmpty()
     // A note that is deleted or filtered away can no longer be selected, so a selection never holds hidden notes.
-    LaunchedEffect(notes) {
-        val shown = notes.map { it.id }.toSet()
+    LaunchedEffect(loadedNotes) {
+        val shown = loadedNotes?.map { it.id }?.toSet() ?: return@LaunchedEffect
         selected.removeAll { it !in shown }
     }
 
