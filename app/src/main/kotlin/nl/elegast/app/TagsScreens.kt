@@ -142,7 +142,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val tag: Tag? = tags.firstOrNull { it.id == id }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var mergeWith by remember { mutableStateOf<Tag?>(null) }
+    var mergeWithId by rememberSaveable { mutableStateOf<String?>(null) }
     var newAlias by rememberSaveable { mutableStateOf("") }
     var labelDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var aboutDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -235,23 +235,23 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Merge another tag into this one", Modifier.padding(bottom = 0.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        others.forEach { other -> ElegastChip(other.label, selected = false, onClick = { mergeWith = other }) }
+                        others.forEach { other -> ElegastChip(other.label, selected = false, onClick = { mergeWithId = other.id }) }
                     }
                 }
             }
             ElegastButton("Delete tag", { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
         }
     }
-    mergeWith?.let { other ->
+    tags.firstOrNull { it.id == mergeWithId }?.let { other ->
         ConfirmDialog(
             title = "Merge ${other.label} into ${tag?.label.orEmpty()}?",
             text = "The notes and the aliases of ${other.label} move to ${tag?.label.orEmpty()}, and ${other.label} is removed. This cannot be undone.",
             confirm = "Merge",
             onConfirm = {
-                mergeWith = null
+                mergeWithId = null
                 scope.launch { message = (elegast.mergeTags(id, other.id) as? TagResult.Refused)?.message }
             },
-            onDismiss = { mergeWith = null },
+            onDismiss = { mergeWithId = null },
         )
     }
     if (confirmDelete) {
