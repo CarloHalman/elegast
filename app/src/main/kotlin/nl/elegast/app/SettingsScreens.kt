@@ -70,8 +70,6 @@ import nl.elegast.app.ui.WaveStyle
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
 
-private fun formatMb(bytes: Long): String = String.format(java.util.Locale.ROOT, "%.0f MB", bytes / 1_048_576.0)
-
 /** The page every setting hangs from. Settings are behind a button on the record screen. */
 @Composable
 fun SettingsHome(
@@ -109,7 +107,7 @@ private fun modelSummary(state: ModelState): String = when (state) {
     ModelState.Missing -> "Not on this phone"
     is ModelState.Downloading -> "Downloading"
     is ModelState.Unpacking -> "Unpacking"
-    is ModelState.Ready -> "Ready, ${formatMb(state.sizeBytes)}"
+    is ModelState.Ready -> "Ready, ${AudioLimits.formatSize(state.sizeBytes)}"
     is ModelState.Failed -> "Failed"
 }
 
@@ -384,9 +382,9 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
         Text(
             when (val state = model) {
                 ModelState.Missing -> "Not on this phone. The download is about 466 MB and needs about 640 MB when unpacked."
-                is ModelState.Downloading -> "Downloading ${formatMb(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${formatMb(state.bytesTotal)}" else ""
-                is ModelState.Unpacking -> "Unpacking ${formatMb(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${formatMb(state.bytesTotal)}" else ""
-                is ModelState.Ready -> "Ready, ${formatMb(state.sizeBytes)} on this phone"
+                is ModelState.Downloading -> "Downloading ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
+                is ModelState.Unpacking -> "Unpacking ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
+                is ModelState.Ready -> "Ready, ${AudioLimits.formatSize(state.sizeBytes)} on this phone"
                 is ModelState.Failed -> "Failed: ${state.message}"
             },
         )
