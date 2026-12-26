@@ -38,6 +38,19 @@ interface Elegast {
     /** Fetches the speaker models, about 34 MB. Does nothing when they are there or on their way. Starting a meeting does it too. */
     fun downloadSpeakerModels() {}
 
+    /**
+     * The tags of a note that could not be saved, such as on a full storage, with what was entered, or null. The tag
+     * step has closed by then, so the screen shows the reason and offers [retryTagSave]. A later save of the same note
+     * that works clears it.
+     */
+    val tagSaveFailure: StateFlow<TagSaveFailure?> get() = NO_TAG_FAILURE
+
+    /** Saves the entry of [tagSaveFailure] again. Does nothing when there is none. */
+    fun retryTagSave() {}
+
+    /** Forgets [tagSaveFailure] when the user gives up on it. */
+    fun dismissTagSaveFailure() {}
+
     fun cancelSpeakerModelDownload() {}
 
     /**
@@ -187,6 +200,9 @@ interface Elegast {
 
         /** The [liveTentative] of an implementation without live words. */
         val NO_WORDS: StateFlow<String> = MutableStateFlow("")
+
+        /** The [tagSaveFailure] of an implementation that cannot fail to save. */
+        val NO_TAG_FAILURE: StateFlow<TagSaveFailure?> = MutableStateFlow(null)
 
         /** The [speakerModelState] of an implementation without meeting mode. */
         val NO_SPEAKER_MODELS: StateFlow<ModelState> = MutableStateFlow(ModelState.Missing)
@@ -376,3 +392,6 @@ sealed interface TagResult {
 }
 
 data class TagClipResult(val words: List<String>, val error: String? = null)
+
+/** The entry of a tag step that could not be saved, kept so nothing typed is lost. [reason] is the plain cause. */
+data class TagSaveFailure(val noteId: String, val typed: String, val pickedTagIds: List<String>, val reason: String)

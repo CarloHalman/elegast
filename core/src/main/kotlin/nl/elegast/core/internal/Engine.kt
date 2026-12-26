@@ -36,6 +36,7 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
 import nl.elegast.core.TagResult
+import nl.elegast.core.TagSaveFailure
 
 /** The tag of every log line of the core. Log lines carry errors only, never note text. */
 internal const val LOG_TAG = "Elegast"
@@ -85,6 +86,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
         .stateIn(scope, SharingStarted.Eagerly, modelInfos(models.states.value, store.value.activeModelId))
 
     override val speakerModelState: StateFlow<ModelState> = speakerModels.state
+    override val tagSaveFailure: StateFlow<TagSaveFailure?> = tagStep.failure
 
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
@@ -210,6 +212,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     override fun dismissTagPrompt(noteId: String) = tagStep.close(noteId)
+
+    override fun retryTagSave() = tagStep.retry()
+
+    override fun dismissTagSaveFailure() = tagStep.dismissFailure()
 
     override fun startTagClip(): StartResult = recorder.startTagClip()
 

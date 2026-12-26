@@ -10,8 +10,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import nl.elegast.core.TagSaveFailure
 import nl.elegast.core.internal.TagStep
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,16 +39,66 @@ class TagStepTest {
     }
 
     @Test
-    fun theStepClosesWhenTheSaveFails() = runBlocking {
+    fun theStepClosesWhenTheSaveFailsAndTheEntryIsKept() = runBlocking {
         val logged = ArrayList<Throwable>()
         val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, e -> synchronized(logged) { logged.add(e) } })
         val failing = TagStep(scope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io)
         failing.open("n1")
 
-        failing.finish("n1", "work", emptyList()).join()
+        failing.finish("n1", "work, home", listOf("t1")).join()
 
         assertEquals(null, failing.prompt.value)
-        assertEquals(1, synchronized(logged) { logged.size })
+        assertEquals(TagSaveFailure("n1", "work, home", listOf("t1"), "database or disk is full"), failing.failure.value)
+        // The failure is reported through the flow, not thrown into the scope.
+        assertEquals(0, synchronized(logged) { logged.size })
+    }
+
+    @Test
+    fun aRetrySavesTheKeptEntryAndClearsTheFailure() = runBlocking {
+        var full = true
+        val flaky = TagStep(engineScope, { id, words, picked -> if (full) throw IllegalStateException("database or disk is full") else synchronized(saved) { saved.add(Triple(id, words, picked)) } }, io)
+        flaky.open("n1")
+        flaky.finish("n1", "work, home", listOf("t1")).join()
+        assertTrue(saved.isEmpty())
+
+        full = false
+        flaky.retry()
+        withTimeout(5_000) { while (flaky.failure.value != null) delay(10) }
+
+        assertEquals(listOf(Triple("n1", listOf("work", "home"), listOf("t1"))), synchronized(saved) { saved.toList() })
+    }
+
+    @Test
+    fun aRetryThatFailsAgainKeepsTheEntry() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
+        val failing = TagStep(scope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io)
+        failing.finish("n1", "work", emptyList()).join()
+        val first = failing.failure.value
+
+        failing.retry()
+        delay(100)
+        executor.submit {}.get()
+
+        assertEquals(first, failing.failure.value)
+    }
+
+    @Test
+    fun aSavedNoteDoesNotClearTheFailureOfAnotherNote() = runBlocking {
+        val failing = TagStep(engineScope, { id, _, _ -> if (id == "n1") throw IllegalStateException("full") }, io)
+        failing.finish("n1", "work", emptyList()).join()
+
+        failing.finish("n2", "home", emptyList()).join()
+
+        assertEquals("n1", failing.failure.value?.noteId)
+        failing.dismissFailure()
+        assertEquals(null, failing.failure.value)
+    }
+
+    @Test
+    fun retryWithoutAFailureDoesNothing() {
+        step.retry()
+
+        assertTrue(saved.isEmpty())
     }
 
     @Test
