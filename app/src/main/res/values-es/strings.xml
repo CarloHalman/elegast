@@ -95,6 +95,7 @@
     <string name="export_tags">Etiquetas</string>
     <string name="export_mode">Tipo</string>
     <string name="export_language">Idioma</string>
+    <string name="export_no_languages">Aún no hay idiomas</string>
     <plurals name="export_matches">
         <item quantity="one">%1$d nota coincide</item>
         <item quantity="many">%1$d notas coinciden</item>

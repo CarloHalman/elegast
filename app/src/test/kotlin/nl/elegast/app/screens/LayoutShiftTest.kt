@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.AudioStorageScreen
+import nl.elegast.app.ExportScreen
 import nl.elegast.app.LibraryScreen
 import nl.elegast.app.ui.ElegastChip
 import org.junit.Assert.assertEquals
@@ -82,5 +83,20 @@ class LayoutShiftTest {
         rule.waitForIdle()
         assertSame("message with a wrong value", saved, rule.onNodeWithText("Fix the fields above").getBoundsInRoot(), checkTop = true, checkSize = false)
         assertSame("second field with an error", secondField, fields[1].getBoundsInRoot())
+    }
+
+    @Test fun theMassExportRowsKeepTheirPlaceWhenTagsAndLanguagesArrive() {
+        rule.setScreen { ExportScreen(fake, null, onBack = {}, onMessage = {}) }
+        rule.waitForIdle()
+        val mode = rule.onNodeWithText("Mode").getBoundsInRoot()
+        val language = rule.onNodeWithText("Language").getBoundsInRoot()
+        val include = rule.onNodeWithText("INCLUDE").getBoundsInRoot()
+        fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
+        fake.setNotes(testNote("n1", "First"), testNote("n2", "Second", language = "nl"))
+        rule.waitForIdle()
+        rule.onNodeWithText("home").assertExists()
+        assertSame("mode row", mode, rule.onNodeWithText("Mode").getBoundsInRoot())
+        assertSame("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
+        assertSame("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
     }
 }

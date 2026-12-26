@@ -92,6 +92,7 @@
     <string name="export_tags">Tags</string>
     <string name="export_mode">Soort</string>
     <string name="export_language">Taal</string>
+    <string name="export_no_languages">Nog geen talen</string>
     <plurals name="export_matches">
         <item quantity="one">%1$d notitie komt overeen</item>
         <item quantity="other">%1$d notities komen overeen</item>

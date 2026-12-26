@@ -92,6 +92,7 @@
     <string name="export_tags">Tags</string>
     <string name="export_mode">Mode</string>
     <string name="export_language">Language</string>
+    <string name="export_no_languages">No languages yet</string>
     <plurals name="export_matches">
         <item quantity="one">%1$d note matches</item>
         <item quantity="other">%1$d notes match</item>

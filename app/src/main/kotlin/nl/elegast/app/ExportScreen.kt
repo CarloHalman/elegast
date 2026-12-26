@@ -52,6 +52,10 @@ import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
+import nl.elegast.core.Tag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteSummary
 import androidx.compose.ui.res.stringResource
@@ -257,8 +261,9 @@ private fun MassScope(
     onDate: () -> Unit,
 ) {
     val p = LocalPalette.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val languages by remember { elegast.languages() }.collectAsStateWithLifecycle(emptyList())
+    // Null until loaded: each row below holds its place from the first frame, so nothing is pushed down when the lists arrive.
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
+    val languages by remember { elegast.languages() }.collectAsStateWithLifecycle<List<String>?>(null)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.export_date_range), color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -268,29 +273,25 @@ private fun MassScope(
                 DateBox(filter.to, onDate, Modifier.weight(1f))
             }
         }
-        if (tags.isNotEmpty()) {
-            ChipRow(stringResource(R.string.export_tags)) {
-                tags.forEach { tag ->
-                    ElegastChip(tag.label, tag.id in filter.tagIds, {
-                        onChange(filter.copy(tagIds = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id))
-                    })
-                }
+        ChipRow(stringResource(R.string.export_tags), if (tags?.isEmpty() == true) stringResource(R.string.filter_no_tags) else null) {
+            tags.orEmpty().forEach { tag ->
+                ElegastChip(tag.label, tag.id in filter.tagIds, {
+                    onChange(filter.copy(tagIds = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id))
+                })
             }
         }
-        ChipRow(stringResource(R.string.export_mode)) {
+        ChipRow(stringResource(R.string.export_mode), null) {
             NoteMode.entries.forEach { mode ->
                 ElegastChip(stringResource(mode.label()), mode in filter.modes, {
                     onChange(filter.copy(modes = if (mode in filter.modes) filter.modes - mode else filter.modes + mode))
                 })
             }
         }
-        if (languages.isNotEmpty()) {
-            ChipRow(stringResource(R.string.export_language)) {
-                languages.forEach { code ->
-                    ElegastChip(languageName(code), code in filter.languages, {
-                        onChange(filter.copy(languages = if (code in filter.languages) filter.languages - code else filter.languages + code))
-                    })
-                }
+        ChipRow(stringResource(R.string.export_language), if (languages?.isEmpty() == true) stringResource(R.string.export_no_languages) else null) {
+            languages.orEmpty().forEach { code ->
+                ElegastChip(languageName(code), code in filter.languages, {
+                    onChange(filter.copy(languages = if (code in filter.languages) filter.languages - code else filter.languages + code))
+                })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,11 +302,15 @@ private fun MassScope(
 }
 
 @Composable
-private fun ChipRow(label: String, chips: @Composable () -> Unit) {
+private fun ChipRow(label: String, emptyText: String?, chips: @Composable () -> Unit) {
     val p = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+        // The row is as high as one chip from the start, loaded or empty.
+        Box(Modifier.heightIn(min = 36.dp)) {
+            if (emptyText != null) Text(emptyText, Modifier.align(Alignment.CenterStart), color = p.muted)
+            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+        }
     }
 }
 
