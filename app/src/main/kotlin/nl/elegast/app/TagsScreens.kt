@@ -142,7 +142,6 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val tag: Tag? = tags.firstOrNull { it.id == id }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var mergeWithId by rememberSaveable { mutableStateOf<String?>(null) }
     var newAlias by rememberSaveable { mutableStateOf("") }
     var labelDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var aboutDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -230,29 +229,8 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                 }
                 Text("Words like these are turned into the main label.", color = p.muted, style = MaterialTheme.typography.bodySmall)
             }
-            val others = tags.filter { it.id != id }
-            if (others.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Merge another tag into this one", Modifier.padding(bottom = 0.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        others.forEach { other -> ElegastChip(other.label, selected = false, onClick = { mergeWithId = other.id }) }
-                    }
-                }
-            }
             ElegastButton("Delete tag", { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
         }
-    }
-    tags.firstOrNull { it.id == mergeWithId }?.let { other ->
-        ConfirmDialog(
-            title = "Merge ${other.label} into ${tag?.label.orEmpty()}?",
-            text = "The notes and the aliases of ${other.label} move to ${tag?.label.orEmpty()}, and ${other.label} is removed. This cannot be undone.",
-            confirm = "Merge",
-            onConfirm = {
-                mergeWithId = null
-                scope.launch { message = (elegast.mergeTags(id, other.id) as? TagResult.Refused)?.message }
-            },
-            onDismiss = { mergeWithId = null },
-        )
     }
     if (confirmDelete) {
         val name = tag?.label.orEmpty()

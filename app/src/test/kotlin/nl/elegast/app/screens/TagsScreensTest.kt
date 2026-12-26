@@ -202,21 +202,11 @@ class TagPageTest {
         field(2).assertFieldText("work")
     }
 
-    @Test fun mergingAsksFirstAndMovesTheOtherTag() {
+    @Test fun theTagPageHasNoMergeSection() {
         tags()
         show()
-        rule.onNodeWithText("work").performScrollTo().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Merge work into home?").assertIsDisplayed()
-        rule.onNodeWithText("Cancel").performClick()
-        rule.waitForIdle()
-        assertTrue(fake.tagCalls.isEmpty())
-        rule.onNodeWithText("work").performScrollTo().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Merge").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("merge:a:b"), fake.tagCalls)
-        rule.onAllNodesWithText("Merge another tag into this one".uppercase()).assertCountEquals(0)
+        rule.onAllNodesWithText("Merge another tag into this one", ignoreCase = true).assertCountEquals(0)
+        rule.onNodeWithText("Delete tag").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun deletingAsksFirstAndLeaves() {
