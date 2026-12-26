@@ -161,7 +161,8 @@ class ActivityFlowTest {
     @Test fun backFromADeleteDialogKeepsTheNote() {
         openLibrary()
         click("Call the plumber")
-        rule.onNodeWithContentDescription("Delete this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Delete").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Delete this note?").assertIsDisplayed()
         back()
@@ -298,7 +299,8 @@ class ActivityFlowTest {
     @Test fun exportFromTheNoteScreenOpensTheExportOfThatNote() {
         openLibrary()
         click("Call the plumber")
-        rule.onNodeWithContentDescription("Export this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Export").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Export this note").assertIsDisplayed()
         rule.onNodeWithText("This note has audio").assertIsDisplayed()
@@ -311,7 +313,8 @@ class ActivityFlowTest {
     @Test fun rotationOnTheExportScreenKeepsTheSwitches() {
         openLibrary()
         click("Call the plumber")
-        rule.onNodeWithContentDescription("Export this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Export").performClick()
         rule.waitForIdle()
         rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].performClick()
         rule.waitForIdle()
