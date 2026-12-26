@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,8 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
-import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
+import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
@@ -180,6 +182,7 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
  * ticked, the OK button and the record button at the bottom. The record button starts the next note and saves what was
  * entered first.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TagStepScreen(
     elegast: Elegast,
@@ -245,35 +248,12 @@ fun TagStepScreen(
         ) {
             if (tags.isEmpty()) {
                 Text("No tags yet. A word you type here becomes a tag.", Modifier.padding(14.dp), color = p.muted)
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(tags, key = { it.id }) { tag ->
-                    val on = tag.id in session.picked
-                    Column {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Checkbox) { session.toggle(tag.id, AppClock.now()) }
-                                .padding(horizontal = 12.dp, vertical = m.d(9)),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(tag.label, fontWeight = FontWeight.SemiBold)
-                                Text(noteCount(tag.noteCount), color = p.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Box(
-                                Modifier
-                                    .size(24.dp)
-                                    .clip(m.partShape)
-                                    .background(if (on) p.accent else p.bg.copy(alpha = 0f))
-                                    .border(BorderStroke(2.dp, if (on) p.accent else p.muted), m.partShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (on) Icon(Icons.Check, "Selected", tint = p.onAccent, modifier = Modifier.size(16.dp))
-                            }
+            } else {
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tags.forEach { tag ->
+                            ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
                         }
-                        Divider()
                     }
                 }
             }

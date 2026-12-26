@@ -57,7 +57,7 @@ class TagStepTest {
         rule.onNodeWithText("Closes in 5 s").assertIsDisplayed()
         rule.onNodeWithText("Type or speak tags").assertIsDisplayed()
         rule.onNodeWithText("home").assertIsDisplayed()
-        rule.onNodeWithText("2 notes").assertIsDisplayed()
+        rule.onAllNodesWithText("2 notes").assertCountEquals(0)
         rule.onNodeWithText("work").assertIsDisplayed()
         rule.onNodeWithText("OK").assertIsDisplayed()
         rule.onNodeWithText("Note").assertIsDisplayed()
