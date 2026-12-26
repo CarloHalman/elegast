@@ -89,6 +89,22 @@ class ModelUnpackTest {
     }
 
     @Test
+    fun theSpaceIsCheckedWhileAnEntryIsWrittenNotOnlyFromItsClaimedSize() {
+        // The first check, before the entry, sees plenty. By the time the bytes are written another writer took it all.
+        var calls = 0
+        val shrinking = { if (calls++ == 0) Long.MAX_VALUE else 0L }
+        val one = archive(mapOf("parakeet/tokens.txt" to "tokens".toByteArray()))
+        val staging = File(tmp.root, "staging").apply { mkdirs() }
+
+        val e = assertThrows(IOException::class.java) {
+            runBlocking { ModelArchive.extract(ByteArrayInputStream(one), staging, shrinking, UnpackLimits(), names = setOf("tokens.txt")) }
+        }
+
+        assertTrue(e.message!!.contains("free space"))
+        assertFalse(File(staging, "tokens.txt").length() > 0)
+    }
+
+    @Test
     fun theNewModelReplacesTheOldOne() {
         val target = modelDir("model", "old")
         val staging = modelDir("staging", "new")

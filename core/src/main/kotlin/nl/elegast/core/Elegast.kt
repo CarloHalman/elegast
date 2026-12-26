@@ -100,7 +100,11 @@ interface Elegast {
 
     fun deleteModel()
 
-    fun setModelUrl(url: String)
+    /**
+     * Sets the address [downloadModel] uses. An empty [url] means the address of the active model. Returns false and
+     * changes nothing when the address is not an https link: only those are used.
+     */
+    fun setModelUrl(url: String): Boolean
 
     /** Every model the app knows, with its state, the active one marked. It follows downloads and deletes. */
     val modelList: StateFlow<List<ModelInfo>>

@@ -245,7 +245,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun deleteModel() = deleteModel(models.activeId)
 
-    override fun setModelUrl(url: String) = store.setModelUrl(url)
+    override fun setModelUrl(url: String): Boolean = store.setModelUrl(url)
 
     // Several models
 

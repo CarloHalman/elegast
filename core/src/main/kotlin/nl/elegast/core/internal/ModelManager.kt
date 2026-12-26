@@ -363,7 +363,7 @@ internal object ModelArchive {
                 val name = entry.name.substringAfterLast('/')
                 if (name !in names) continue
                 if (entry.realSize > limits.entryBytes || total + entry.realSize > limits.totalBytes) throw IOException(TOO_LARGE)
-                if (freeBytes() - entry.realSize < limits.reserveBytes) throw IOException("There is not enough free space to unpack the model")
+                if (freeBytes() - entry.realSize < limits.reserveBytes) throw IOException(NO_SPACE)
                 var written = 0L
                 File(staging, name).outputStream().use { out ->
                     val buffer = ByteArray(1 shl 16)
@@ -373,6 +373,8 @@ internal object ModelArchive {
                         if (n < 0) break
                         written += n
                         if (written > limits.entryBytes || total + written > limits.totalBytes) throw IOException(TOO_LARGE)
+                        // The size an entry claims is not trusted, and a recording may be writing as well: check as it goes.
+                        if (freeBytes() - n < limits.reserveBytes) throw IOException(NO_SPACE)
                         out.write(buffer, 0, n)
                         onProgress()
                     }
@@ -413,4 +415,5 @@ internal object ModelArchive {
     private fun oldDir(target: File) = File(target.path + ".old")
 
     private const val TOO_LARGE = "The archive unpacks to more than a model can be"
+    private const val NO_SPACE = "There is not enough free space to unpack the model"
 }

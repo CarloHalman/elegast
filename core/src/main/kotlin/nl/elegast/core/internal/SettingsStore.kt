@@ -1,6 +1,8 @@
 package nl.elegast.core.internal
 
 import android.content.SharedPreferences
+import java.net.URI
+import java.net.URISyntaxException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import nl.elegast.core.Elegast
@@ -12,7 +14,7 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
 
     private val mutableState = MutableStateFlow(
         Settings(
-            modelUrl = prefs.getString(KEY_MODEL_URL, null)?.takeIf { it.isNotBlank() } ?: ModelRegistry.orDefault(storedActive).url,
+            modelUrl = prefs.getString(KEY_MODEL_URL, null)?.takeIf { isHttps(it) } ?: ModelRegistry.orDefault(storedActive).url,
             activeModelId = storedActive,
             maxAudioBytes = if (prefs.contains(KEY_MAX_BYTES)) prefs.getLong(KEY_MAX_BYTES, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_BYTES,
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
@@ -23,11 +25,16 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
     val state: StateFlow<Settings> = mutableState
     val value: Settings get() = mutableState.value
 
-    /** An empty address means the address of the active model. */
-    fun setModelUrl(url: String) {
+    /**
+     * An empty address means the address of the active model. Any other address must be an https link: anything else is
+     * refused, with false and nothing changed, as a plain link can be changed on its way and the model it gives is run.
+     */
+    fun setModelUrl(url: String): Boolean {
         val clean = url.trim().ifEmpty { ModelRegistry.orDefault(value.activeModelId).url }
+        if (!isHttps(clean)) return false
         prefs.edit().putString(KEY_MODEL_URL, clean).apply()
         mutableState.value = value.copy(modelUrl = clean)
+        return true
     }
 
     /** Makes [id] the active model. Its own address replaces a typed one, which belonged to the model before. */
@@ -55,6 +62,12 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
     }
 
     private companion object {
+        fun isHttps(link: String): Boolean = try {
+            URI(link.trim()).let { it.scheme.equals("https", ignoreCase = true) && !it.host.isNullOrEmpty() }
+        } catch (e: URISyntaxException) {
+            false
+        }
+
         const val KEY_MODEL_URL = "model_url"
         const val KEY_ACTIVE_MODEL = "active_model"
         const val KEY_MAX_BYTES = "max_audio_bytes"

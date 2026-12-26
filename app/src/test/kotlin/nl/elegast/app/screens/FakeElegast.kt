@@ -214,9 +214,12 @@ class FakeElegast : Elegast {
         _models.value = _models.value.map { it.copy(active = it.id == id) }
     }
 
-    override fun setModelUrl(url: String) {
+    override fun setModelUrl(url: String): Boolean {
         modelUrls += url
+        // Like the core: only an https link is kept.
+        if (url.isNotBlank() && !url.trim().startsWith("https://")) return false
         _settings.value = _settings.value.copy(modelUrl = url.trim().ifEmpty { Elegast.DEFAULT_MODEL_URL })
+        return true
     }
 
     override fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -162,6 +163,32 @@ class ModelRegistryTest {
         val fresh = SettingsStore(Prefs()).value
         assertEquals(Elegast.DEFAULT_MODEL_ID, fresh.activeModelId)
         assertEquals(Elegast.DEFAULT_MODEL_URL, fresh.modelUrl)
+    }
+
+    @Test
+    fun aCustomLinkMustBeHttps() {
+        val prefs = Prefs()
+        val store = SettingsStore(prefs)
+        assertTrue(store.setModelUrl("  https://example.org/mine.tar.bz2 "))
+        assertEquals("https://example.org/mine.tar.bz2", store.value.modelUrl)
+
+        val refused = listOf(
+            "http://example.org/mine.tar.bz2", "ftp://example.org/m.tar.bz2", "file:///sdcard/m.tar.bz2", "content://docs/m",
+            "example.org/m.tar.bz2", "https://", "https:///m.tar.bz2", "https://exa mple.org/m", "javascript:alert(1)",
+        )
+        for (link in refused) {
+            assertFalse(link, store.setModelUrl(link))
+            assertEquals(link, "https://example.org/mine.tar.bz2", store.value.modelUrl)
+            assertEquals(link, "https://example.org/mine.tar.bz2", prefs.values["model_url"])
+        }
+        // An empty link puts the address of the model back.
+        assertTrue(store.setModelUrl(" "))
+        assertEquals(Elegast.DEFAULT_MODEL_URL, store.value.modelUrl)
+    }
+
+    @Test
+    fun aStoredLinkThatIsNotHttpsIsNotUsed() {
+        assertEquals(Elegast.DEFAULT_MODEL_URL, SettingsStore(Prefs(mapOf("model_url" to "http://example.org/m.tar.bz2"))).value.modelUrl)
     }
 
     @Test
