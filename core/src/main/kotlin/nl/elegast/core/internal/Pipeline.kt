@@ -2,6 +2,8 @@ package nl.elegast.core.internal
 
 import android.util.Log
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
@@ -57,9 +59,14 @@ internal class NotePipeline(
 ) {
     fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
 
-    /** Makes the note row of a new recording, before the microphone starts, and returns the file to record into. */
+    /**
+     * Makes the note row of a new recording, before the microphone starts, and returns the file to record into. A note
+     * or meeting also gets a small `<id>.mode` file with its mode, so recovery can make a meeting a meeting again when
+     * the row is lost with the last database writes.
+     */
     suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int, mode: NoteMode): File {
         val pcm = pcmFile(id)
+        if (mode != NoteMode.QUICK) withContext(Dispatchers.IO) { writeMode(id, mode) }
         dao.insertNote(
             NoteEntity(
                 id = id,
@@ -87,7 +94,10 @@ internal class NotePipeline(
         return when {
             samples == 0L -> {
                 dao.deleteNotes(listOf(id))
-                withContext(Dispatchers.IO) { pcmFile(id).delete() }
+                withContext(Dispatchers.IO) {
+                    pcmFile(id).delete()
+                    modeFile(id).delete()
+                }
                 false
             }
             failure != null && samples < AudioConfig.SAMPLE_RATE -> {
@@ -155,6 +165,11 @@ internal class NotePipeline(
         val notes = dao.getAllNotes().associateBy { it.id }
         val files = withContext(Dispatchers.IO) { recordingsDir.listFiles()?.toList().orEmpty() }
         val ids = files.filter { it.extension in NOTE_FILE_EXTENSIONS }.map { it.nameWithoutExtension }.toSortedSet()
+        // A mode file of a note that has no row and no audio belongs to nothing.
+        withContext(Dispatchers.IO) {
+            files.filter { it.extension == MODE_EXTENSION && it.nameWithoutExtension !in ids && it.nameWithoutExtension !in notes && it.nameWithoutExtension != activeId }
+                .forEach { it.delete() }
+        }
         for (id in ids) {
             if (id == activeId) continue
             val note = notes[id]
@@ -169,18 +184,19 @@ internal class NotePipeline(
             val pcm = pcmFile(id).takeIf { pcmBytes > 0 }
             val source = pcm ?: kept
             if (source == null) {
-                withContext(Dispatchers.IO) { NOTE_FILE_EXTENSIONS.forEach { File(recordingsDir, "$id.$it").delete() } }
+                withContext(Dispatchers.IO) { (NOTE_FILE_EXTENSIONS + MODE_EXTENSION).forEach { File(recordingsDir, "$id.$it").delete() } }
                 continue
             }
             val durationMs = AudioFiles.durationMs(pcmBytes / 2)
             val createdAt = withContext(Dispatchers.IO) { source.lastModified() } - durationMs
+            val mode = withContext(Dispatchers.IO) { readMode(id) }
             dao.insertNote(
                 NoteEntity(
                     id = id,
                     createdAt = createdAt,
                     utcOffsetSeconds = zone().rules.getOffset(Instant.ofEpochMilli(createdAt)).totalSeconds,
                     durationMs = durationMs,
-                    mode = NoteMode.QUICK.id,
+                    mode = mode.id,
                     language = null,
                     title = "",
                     audioPath = kept?.path,
@@ -190,6 +206,32 @@ internal class NotePipeline(
                 ),
             )
         }
+    }
+
+    private fun modeFile(id: String) = File(recordingsDir, "$id.$MODE_EXTENSION")
+
+    /** Saves the mode of note [id] next to its recording. Best effort: it only helps recovery, so a failure must not stop the recording. */
+    private fun writeMode(id: String, mode: NoteMode) {
+        try {
+            FileOutputStream(modeFile(id)).use {
+                it.write(mode.id.toByteArray())
+                it.fd.sync()
+            }
+        } catch (e: IOException) {
+            Log.w(LOG_TAG, "The mode of a note could not be saved: a recovered note would be a quick note", e)
+            modeFile(id).delete()
+        }
+    }
+
+    /** The mode saved by [writeMode], or [NoteMode.QUICK] when there is none or it is unreadable. */
+    private fun readMode(id: String): NoteMode {
+        val saved = try {
+            modeFile(id).takeIf { it.isFile }?.readText()?.trim()
+        } catch (e: IOException) {
+            Log.d(LOG_TAG, "An unreadable mode file means a quick note.", e)
+            null
+        }
+        return NoteMode.entries.firstOrNull { it.id == saved } ?: NoteMode.QUICK
     }
 
     /** The finished audio file of a note in the recordings folder, whether or not its row knows it. */
@@ -487,6 +529,7 @@ internal class NotePipeline(
         /** What the encoded Opus file may differ from the raw recording in length: the encoder pads to whole frames. */
         const val DURATION_SLACK_MS = 1_000L
         const val EXPORT_AUDIO_FOLDER = "share-audio"
+        const val MODE_EXTENSION = "mode"
         const val PART_EXTENSION = ".part"
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
