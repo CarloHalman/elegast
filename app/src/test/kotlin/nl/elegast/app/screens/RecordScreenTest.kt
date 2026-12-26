@@ -71,6 +71,13 @@ class RecordScreenTest {
         rule.onNodeWithText("The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.").assertIsDisplayed()
     }
 
+    @Test fun theLibraryButtonSitsBelowTheRecordButton() {
+        show()
+        val record = rule.onNodeWithText("Note").getBoundsInRoot()
+        val library = rule.onNodeWithText("Library").getBoundsInRoot()
+        assertTrue("library is below record", library.top >= record.bottom)
+    }
+
     @Test fun theModelHintGoesWhenTheModelIsReady() {
         fake.setModel(ModelState.Ready(1))
         show()
@@ -289,9 +296,6 @@ class RecordScreenTest {
         rule.menuItem("Quick note").assertIsDisplayed().assertIsEnabled()
         rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
         rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
-        rule.onNodeWithText("Saves and closes").assertIsDisplayed()
-        rule.onNodeWithText("Asks for tags").assertIsDisplayed()
-        rule.onNodeWithText("Not available yet").assertIsDisplayed()
         rule.onAllNodesWithContentDescription("Last used").assertCountEquals(1)
         rule.menuItem("Note").assert(hasContentDescription("Last used"))
         rule.menuItem("Quick note").assert(!hasContentDescription("Last used"))

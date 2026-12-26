@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -167,31 +168,33 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
             androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, mode, modes::toggle, modes::pick) }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LibraryButton(onLibrary)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                     IconBtn(Icons.Sliders, "Settings", onSettings)
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
-                RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) })
+                RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = LocalMetrics.current.d(22) + (LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
+                    LibraryButton(onLibrary, Modifier.recordWidth())
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LibraryButton(onClick: () -> Unit) {
+private fun LibraryButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Row(
-        Modifier
-            .height(44.dp)
+        modifier
+            .height(56.dp)
             .clip(m.partShape)
             .background(p.surface)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         Icon(Icons.Library, null, tint = p.text, modifier = Modifier.size(20.dp))
         Text("Library", fontWeight = FontWeight.SemiBold)
@@ -360,7 +363,7 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
  * The meeting is listed but cannot be chosen, it is not built yet.
  */
 @Composable
-fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean) -> Unit, onPick: (NoteMode) -> Unit, modifier: Modifier = Modifier) {
+fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean) -> Unit, onPick: (NoteMode) -> Unit, modifier: Modifier = Modifier, lifted: Boolean = true) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val recording = state != RecordingState.Idle
@@ -369,7 +372,7 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
     val soft = min(m.button, 20.dp)
     var menu by remember { mutableStateOf(false) }
     val lift = (LocalConfiguration.current.screenHeightDp * 0.10f).dp
-    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = m.d(22) + lift)) {
+    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (lifted) m.d(22) + lift else 0.dp)) {
         Row(Modifier.recordWidth().height(77.dp)) {
             Row(
                 Modifier
@@ -395,15 +398,13 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
             ) {
                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
                 Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.width(250.dp)) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
                     NoteMode.entries.forEach { entry ->
                         DropdownMenuItem(
                             text = {
-                                Column {
-                                    Text(entry.buttonLabel(), fontWeight = FontWeight.SemiBold)
-                                    Text(entry.menuHint(), color = p.muted, style = MaterialTheme.typography.bodySmall)
-                                }
+                                Text(entry.buttonLabel(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             },
+                            modifier = Modifier.heightIn(min = 56.dp),
                             leadingIcon = { ModeDot(entry, 12.dp) },
                             trailingIcon = { if (entry == mode) Icon(Icons.Check, "Last used", Modifier.size(20.dp)) },
                             enabled = entry in RECORDABLE_MODES,

@@ -16,13 +16,6 @@ val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE)
 /** The mode of the big part before anything was chosen: a note that asks for tags, as the button always did. */
 val DEFAULT_MODE = NoteMode.NOTE
 
-/** What the record button menu says under the name of a mode. */
-fun NoteMode.menuHint(): String = when (this) {
-    NoteMode.QUICK -> "Saves and closes"
-    NoteMode.NOTE -> "Asks for tags"
-    NoteMode.MEETING -> "Not available yet"
-}
-
 /** The name of a mode on the record button and in its menu. */
 fun NoteMode.buttonLabel(): String = when (this) {
     NoteMode.QUICK -> "Quick note"
