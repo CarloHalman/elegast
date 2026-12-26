@@ -433,9 +433,37 @@ internal class NotePipeline(
             deleteRecordingFiles(ids)
             ids.forEach { decodedFile(it).delete() }
             File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
+            File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively()
         }
         dao.deleteNotes(ids)
         withContext(Dispatchers.IO) { deleteRecordingFiles(ids) }
+    }
+
+    /**
+     * The audio file of [note] for an export: its kept file, or a WAV made from the raw recording while the note has no
+     * kept file yet, such as one that waits to be transcribed or whose encode failed. Null when it has no audio. The
+     * WAVs are in the cache folder [EXPORT_AUDIO_FOLDER], which [clearExportAudio] empties once the export is built.
+     */
+    suspend fun audioForExport(note: NoteEntity): File? = withContext(Dispatchers.IO) {
+        note.audioPath?.let(::File)?.takeIf { it.isFile }?.let { return@withContext it }
+        if (note.status == NoteStatus.RECORDING.id) return@withContext null
+        val pcm = note.pcmPath?.let(::File)?.takeIf { it.length() > 0 } ?: return@withContext null
+        val folder = File(cacheDir, EXPORT_AUDIO_FOLDER).also { it.mkdirs() }
+        val wav = File(folder, "${note.id}.wav")
+        try {
+            codec.writeWav(pcm, wav)
+            wav
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "The raw recording could not be turned into a WAV for the export", e)
+            wav.delete()
+            // The encode may have finished meanwhile and taken the raw recording: its kept file is the audio then.
+            dao.getNote(note.id)?.audioPath?.let(::File)?.takeIf { it.isFile }
+        }
+    }
+
+    /** Removes the WAVs that [audioForExport] made. */
+    suspend fun clearExportAudio() {
+        withContext(Dispatchers.IO) { File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively() }
     }
 
     /** Deletes every file in the recordings folder named after one of these notes. */
@@ -444,10 +472,11 @@ internal class NotePipeline(
         recordingsDir.listFiles()?.filter { it.name.substringBefore('.') in gone }?.forEach { it.delete() }
     }
 
-    /** Removes what an earlier process left in the cache: decoded audio and the last shared file, which hold note content. */
+    /** Removes what an earlier process left in the cache: decoded audio, export audio and the last shared file, which hold note content. */
     private fun clearPrivateCache() {
         cacheDir.listFiles()?.filter { it.name.startsWith(DECODED_PREFIX) }?.forEach { it.delete() }
         File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
+        File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively()
     }
 
     private fun titleFrom(paragraphs: List<Paragraph>): String = noteTitle(paragraphs.map { it.text })
@@ -457,6 +486,7 @@ internal class NotePipeline(
 
         /** What the encoded Opus file may differ from the raw recording in length: the encoder pads to whole frames. */
         const val DURATION_SLACK_MS = 1_000L
+        const val EXPORT_AUDIO_FOLDER = "share-audio"
         const val PART_EXTENSION = ".part"
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
