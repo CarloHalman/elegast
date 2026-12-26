@@ -84,7 +84,7 @@ internal class ParakeetEngine(private val context: Context, private val models: 
     }
 
     override suspend fun transcribe(pcm: File, beforeEachPiece: () -> Unit): TranscriptResult = withContext(Dispatchers.Default) {
-        SileroCutter(context).use { cutter ->
+        newSpeechCutter(context).use { cutter ->
             transcribeSpeech(pcm, cutter) { speech ->
                 beforeEachPiece()
                 transcribe(speech)
@@ -137,7 +137,16 @@ internal class ParakeetEngine(private val context: Context, private val models: 
     }
 }
 
-/** The Silero voice detector, with the same settings for the saved transcript and the live one. */
+/**
+ * The voice detector for one recording or one file, with the same settings for the saved transcript and the live one.
+ * When the gain is on, quiet speech is lifted before the detector and the speech model see it.
+ */
+internal fun newSpeechCutter(context: Context, tuning: AudioTuning = Tuning.current): SpeechCutter {
+    val silero = SileroCutter(context)
+    return if (tuning.gainOn) GainedCutter(silero, AutoGain(tuning)) else silero
+}
+
+/** The Silero voice detector. */
 internal class SileroCutter(context: Context) : SpeechCutter {
     private val vad = Vad(context.assets, vadConfig())
 

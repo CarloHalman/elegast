@@ -55,7 +55,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
-    private val live = LiveTranscript(scope, { SileroCutter(context) }, ::readLive)
+    private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive)
     private val recordLock = RecordLock()
     private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live)
     private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
