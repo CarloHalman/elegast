@@ -31,7 +31,7 @@ The first build downloads the speech engine library (about 58 MB) and checks its
 
 - Quick note: tap the widget or the big button to start, tap again to stop. No hold to record.
 - Transcription on the phone with NVIDIA Parakeet TDT 0.6B v3 (English and Dutch among 25 languages). Each note is one language.
-- Live transcript: while you record, each finished sentence appears on the record screen, read by the same model. It is only a preview: the saved note is always read again from the recording.
+- Live transcript: while you record, the words appear on the record screen about once a second, read by the same model. Words that may still change are shown lighter and slanted, and a switch in Settings (Live words) turns this off, so words show only after a pause. It is only a preview: the saved note is always read again from the recording.
 - Continuous speech is one paragraph, also across short pauses. A pause over 5 seconds starts a new paragraph. Each paragraph has its start time (and later its speaker) as a header.
 - Language: the speech model gives none, so a small offline check on the transcript picks English or Dutch, or nothing when unsure.
 - Tags: a tag has a label, an about text and aliases. Its label is also an alias. Aliases are unique over all tags, compared case insensitively with accents kept. A word resolves to the tag with that exact label, else to the tag holding it as an alias, else it makes a new tag. Typed, picked and spoken words all resolve the same way.

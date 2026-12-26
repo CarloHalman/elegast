@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.ModelState
 import nl.elegast.core.RecordingState
@@ -89,6 +91,20 @@ class RecordScreenTest {
         rule.passTime(3_100)
         rule.settle()
         rule.onNodeWithText("00:03").assertIsDisplayed()
+    }
+
+    @Test fun wordsThatMayStillChangeShowAtTheEndOfTheText() {
+        show()
+        record()
+        fake.setLive("Buy milk and bread", tentative = "and bread")
+        rule.waitForIdle()
+        rule.onNodeWithText("Buy milk and bread").assertIsDisplayed()
+        val styled = withTentative("Buy milk and bread", "and bread", SpanStyle(fontStyle = FontStyle.Italic))
+        assertEquals(1, styled.spanStyles.size)
+        assertEquals("Buy milk ", styled.text.substring(0, styled.spanStyles.single().start))
+        assertEquals("and bread", styled.text.substring(styled.spanStyles.single().start))
+        // A tentative text that is not the end of the paragraph is left plain.
+        assertTrue(withTentative("Buy milk", "and bread", SpanStyle(fontStyle = FontStyle.Italic)).spanStyles.isEmpty())
     }
 
     @Test fun liveWordsInParagraphsAreSplitOnLineBreaks() {

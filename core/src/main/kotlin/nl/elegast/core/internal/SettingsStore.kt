@@ -17,6 +17,7 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
             maxAudioBytes = if (prefs.contains(KEY_MAX_BYTES)) prefs.getLong(KEY_MAX_BYTES, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_BYTES,
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
             keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
+            liveWords = prefs.getBoolean(KEY_LIVE_WORDS, true),
         ),
     )
     val state: StateFlow<Settings> = mutableState
@@ -48,11 +49,17 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
         mutableState.value = value.copy(keepNoAudio = keepNoAudio)
     }
 
+    fun setLiveWords(on: Boolean) {
+        prefs.edit().putBoolean(KEY_LIVE_WORDS, on).apply()
+        mutableState.value = value.copy(liveWords = on)
+    }
+
     private companion object {
         const val KEY_MODEL_URL = "model_url"
         const val KEY_ACTIVE_MODEL = "active_model"
         const val KEY_MAX_BYTES = "max_audio_bytes"
         const val KEY_MAX_MONTHS = "max_audio_age_months"
         const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
+        const val KEY_LIVE_WORDS = "live_words"
     }
 }

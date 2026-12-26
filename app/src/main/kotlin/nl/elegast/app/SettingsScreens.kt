@@ -100,6 +100,14 @@ fun SettingsHome(
                 NavRow("Appearance", "${appearance.accent.label}, ${appearance.font.label}, ${appearance.density.label}", onAppearance)
                 NavRow("Tags", if (tags.size == 1) "1 tag" else "${tags.size} tags", onTags)
                 NavRow("Audio storage", AudioLimits.summary(settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
+                SettingRow("Live words", subtitle = "Show words while you speak") {
+                    val p = LocalPalette.current
+                    Switch(
+                        checked = settings.liveWords,
+                        onCheckedChange = elegast::setLiveWords,
+                        colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
+                    )
+                }
                 NavRow("Transcription model", modelSummary(model), onModel, last = true)
             }
         }

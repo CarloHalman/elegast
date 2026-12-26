@@ -61,8 +61,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -199,6 +204,7 @@ internal fun modelHint(model: ModelState): String? = when (model) {
 @Composable
 private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier) {
     val live by elegast.liveTranscript.collectAsStateWithLifecycle()
+    val tentative by elegast.liveTentative.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val p = LocalPalette.current
     val m = LocalMetrics.current
@@ -229,7 +235,8 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                     }
                     paragraphs.forEachIndexed { i, text ->
                         Text(
-                            text,
+                            // Words the next reading may still change are lighter and slanted: not by colour alone.
+                            withTentative(text, if (i == paragraphs.lastIndex) tentative else "", SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)),
                             Modifier.alpha(if (i == paragraphs.lastIndex) 1f else 0.6f),
                             fontSize = size,
                             lineHeight = size * 1.5f,
@@ -238,6 +245,16 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                 }
             }
         }
+    }
+}
+
+/** [paragraph] with its last words, [tentative], in [style]. Plain when [tentative] is not the end of it. */
+internal fun withTentative(paragraph: String, tentative: String, style: SpanStyle): AnnotatedString {
+    val tail = tentative.trim()
+    if (tail.isEmpty() || !paragraph.endsWith(tail)) return AnnotatedString(paragraph)
+    return buildAnnotatedString {
+        append(paragraph.dropLast(tail.length))
+        withStyle(style) { append(tail) }
     }
 }
 

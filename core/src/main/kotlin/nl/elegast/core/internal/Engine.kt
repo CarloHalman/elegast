@@ -58,7 +58,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
-    private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive)
+    private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
     private val recordLock = RecordLock()
     private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live)
     private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
@@ -70,6 +70,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override val tagPrompt: StateFlow<String?> = tagStep.prompt
     override val liveTranscript: StateFlow<String> = live.text
+    override val liveTentative: StateFlow<String> = live.tentative
     override val inputLevel: StateFlow<Float> = recorder.level
     override val recordingState: StateFlow<RecordingState> = recorder.state
     override val modelState: StateFlow<ModelState> = models.state
@@ -90,9 +91,15 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     /** Reads a piece of the live transcript with the one loaded model, or gives null while no model is ready. */
-    private suspend fun readLive(piece: Speech): String? {
+    private suspend fun readLive(piece: Speech): List<Word>? {
         if (!speech.ready()) return null
-        return speech.transcribe(piece).words.joinToString(" ") { it.text }
+        return speech.transcribe(piece).words
+    }
+
+    /** Re-reads the tail of the piece being spoken. It is timed apart in the bench build. */
+    private suspend fun readLiveTail(piece: Speech): List<Word>? {
+        if (!speech.ready()) return null
+        return speech.transcribeLive(piece).words
     }
 
     // Recording
@@ -264,6 +271,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         store.setAudioLimits(maxBytes, maxAgeMonths)
         scope.launch { queue.cleanupAudio() }
     }
+
+    override fun setLiveWords(on: Boolean) = store.setLiveWords(on)
 
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         store.setKeepNoAudio(keepNoAudio)

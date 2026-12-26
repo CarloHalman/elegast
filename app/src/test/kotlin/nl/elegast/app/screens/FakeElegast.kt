@@ -42,6 +42,7 @@ class FakeElegast : Elegast {
     private val _settings = MutableStateFlow(Settings())
     private val _prompt = MutableStateFlow<String?>(null)
     private val _live = MutableStateFlow("")
+    private val _liveTentative = MutableStateFlow("")
     private val _level = MutableStateFlow(0f)
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
     private val _tags = MutableStateFlow<List<Tag>>(emptyList())
@@ -52,6 +53,7 @@ class FakeElegast : Elegast {
     override val settings: StateFlow<Settings> = _settings
     override val tagPrompt: StateFlow<String?> = _prompt
     override val liveTranscript: StateFlow<String> = _live
+    override val liveTentative: StateFlow<String> = _liveTentative
     override val inputLevel: StateFlow<Float> = _level
 
     /** What the next [start] answers when nothing is recording. */
@@ -92,7 +94,10 @@ class FakeElegast : Elegast {
 
     fun setModel(state: ModelState) { _model.value = state }
     fun setSettings(settings: Settings) { _settings.value = settings }
-    fun setLive(text: String) { _live.value = text }
+    fun setLive(text: String, tentative: String = "") {
+        _liveTentative.value = tentative
+        _live.value = text
+    }
     fun setLevel(level: Float) { _level.value = level }
     fun setKeptBytes(bytes: Long) { _kept.value = bytes }
     fun setNotes(vararg notes: Note) { _notes.value = notes.toList() }
@@ -202,6 +207,13 @@ class FakeElegast : Elegast {
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         keepNoAudioCalls += keepNoAudio
         _settings.value = _settings.value.copy(keepNoAudio = keepNoAudio)
+    }
+
+    val liveWordsCalls = mutableListOf<Boolean>()
+
+    override fun setLiveWords(on: Boolean) {
+        liveWordsCalls += on
+        _settings.value = _settings.value.copy(liveWords = on)
     }
 
     override fun tags(): Flow<List<Tag>> = _tags.map { list -> list.sortedBy { it.label.lowercase() } }

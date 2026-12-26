@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -87,6 +88,16 @@ class SettingsHomeTest {
         fake.setModel(ModelState.Failed("no network"))
         rule.waitForIdle()
         rule.onNodeWithText("Failed").assertIsDisplayed()
+    }
+
+    @Test fun liveWordsAreOnAndCanBeSwitchedOff() {
+        show()
+        rule.onNodeWithText("Live words").assertIsDisplayed()
+        rule.onNode(isToggleable()).assertIsOn()
+        rule.onNode(isToggleable()).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(false), fake.liveWordsCalls)
+        rule.onNode(isToggleable()).assertIsOff()
     }
 
     @Test fun rowsOpenTheirPages() {

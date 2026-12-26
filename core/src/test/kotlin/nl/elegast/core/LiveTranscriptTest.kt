@@ -15,6 +15,7 @@ import nl.elegast.core.internal.LiveTranscript
 import nl.elegast.core.internal.PcmSink
 import nl.elegast.core.internal.Speech
 import nl.elegast.core.internal.SpeechCutter
+import nl.elegast.core.internal.Word
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,6 +55,9 @@ class LiveTranscriptTest {
         }
     }
 
+    /** What a reading of [speech] says: one word that spans the piece. */
+    private fun said(text: String?, speech: Speech): List<Word>? = text?.let { listOf(Word(it, speech.startMs, speech.endMs)) }
+
     @After
     fun tearDown() = scope.cancel()
 
@@ -69,7 +73,7 @@ class LiveTranscriptTest {
         // 800 samples a block: after 16 blocks 25 windows of 512 have gone to the detector.
         val cutter = FakeCutter(mapOf(10 to (0 to 2), 20 to (3 to 1), 25 to (12 to 1)))
         val words = mapOf(0L to "Buy milk", 3L to "and bread.", 12L to "Call the plumber.")
-        val live = LiveTranscript(scope, { cutter }, { words[it.startSample / 16_000] })
+        val live = LiveTranscript(scope, { cutter }, { said(words[it.startSample / 16_000], it) })
 
         feed(live.start(), 16)
 
@@ -78,7 +82,7 @@ class LiveTranscriptTest {
 
     @Test
     fun aNewRecordingStartsWithEmptyText() {
-        val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, { "Hello" })
+        val live = LiveTranscript(scope, { FakeCutter(mapOf(1 to (0 to 1))) }, { said("Hello", it) })
         feed(live.start(), 1)
         assertEquals("Hello", awaitText(live) { it.isNotEmpty() })
         live.stop()
@@ -110,7 +114,7 @@ class LiveTranscriptTest {
         var calls = 0
         val live = LiveTranscript(scope, { cutter }, {
             if (++calls == 2) throw OutOfMemoryError("Failed to allocate")
-            "First words"
+            said("First words", it)
         })
         val session = live.start()
         feed(session, 3)
@@ -124,7 +128,7 @@ class LiveTranscriptTest {
 
     @Test
     fun aDetectorThatCannotStartLeavesTheRecordingAlone() {
-        val live = LiveTranscript(scope, { throw IllegalStateException("The voice detector asset is missing") }, { "never" })
+        val live = LiveTranscript(scope, { throw IllegalStateException("The voice detector asset is missing") }, { said("never", it) })
         val session = live.start()
         feed(session, 50)
         assertEquals("", live.text.value)
@@ -138,7 +142,7 @@ class LiveTranscriptTest {
         val live = LiveTranscript(scope, { cutter }, {
             reading.complete(Unit)
             gate.await()
-            "words"
+            said("words", it)
         }, bufferBlocks = 4)
         val session = live.start()
         feed(session, 1)
@@ -162,7 +166,7 @@ class LiveTranscriptTest {
             reading.complete(Unit)
             // Like the native reading, it cannot be stopped half way.
             withContext(NonCancellable) { gate.await() }
-            "Late words"
+            said("Late words", it)
         })
         feed(live.start(), 1)
         runBlocking { withTimeout(5_000) { reading.await() } }

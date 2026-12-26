@@ -28,6 +28,9 @@ internal interface SpeechEngine {
     /** Reads one piece of speech into timed words, holding the engine for that piece only. */
     suspend fun transcribe(speech: Speech): TranscriptResult
 
+    /** Reads the tail of the piece that is still being spoken, for the live words. Timed apart from other pieces in the bench build. */
+    suspend fun transcribeLive(speech: Speech): TranscriptResult = transcribe(speech)
+
     /**
      * Reads a recorded 16 kHz mono PCM file. [beforeEachPiece] runs before each piece of speech and can stop the reading
      * by throwing [TranscriptionStopped].
@@ -105,10 +108,14 @@ internal class SherpaEngine(
         Timed(result, spec.id, loadMs, millisSince(started))
     }
 
-    override suspend fun transcribe(speech: Speech): TranscriptResult {
+    override suspend fun transcribe(speech: Speech): TranscriptResult = transcribe(speech, ReadStats.PIECE)
+
+    override suspend fun transcribeLive(speech: Speech): TranscriptResult = transcribe(speech, ReadStats.LIVE)
+
+    private suspend fun transcribe(speech: Speech, kind: String): TranscriptResult {
         val started = System.nanoTime()
         val piece = timed(speech)
-        probe.read(ReadStats(ReadStats.PIECE, piece.modelId, speech.endMs - speech.startMs, millisSince(started), piece.decodeMs, piece.loadMs, THREADS))
+        probe.read(ReadStats(kind, piece.modelId, speech.endMs - speech.startMs, millisSince(started), piece.decodeMs, piece.loadMs, THREADS))
         return piece.result
     }
 

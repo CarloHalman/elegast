@@ -25,6 +25,18 @@ internal interface SpeechCutter : Closeable {
     /** Closes the piece of speech still open at the end of a file. */
     fun flush()
 
+    /** Where the piece of speech that is open now starts, in samples, or null when none is open. */
+    val openStartSample: Long? get() = null
+
+    /** Where the newest audio of the open piece ends, in samples, or null when none is open. */
+    val openEndSample: Long? get() = null
+
+    /**
+     * The audio of the open piece from the block that holds [fromSample] to the newest block, without closing it, or null
+     * when none is open. The live words re-read this tail.
+     */
+    fun peekOpen(fromSample: Long): Speech? = null
+
     companion object {
         /** The voice detector needs exactly this many samples at a time: larger blocks make it miss pauses. */
         const val WINDOW = 512
@@ -33,19 +45,32 @@ internal interface SpeechCutter : Closeable {
 
 /**
  * The words of the running recording, shown while it records. It is a preview only: the saved note never reads it, its
- * transcript comes from the recorded file as before. Each piece of speech the voice detector closes is read with
- * [read] and added. When the detector or the reading fails, or the reading falls so far behind that [bufferBlocks]
- * blocks wait, the preview stops for this recording and the recording goes on. [read] returns null when it cannot read
- * now, for example while no model is there.
+ * transcript comes from the recorded file as before. A [LiveReader] reads the speech as it comes: while a piece of speech is
+ * open it re-reads the newest seconds and shows the words, the ones that are settled in [text] and the ones that may still
+ * change also in [tentative]; when the voice detector closes a piece, [read] reads what is left of it. When the detector or
+ * the reading fails, or the reading falls so far behind that [bufferBlocks] blocks wait, the preview stops for this recording
+ * and the recording goes on. [read] and [readTail] return null when they cannot read now, for example while no model is
+ * there. [liveWords] says whether the re-reading is on; when it is off, the preview reads at pauses only.
  */
 internal class LiveTranscript(
     private val scope: CoroutineScope,
     private val newCutter: () -> SpeechCutter,
-    private val read: suspend (Speech) -> String?,
+    private val read: suspend (Speech) -> List<Word>?,
+    private val readTail: suspend (Speech) -> List<Word>? = read,
     private val bufferBlocks: Int = BUFFER_BLOCKS,
+    private val tuning: LiveTuning = LiveTuning.DEFAULT,
+    private val liveWords: () -> Boolean = { true },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val mutableText = MutableStateFlow("")
+
+    /** All the words so far: the settled ones, then the tentative ones. */
     val text: StateFlow<String> = mutableText
+
+    private val mutableTentative = MutableStateFlow("")
+
+    /** The words at the end of [text] that the next reading may still change, or empty. */
+    val tentative: StateFlow<String> = mutableTentative
 
     /** Guarded by this. */
     private var current: Session? = null
@@ -56,6 +81,7 @@ internal class LiveTranscript(
     /** Clears the text and starts the preview of a new recording. The recorder hands its blocks to the session. */
     fun start(): Session = synchronized(this) {
         current?.close()
+        mutableTentative.value = ""
         mutableText.value = ""
         Session().also {
             current = it
@@ -75,7 +101,6 @@ internal class LiveTranscript(
 
         /** Guarded by the [LiveTranscript]: a session that is closed adds nothing, also not a reading that ends late. */
         private var open = true
-        private var lastEndMs = 0L
 
         /** Called on the recorder thread with each block once it is in the file. Never waits: a full buffer ends the preview. */
         fun offer(samples: ShortArray, n: Int) {
@@ -91,6 +116,7 @@ internal class LiveTranscript(
             var cutter: SpeechCutter? = null
             try {
                 val detector = newCutter().also { cutter = it }
+                val reader = LiveReader(tuning, read, readTail, liveWords, clock, ::show)
                 val window = FloatArray(SpeechCutter.WINDOW)
                 var filled = 0
                 for (block in blocks) {
@@ -103,10 +129,7 @@ internal class LiveTranscript(
                         if (filled < window.size) continue
                         filled = 0
                         detector.accept(window)
-                        while (true) {
-                            val speech = detector.next() ?: break
-                            read(speech)?.let { add(speech, it) }
-                        }
+                        reader.afterWindow(detector)
                     }
                 }
             } catch (e: CancellationException) {
@@ -123,13 +146,11 @@ internal class LiveTranscript(
             }
         }
 
-        private fun add(speech: Speech, words: String) {
-            val clean = words.trim()
-            if (clean.isEmpty()) return
+        private fun show(words: String, tentativeWords: String) {
             synchronized(this@LiveTranscript) {
                 if (!open) return
-                mutableText.value = join(mutableText.value, lastEndMs, speech.startMs, clean)
-                lastEndMs = speech.endMs
+                mutableTentative.value = tentativeWords
+                mutableText.value = words
             }
         }
 

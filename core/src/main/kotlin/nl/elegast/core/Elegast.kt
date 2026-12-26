@@ -3,6 +3,7 @@ package nl.elegast.core
 import android.content.Context
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import nl.elegast.core.internal.Engine
 
@@ -17,6 +18,12 @@ interface Elegast {
 
     /** The words heard so far in the running recording. Empty when nothing is shown. */
     val liveTranscript: StateFlow<String>
+
+    /**
+     * The words at the end of [liveTranscript] that the next reading may still change, or empty. While the speaker talks
+     * they are shown differently from the settled words before them. Always empty when [Settings.liveWords] is off.
+     */
+    val liveTentative: StateFlow<String> get() = NO_WORDS
 
     /** How loud the microphone is, from 0 for silence to 1 for full scale. About 20 updates a second while recording, 0 when idle. */
     val inputLevel: StateFlow<Float>
@@ -105,6 +112,9 @@ interface Elegast {
     /** When true, the audio file of a note is deleted once the note is transcribed. The note then shows its audio is gone. */
     fun setKeepNoAudio(keepNoAudio: Boolean)
 
+    /** Turns the live words on or off. Off, the preview shows words only after a pause. */
+    fun setLiveWords(on: Boolean)
+
     /** Every tag, sorted by label. */
     fun tags(): Flow<List<Tag>>
 
@@ -148,6 +158,9 @@ interface Elegast {
         /** 10 GiB. */
         const val DEFAULT_MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
         const val DEFAULT_MAX_AUDIO_AGE_MONTHS = 6
+
+        /** The [liveTentative] of an implementation without live words. */
+        val NO_WORDS: StateFlow<String> = MutableStateFlow("")
 
         /** The id of Parakeet TDT 0.6B v3, the model every install starts with. Also the name of its folder. */
         const val DEFAULT_MODEL_ID = "parakeet-tdt-0.6b-v3-int8"
@@ -216,6 +229,8 @@ data class Settings(
     val maxAudioAgeMonths: Int? = Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
     /** Delete the audio of every note as soon as it is transcribed. */
     val keepNoAudio: Boolean = false,
+    /** Show words while the speaker talks, by re-reading the last seconds. Off, they show only after a pause. */
+    val liveWords: Boolean = true,
 )
 
 /** One model the app can use. */

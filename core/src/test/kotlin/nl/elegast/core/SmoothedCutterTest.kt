@@ -128,4 +128,26 @@ class SmoothedCutterTest {
         SmoothedCutter(raw).close()
         assertTrue(raw.closed)
     }
+
+    @Test
+    fun theOpenPieceCanBePeekedAtWithoutClosingIt() {
+        val pattern = ".".repeat(40) + "s".repeat(20)
+        val cutter = nl.elegast.core.internal.GainedCutter(
+            SmoothedCutter(Script(BooleanArray(pattern.length) { pattern[it] == 's' })),
+            nl.elegast.core.internal.AutoGain(),
+        )
+        assertNull(cutter.openStartSample)
+        assertNull(cutter.peekOpen(0))
+        for (i in pattern.indices) cutter.accept(FloatArray(w) { i.toFloat() })
+        // The piece started 15 blocks before the speech, which is at block 40 (the pre-roll), and is still open.
+        assertNull(cutter.next())
+        assertEquals(25L * w, cutter.openStartSample)
+        assertEquals(60L * w, cutter.openEndSample)
+        // From the middle on: starts at the block that holds the sample.
+        val tail = cutter.peekOpen(50L * w + 7)!!
+        assertEquals(50L * w, tail.startSample)
+        assertEquals(10 * w, tail.samples.size)
+        // From before the piece: the whole piece.
+        assertEquals(35 * w, cutter.peekOpen(0)!!.samples.size)
+    }
 }

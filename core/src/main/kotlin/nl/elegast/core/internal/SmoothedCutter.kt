@@ -69,6 +69,23 @@ internal class SmoothedCutter(private val raw: SpeechFlag, tuning: AudioTuning =
         recent.clear()
     }
 
+    override val openStartSample: Long? get() = open.firstOrNull()?.startSample
+
+    override val openEndSample: Long? get() = open.lastOrNull()?.let { it.startSample + it.samples.size }
+
+    override fun peekOpen(fromSample: Long): Speech? {
+        val first = open.indexOfLast { it.startSample <= fromSample }.coerceAtLeast(0)
+        if (open.isEmpty()) return null
+        val blocks = open.subList(first, open.size)
+        val samples = FloatArray(blocks.sumOf { it.samples.size })
+        var at = 0
+        for (block in blocks) {
+            block.samples.copyInto(samples, at)
+            at += block.samples.size
+        }
+        return Speech(blocks.first().startSample, samples)
+    }
+
     override fun close() = raw.close()
 
     /** Hands the open blocks out as one piece of speech. */
