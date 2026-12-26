@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the unit tests.
-# With a JDK 17 or newer, the Android SDK and the Gradle wrapper jar on the machine, it runs ./gradlew there. When
+# With a JDK 21 or newer, the Android SDK and the Gradle wrapper jar on the machine, it runs ./gradlew there. When
 # GRADLE_LOCK names a lock file, Gradle runs under flock on it, so two builds on one machine never run at once.
 # Without them (the pull request CI has none) it runs Gradle in a container from docker/test.Dockerfile instead. The
 # container gets a copy of the files that git knows and is removed afterwards.
@@ -10,7 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 have_jdk() {
   local major
   major=$(javac -version 2>&1 | sed -n 's/^javac \([0-9]*\).*/\1/p') || return 1
-  [ "${major:-0}" -ge 17 ]
+  [ "${major:-0}" -ge 21 ]
 }
 
 have_sdk() {
@@ -54,7 +54,7 @@ container_tests() {
   fi
 
   if ! command -v docker >/dev/null 2>&1; then
-    echo "test.sh: no JDK 17 or Android SDK here and no docker either; install one of them" >&2
+    echo "test.sh: no JDK 21 or Android SDK here and no docker either; install one of them" >&2
     return 1
   fi
   # A shell that did not load /etc/environment has no Docker address and no local socket.

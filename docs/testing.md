@@ -8,7 +8,7 @@ It runs the unit tests (`gradle test`). They are JVM tests: no phone or emulator
 
 ## On a machine with a JDK and the Android SDK
 
-With a JDK 17 or newer, the Android SDK and the Gradle wrapper jar, `test.sh` runs `./gradlew` there, with `--max-workers=4`, and stops the Gradle daemon afterwards. When `GRADLE_LOCK` names a lock file, Gradle runs under `flock` on it, so two builds on one machine never run at once.
+With a JDK 21 or newer, the Android SDK and the Gradle wrapper jar, `test.sh` runs `./gradlew` there, with `--max-workers=4`, and stops the Gradle daemon afterwards. When `GRADLE_LOCK` names a lock file, Gradle runs under `flock` on it, so two builds on one machine never run at once.
 
 ## In Docker
 
@@ -24,6 +24,6 @@ The first run downloads the image parts, the Gradle plugins, the libraries and t
 
 The tests in `app/src/test/kotlin/nl/elegast/app/screens` start the real screens and the real activity on the JVM with Robolectric and the Compose test rules. They give the app an in memory `Elegast` (`FakeElegast`), so the speech engine is never loaded. They need the debug app, which holds the test activity of the Compose rules.
 
-Robolectric needs a copy of the Android framework (`android-all`, about 220 MB). It downloads it from Maven Central at the first test run and keeps it in `~/.m2`. So these tests need network access once per machine. In the Docker run the container is removed afterwards, so each run downloads it again, as it already does for the Gradle libraries. The test JVM gets 1 GB of heap and runs one fork.
+Robolectric needs a copy of the Android framework (`android-all`, about 220 MB). It downloads it from Maven Central at the first test run and keeps it in `~/.m2`. So these tests need network access once per machine. In the Docker run the container is removed afterwards, so each run downloads it again, as it already does for the Gradle libraries. The test JVM gets 1 GB of heap and runs one fork. Robolectric runs the Android of the target SDK 36, and that needs Java 21: on Java 17 every screen test class fails at its start.
 
 To run only them: `./gradlew :app:testDebugUnitTest --tests 'nl.elegast.app.screens.*'`.

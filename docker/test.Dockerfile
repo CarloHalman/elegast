@@ -1,10 +1,10 @@
 # The image test.sh runs the unit tests in when the machine has no JDK or Android SDK of its own (the pull request CI).
-# It holds a JDK 17, the Android SDK packages the build needs and Gradle at the version of the wrapper, so the missing
+# It holds a JDK 21, the Android SDK packages the build needs and Gradle at the version of the wrapper, so the missing
 # wrapper jar does not matter. test.sh reads the build arguments from the Gradle files and passes them in.
 #   docker build -f docker/test.Dockerfile --build-arg GRADLE_VERSION=... --build-arg GRADLE_SHA256=... --build-arg PLATFORM=... docker
 
-# eclipse-temurin:17-jdk-noble
-ARG JDK_IMAGE=docker.io/library/eclipse-temurin@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4
+# eclipse-temurin:21-jdk-noble. Robolectric needs Java 21 to run the Android of SDK 36.
+ARG JDK_IMAGE=docker.io/library/eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
 
 FROM ${JDK_IMAGE} AS fetch
 ARG GRADLE_VERSION

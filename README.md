@@ -19,7 +19,7 @@ home screen widget or app button
 
 ## Quick start
 
-On a computer with a JDK 17 or newer and the Android SDK:
+On a computer with a JDK 21 or newer and the Android SDK:
 
 ```
 ./gradlew assembleDebug
@@ -63,7 +63,7 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 ./test.sh
 ```
 
-It needs a JDK 17 or newer, the Android SDK and the Gradle wrapper jar, or else Docker.
+It needs a JDK 21 or newer, the Android SDK and the Gradle wrapper jar, or else Docker.
 
 Without one of those three it runs the tests in Docker, as the pull request CI does. More in [docs/testing.md](docs/testing.md).
 
