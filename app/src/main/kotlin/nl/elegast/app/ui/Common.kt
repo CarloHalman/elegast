@@ -132,7 +132,8 @@ fun ElegastChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected) Icon(Icons.Check, null, tint = p.onAccent, modifier = Modifier.size(14.dp))
+        // The slot of the check is always there, so a tap never changes the width of the chip or rewraps its row.
+        Icon(Icons.Check, null, tint = p.onAccent, modifier = Modifier.size(14.dp).alpha(if (selected) 1f else 0f))
         Text(label, color = if (selected) p.onAccent else p.text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = ellipsis)
     }
 }

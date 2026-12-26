@@ -1,0 +1,44 @@
+package nl.elegast.app.screens
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.app.ui.ElegastChip
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Each test shows a control in two states and asserts that nothing around the finger changes size or place. */
+@RunWith(AndroidJUnit4::class)
+class LayoutShiftTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeElegast()
+
+    private fun assertSame(what: String, before: DpRect, after: DpRect, checkTop: Boolean = true) {
+        assertEquals("$what: left", before.left.value, after.left.value, 0.1f)
+        if (checkTop) assertEquals("$what: top", before.top.value, after.top.value, 0.1f)
+        assertEquals("$what: width", before.width.value, after.width.value, 0.1f)
+        assertEquals("$what: height", before.height.value, after.height.value, 0.1f)
+    }
+
+    @Test fun aChipKeepsItsWidthWhenItIsPicked() {
+        var on by mutableStateOf(false)
+        rule.setScreen { Row { ElegastChip("home", on, {}) } }
+        val chip = hasText("home") and hasClickAction()
+        val before = rule.onNode(chip).getBoundsInRoot()
+        on = true
+        rule.waitForIdle()
+        assertSame("chip", before, rule.onNode(chip).getBoundsInRoot())
+    }
+}
