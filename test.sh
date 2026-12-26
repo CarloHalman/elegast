@@ -2,7 +2,8 @@
 # Runs the unit tests.
 # With a JDK 17 or newer, the Android SDK and the Gradle wrapper jar on the machine, it runs ./gradlew there. When
 # GRADLE_LOCK names a lock file, Gradle runs under flock on it, so two builds on one machine never run at once.
-# Without them, such as on the pull request CI, it skips the tests and says so.
+# Without them (the pull request CI has none) it runs Gradle in a container from docker/test.Dockerfile instead. The
+# container gets a copy of the files that git knows and is removed afterwards.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -33,10 +34,55 @@ local_tests() {
   return "$status"
 }
 
+# A container that is already gone is no error, so a failed removal only warns.
+remove_container() {
+  if ! docker rm -f -v "$name" >/dev/null 2>&1; then
+    echo "test.sh: could not remove the container $name" >&2
+  fi
+}
+
+# Gradle runs in the container at the version and checksum of the wrapper, so the wrapper jar is not needed. The
+# files go in through stdin, not a mount: the Docker daemon may sit on another machine or in another container.
+container_tests() {
+  local props=gradle/wrapper/gradle-wrapper.properties version sha platform
+  version=$(sed -n 's/^distributionUrl=.*gradle-\(.*\)-bin\.zip$/\1/p' "$props")
+  sha=$(sed -n 's/^distributionSha256Sum=//p' "$props")
+  platform=$(sed -n 's/^ *compileSdk = \([0-9]*\)$/\1/p' app/build.gradle.kts core/build.gradle.kts | sort -n | tail -1)
+  if [ -z "$version" ] || [ -z "$sha" ] || [ -z "$platform" ]; then
+    echo "test.sh: cannot read the Gradle version, its checksum and compileSdk from the Gradle files" >&2
+    return 1
+  fi
+
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "test.sh: no JDK 17 or Android SDK here and no docker either; install one of them" >&2
+    return 1
+  fi
+  # A shell that did not load /etc/environment has no Docker address and no local socket.
+  if [ -z "${DOCKER_HOST:-}" ] && [ ! -e /var/run/docker.sock ] && [ -r /etc/environment ]; then
+    DOCKER_HOST=$(sed -n 's/^DOCKER_HOST=//p' /etc/environment | tr -d "\"'")
+    [ -z "$DOCKER_HOST" ] || export DOCKER_HOST
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    echo "test.sh: cannot reach the docker daemon; set DOCKER_HOST or start docker" >&2
+    return 1
+  fi
+
+  # The run uses the image id this build gave, so two runs at once never use each other's image. The image stays
+  # afterwards as a cache for the next run, under the tag of the newest build.
+  local image
+  image=$(docker build -q -f docker/test.Dockerfile -t elegast-test:ci \
+    --build-arg "GRADLE_VERSION=$version" --build-arg "GRADLE_SHA256=$sha" --build-arg "PLATFORM=$platform" docker)
+
+  # The trap runs after this function ends, so the name is not local.
+  name="elegast-test-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+  trap remove_container EXIT
+  trap 'exit 130' INT TERM
+  git ls-files -z --cached --others --exclude-standard | tar --null -T - -c \
+    | docker run -i --name "$name" "$image" elegast-run-tests
+}
+
 if have_jdk && have_sdk && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
   local_tests
 else
-  # The pull request CI machine has too little memory for an Android build, so the tests run only on a machine with
-  # a JDK and the Android SDK. See docs/testing.md.
-  echo "test.sh: no JDK 17, Android SDK and Gradle wrapper jar here, so the Android unit tests are skipped"
+  container_tests
 fi

@@ -54,6 +54,7 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 
 - `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `Elegast` interface.
 - `app`: the screens and the widget. It only uses the `core` API.
+- `docker`: the image `test.sh` runs the unit tests in when the machine has no JDK or Android SDK. It is a top level folder so the image build context stays small.
 - `docs`: longer notes that this README links to.
 
 ## Tests
@@ -62,7 +63,9 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 ./test.sh
 ```
 
-It needs a JDK 17 or newer, the Android SDK and the Gradle wrapper jar. Without them it skips the tests, as on the pull request CI. More in [docs/testing.md](docs/testing.md).
+It needs a JDK 17 or newer, the Android SDK and the Gradle wrapper jar, or else Docker.
+
+Without one of those three it runs the tests in Docker, as the pull request CI does. More in [docs/testing.md](docs/testing.md).
 
 ## Licence
 
