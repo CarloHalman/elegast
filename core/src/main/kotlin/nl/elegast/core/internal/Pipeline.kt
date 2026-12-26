@@ -380,10 +380,7 @@ internal class NotePipeline(
         File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
     }
 
-    private fun titleFrom(paragraphs: List<Paragraph>): String {
-        val words = paragraphs.joinToString(" ") { it.text }.split(' ').filter { it.isNotEmpty() }.take(TITLE_WORDS)
-        return words.joinToString(" ").take(TITLE_MAX_CHARS).ifEmpty { NO_SPEECH_TITLE }
-    }
+    private fun titleFrom(paragraphs: List<Paragraph>): String = noteTitle(paragraphs.map { it.text })
 
     private companion object {
         const val MAX_CUT_OFF_ATTEMPTS = 2
@@ -391,8 +388,15 @@ internal class NotePipeline(
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         val OGG_MARK = "OggS".toByteArray()
-        const val TITLE_WORDS = 6
-        const val TITLE_MAX_CHARS = 50
-        const val NO_SPEECH_TITLE = "(no speech)"
     }
+}
+
+private const val TITLE_WORDS = 6
+private const val TITLE_MAX_CHARS = 50
+private const val NO_SPEECH_TITLE = "(no speech)"
+
+/** The title of a note: its first words. */
+internal fun noteTitle(paragraphTexts: List<String>): String {
+    val words = paragraphTexts.joinToString(" ").split(Regex("\\s+")).filter { it.isNotEmpty() }.take(TITLE_WORDS)
+    return words.joinToString(" ").take(TITLE_MAX_CHARS).ifEmpty { NO_SPEECH_TITLE }
 }

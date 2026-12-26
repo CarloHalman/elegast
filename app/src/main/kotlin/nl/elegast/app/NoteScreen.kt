@@ -1,5 +1,6 @@
 package nl.elegast.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.ElegastChip
@@ -64,31 +68,67 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var addTags by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var drafts by rememberSaveable { mutableStateOf(emptyMap<Int, String>()) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val current = note
     val summary = current?.summary
+    val canEdit = current != null && current.summary.status == NoteStatus.DONE && current.segments.isNotEmpty()
+    // Only the paragraphs whose text really differs from the saved one.
+    val changes = current?.segments.orEmpty().filter { drafts[it.index].let { draft -> draft != null && draft != it.text } }.associate { it.index to drafts.getValue(it.index) }
 
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar(summary?.title?.ifEmpty { null } ?: "Note", onBack) {
-            if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, "Try the transcription again", { elegast.retry(id) })
-            Box {
-                IconBtn(Icons.More, "More actions", { menu = true }, enabled = summary != null)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Export") },
-                        leadingIcon = { Icon(Icons.Share, null, Modifier.size(20.dp)) },
-                        onClick = {
-                            menu = false
-                            onExport(listOf(id))
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete") },
-                        leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp)) },
-                        onClick = {
-                            menu = false
-                            confirmDelete = true
-                        },
-                    )
+    fun leaveEdit() {
+        editing = false
+        drafts = emptyMap()
+        saveFailed = false
+    }
+
+    fun cancelEdit() {
+        if (changes.isEmpty()) leaveEdit() else confirmDiscard = true
+    }
+
+    fun saveEdit() {
+        if (changes.isEmpty()) return leaveEdit()
+        saving = true
+        scope.launch {
+            val saved = elegast.editText(id, changes)
+            saving = false
+            if (saved) leaveEdit() else saveFailed = true
+        }
+    }
+    BackHandler(enabled = editing) { cancelEdit() }
+
+    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+        TopBar(summary?.title?.ifEmpty { null } ?: "Note", if (editing) ({ cancelEdit() }) else onBack) {
+            if (editing) {
+                IconBtn(Icons.Close, "Cancel editing", { cancelEdit() })
+                IconBtn(Icons.Check, "Save text", { saveEdit() }, enabled = !saving)
+            } else {
+                if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, "Try the transcription again", { elegast.retry(id) })
+                if (canEdit) IconBtn(Icons.Edit, "Edit text", { editing = true })
+                Box {
+                    IconBtn(Icons.More, "More actions", { menu = true }, enabled = summary != null)
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Export") },
+                            leadingIcon = { Icon(Icons.Share, null, Modifier.size(20.dp)) },
+                            onClick = {
+                                menu = false
+                                onExport(listOf(id))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp)) },
+                            onClick = {
+                                menu = false
+                                confirmDelete = true
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -128,6 +168,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         }
         if (addTags) AddTags(elegast, id, onDone = { addTags = false })
         summary.audioPath?.takeIf { !summary.audioRemoved }?.let { NoteAudioBar(it, Modifier.padding(horizontal = m.d(16)).padding(bottom = m.d(10))) }
+        if (saveFailed) Text("The text could not be saved. The note is unchanged.", Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2)
         summary.error?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2) }
         if (current.segments.isEmpty()) {
             Text(
@@ -141,8 +182,28 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             )
         }
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = m.d(16), vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(m.d(16))) {
-            items(current.segments, key = { it.index }) { segment -> Paragraph(segment, summary.durationMs >= 3_600_000L) }
+            items(current.segments, key = { it.index }) { segment ->
+                Paragraph(
+                    segment,
+                    summary.durationMs >= 3_600_000L,
+                    draft = drafts[segment.index].takeIf { editing } ?: segment.text.takeIf { editing },
+                    onDraft = { drafts = drafts + (segment.index to it) },
+                )
+            }
         }
+    }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = "Discard your changes?",
+            text = "The text of this note stays as it was saved.",
+            confirm = "Discard",
+            onConfirm = {
+                confirmDiscard = false
+                leaveEdit()
+            },
+            onDismiss = { confirmDiscard = false },
+        )
     }
 
     if (confirmDelete) {
@@ -191,9 +252,12 @@ private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
     }
 }
 
-/** A thin header with the time and, when known, the speaker, then the text over the full width. */
+/**
+ * A thin header with the time and, when known, the speaker, then the text over the full width. With a [draft] the text
+ * is a field instead, and an empty field removes the paragraph when the edit is saved.
+ */
 @Composable
-private fun Paragraph(segment: Segment, withHours: Boolean) {
+private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDraft: (String) -> Unit) {
     val p = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,6 +280,10 @@ private fun Paragraph(segment: Segment, withHours: Boolean) {
             }
             Box(Modifier.weight(1f).height(1.dp).background(p.border))
         }
-        Text(segment.text, Modifier.fillMaxWidth(), lineHeight = 22.sp)
+        if (draft != null) {
+            Field(draft, onDraft, Modifier.fillMaxWidth(), placeholder = "Empty removes this paragraph", singleLine = false)
+        } else {
+            Text(segment.text, Modifier.fillMaxWidth(), lineHeight = 22.sp)
+        }
     }
 }

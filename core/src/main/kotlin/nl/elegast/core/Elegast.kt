@@ -48,6 +48,15 @@ interface Elegast {
 
     fun note(id: String): Flow<Note?>
 
+    /**
+     * Rewrites paragraphs of a note by hand. [paragraphs] maps a [Segment.index] to its new text; a blank text removes
+     * that paragraph, the others keep their time and speaker. The changes are saved in one step, all or none. The note
+     * keeps the text as a hand edit: a later transcription of the note never replaces it, and search and export use it.
+     * It returns false and changes nothing when the note is gone, is not done yet, or has no paragraph for one of the
+     * indexes. The save finishes also when the calling screen is gone.
+     */
+    suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean
+
     /** The language codes of all notes, sorted, each once. */
     fun languages(): Flow<List<String>>
 

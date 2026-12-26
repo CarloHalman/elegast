@@ -102,6 +102,20 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun markDone(id: String, language: String?, title: String): Int =
         update(id) { it.copy(language = language, title = title, status = "done", error = null, attempts = 0) }
 
+    override suspend fun markDoneKeepingText(id: String): Int =
+        update(id) { it.copy(status = "done", error = null, attempts = 0) }
+
+    override suspend fun setSegmentText(noteId: String, idx: Int, text: String): Int {
+        val at = segments.indexOfFirst { it.noteId == noteId && it.index == idx }
+        if (at < 0) return 0
+        segments[at] = segments[at].copy(text = text)
+        return 1
+    }
+
+    override suspend fun deleteSegment(noteId: String, idx: Int): Int = if (segments.removeAll { it.noteId == noteId && it.index == idx }) 1 else 0
+
+    override suspend fun markEdited(id: String, title: String): Int = update(id) { it.copy(title = title, textEdited = true) }
+
     override suspend fun deleteSegments(id: String) {
         segments.removeAll { it.noteId == id }
     }

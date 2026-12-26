@@ -14,7 +14,7 @@ class SearchSqlTest {
     private val db: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
 
     init {
-        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/4.json").readText()
+        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/5.json").readText()
         val pattern = Regex("\"tableName\":\\s*\"([^\"]+)\"|\"createSql\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"|\"(CREATE TRIGGER [^\"]*)\"")
         var table = ""
         for (match in pattern.findAll(schema)) {
@@ -101,5 +101,18 @@ class SearchSqlTest {
 
         assertEquals(listOf("a"), search("\u00e9\u00e9n belgie"))
         assertEquals(listOf("a"), search("EEN"))
+    }
+
+    @Test
+    fun searchFindsTheTextOfAHandEditAndNotTheOldOne() {
+        note("a", text = "Buy mill today")
+
+        // The queries of NoteDao.setSegmentText and NoteDao.deleteSegment: the index follows through its triggers.
+        exec("UPDATE segments SET text = 'Buy milk today' WHERE note_id = 'a' AND idx = 0")
+        assertEquals(listOf("a"), search("milk"))
+        assertEquals(emptyList<String>(), search("mill"))
+
+        exec("DELETE FROM segments WHERE note_id = 'a' AND idx = 0")
+        assertEquals(emptyList<String>(), search("milk"))
     }
 }

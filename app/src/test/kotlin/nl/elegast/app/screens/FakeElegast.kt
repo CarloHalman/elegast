@@ -165,6 +165,19 @@ class FakeElegast : Elegast {
 
     override fun note(id: String): Flow<Note?> = _notes.map { all -> all.firstOrNull { it.summary.id == id } }
 
+    /** The calls of [editText], and what it answers: false stands for a note that cannot be saved. */
+    val edits = mutableListOf<Pair<String, Map<Int, String>>>()
+    var editResult = true
+
+    override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean {
+        edits += noteId to paragraphs
+        if (!editResult) return false
+        _notes.value = _notes.value.map { n ->
+            if (n.summary.id != noteId) n else n.copy(segments = n.segments.mapNotNull { seg -> if (seg.index !in paragraphs) seg else paragraphs.getValue(seg.index).trim().takeIf { it.isNotEmpty() }?.let { seg.copy(text = it) } })
+        }
+        return true
+    }
+
     override fun languages(): Flow<List<String>> = _notes.map { all -> all.mapNotNull { it.summary.language }.distinct().sorted() }
 
     override fun retry(id: String) {

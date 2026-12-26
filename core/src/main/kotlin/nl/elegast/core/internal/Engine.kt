@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -143,6 +144,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
         combine(dao.observeNote(id), dao.observeSegments(id), tagDao.observeNoteLabels()) { note, segments, labels ->
             note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id])
         }
+
+    /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
+    override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean =
+        scope.async { dao.saveEdit(noteId, paragraphs) }.await()
 
     override fun languages(): Flow<List<String>> = dao.observeLanguages()
 

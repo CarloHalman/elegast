@@ -37,6 +37,8 @@ internal data class NoteEntity(
     @ColumnInfo(name = "audio_removed", defaultValue = "0") val audioRemoved: Boolean = false,
     /** Transcriptions started since the last success or retry. One that is still running at start was cut off. */
     @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    /** True once the text was rewritten by hand. A transcription that finishes later keeps that text. */
+    @ColumnInfo(name = "text_edited", defaultValue = "0") val textEdited: Boolean = false,
 )
 
 @Entity(
@@ -191,6 +193,19 @@ internal interface NoteDao {
     @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL, attempts = 0 WHERE id = :id")
     suspend fun markDone(id: String, language: String?, title: String): Int
 
+    /** Keeps the text a hand edit left: only the state changes. Zero when the note is gone. */
+    @Query("UPDATE notes SET status = 'done', error = NULL, attempts = 0 WHERE id = :id")
+    suspend fun markDoneKeepingText(id: String): Int
+
+    @Query("UPDATE segments SET text = :text WHERE note_id = :noteId AND idx = :idx")
+    suspend fun setSegmentText(noteId: String, idx: Int, text: String): Int
+
+    @Query("DELETE FROM segments WHERE note_id = :noteId AND idx = :idx")
+    suspend fun deleteSegment(noteId: String, idx: Int): Int
+
+    @Query("UPDATE notes SET title = :title, text_edited = 1 WHERE id = :id")
+    suspend fun markEdited(id: String, title: String): Int
+
     @Query("DELETE FROM segments WHERE note_id = :id")
     suspend fun deleteSegments(id: String)
 
@@ -215,10 +230,29 @@ internal interface NoteDao {
      */
     @Transaction
     suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
+        // A hand edit wins: the new reading leaves the text, the title and the language as the user has them.
+        if (getNote(id)?.textEdited == true) return markDoneKeepingText(id) > 0
         if (markDone(id, language, title) == 0) return false
         deleteSegments(id)
         insertSegments(segments)
         return true
+    }
+
+    /**
+     * Stores a hand edit of paragraphs, one transaction so a failed step leaves the old text. False, with nothing changed,
+     * when the note is gone or not done, or an index names no paragraph. A blank text removes its paragraph. The title
+     * is made again from the new text, and the note is marked so that no transcription replaces it.
+     */
+    @Transaction
+    suspend fun saveEdit(id: String, texts: Map<Int, String>): Boolean {
+        val note = getNote(id) ?: return false
+        if (note.status != "done") return false
+        val have = getSegments(id).map { it.index }.toSet()
+        if (!have.containsAll(texts.keys)) return false
+        for ((idx, text) in texts) {
+            if (text.isBlank()) deleteSegment(id, idx) else setSegmentText(id, idx, text.trim())
+        }
+        return markEdited(id, noteTitle(getSegments(id).map { it.text })) > 0
     }
 }
 
@@ -288,11 +322,12 @@ internal class DropTagLinks : AutoMigrationSpec
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
         TagEntity::class, TagAliasEntity::class, NoteTagEntity::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.Note
 import nl.elegast.core.NoteMode
@@ -211,4 +212,95 @@ class NoteScreenTest {
         rule.onAllNodesWithContentDescription("Play audio").assertCountEquals(0)
         rule.onNodeWithText("audio deleted").assertIsDisplayed()
     }
+
+    private fun twoParagraphs() = Note(
+        testNote("n1", "Two parts").summary,
+        listOf(Segment(0, 0, 5_000, "Anna", "First part"), Segment(1, 65_000, 70_000, null, "Second part")),
+    )
+
+    @Test fun aNoteCanBeRewrittenByHandAndNothingSaysItWasEdited() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[1].performTextReplacement("Second part, fixed")
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("n1" to mapOf(1 to "Second part, fixed")), fake.edits)
+        rule.onNodeWithText("Second part, fixed").assertIsDisplayed()
+        rule.onNodeWithText("First part").assertIsDisplayed()
+        rule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        rule.onAllNodesWithText("edited", substring = true, ignoreCase = true).assertCountEquals(0)
+    }
+
+    @Test fun savingWithoutAChangeSendsNothing() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<Any>(), fake.edits)
+        rule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test fun cancelAfterATypedChangeAsksAndKeepsTheOldTextOnDiscard() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Something else")
+        rule.onNodeWithContentDescription("Cancel editing").performClick()
+        rule.onNodeWithText("Discard your changes?").assertIsDisplayed()
+        // Keep editing first: the typed text is still there.
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Something else").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Cancel editing").performClick()
+        rule.onNodeWithText("Discard").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<Any>(), fake.edits)
+        rule.onNodeWithText("First part").assertIsDisplayed()
+        rule.onAllNodesWithText("Something else").assertCountEquals(0)
+    }
+
+    @Test fun cancelWithoutAChangeLeavesAtOnce() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onNodeWithContentDescription("Cancel editing").performClick()
+        rule.onAllNodesWithText("Discard your changes?").assertCountEquals(0)
+        rule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test fun anEmptiedParagraphIsSentBlankAndDisappears() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[1].performTextReplacement("")
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("n1" to mapOf(1 to "")), fake.edits)
+        rule.onAllNodesWithText("Second part").assertCountEquals(0)
+    }
+
+    @Test fun aFailedSaveKeepsTheEditOpenWithTheTypedText() {
+        fake.setNotes(twoParagraphs())
+        fake.editResult = false
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Typed text")
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("The text could not be saved. The note is unchanged.").assertIsDisplayed()
+        rule.onNodeWithText("Typed text").assertIsDisplayed()
+    }
+
+    private fun noEditFor(note: Note) {
+        fake.setNotes(note)
+        show(note.summary.id)
+        rule.onAllNodesWithContentDescription("Edit text").assertCountEquals(0)
+    }
+
+    @Test fun aNoteInTheQueueCannotBeEdited() = noEditFor(testNote("wait", "Waiting", NoteStatus.TRANSCRIBING, text = ""))
+
+    @Test fun aFailedNoteCannotBeEdited() = noEditFor(testNote("fail", "Broken", NoteStatus.FAILED, text = ""))
+
+    @Test fun aNoteWithoutTextCannotBeEdited() = noEditFor(testNote("empty", "Silent", NoteStatus.DONE, text = ""))
 }
