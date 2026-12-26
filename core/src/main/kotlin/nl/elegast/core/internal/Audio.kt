@@ -28,6 +28,9 @@ import kotlin.math.sqrt
 internal object AudioConfig {
     const val SAMPLE_RATE = 16_000
     const val OPUS_BITRATE = 24_000
+
+    /** The microphone sources to try, in order. */
+    val SOURCES = intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
 }
 
 /**
@@ -58,13 +61,8 @@ internal class PcmRecorder(
         val minBuffer = AudioRecord.getMinBufferSize(AudioConfig.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minBuffer > 0) { "The microphone does not support 16 kHz mono" }
         // The microphone fills this buffer while a write to the file stalls: a stall shorter than it costs no audio.
-        var audioRecord = open(maxOf(minBuffer, BUFFER_BYTES))
-        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-            // A phone that refuses the large buffer still records with a small one.
-            audioRecord.release()
-            audioRecord = open(maxOf(minBuffer, AudioConfig.SAMPLE_RATE * 2))
-        }
-        check(audioRecord.state == AudioRecord.STATE_INITIALIZED) { "The microphone could not be opened" }
+        // A phone that refuses the large buffer still records with a small one.
+        val audioRecord = openFirst(listOf(maxOf(minBuffer, BUFFER_BYTES), maxOf(minBuffer, AudioConfig.SAMPLE_RATE * 2)))
         audioRecord.startRecording()
         check(audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "The microphone is in use by another app" }
         record = audioRecord
@@ -72,9 +70,27 @@ internal class PcmRecorder(
         thread = Thread({ readLoop(audioRecord) }, "pcm-recorder").also { it.start() }
     }
 
+    /**
+     * Opens the first source and buffer size that works. The voice recognition source comes first: the Android
+     * compatibility rules give it a flat response without automatic gain or noise reduction. A phone without it records
+     * from the plain microphone source.
+     */
     @SuppressLint("MissingPermission")
-    private fun open(bufferBytes: Int) =
-        AudioRecord(MediaRecorder.AudioSource.MIC, AudioConfig.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferBytes)
+    private fun openFirst(bufferSizes: List<Int>): AudioRecord {
+        for (source in AudioConfig.SOURCES) {
+            for (bytes in bufferSizes) {
+                val candidate = try {
+                    AudioRecord(source, AudioConfig.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bytes)
+                } catch (e: IllegalArgumentException) {
+                    Log.d(LOG_TAG, "Source $source with $bytes bytes was refused: the next one is tried.", e)
+                    continue
+                }
+                if (candidate.state == AudioRecord.STATE_INITIALIZED) return candidate
+                candidate.release()
+            }
+        }
+        throw IllegalStateException("The microphone could not be opened")
+    }
 
     private fun readLoop(audioRecord: AudioRecord) {
         // The live transcript reads speech on the other cores while this thread records: it must always come first.
