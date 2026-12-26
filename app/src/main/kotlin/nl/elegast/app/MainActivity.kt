@@ -40,6 +40,8 @@ private object Route {
     const val MODEL = "model"
     const val BENCH = "bench"
     const val NOTE = "note:"
+    /** Followed by the ids to export, split by commas. Nothing after it is a mass export. */
+    const val EXPORT = "export:"
     const val TAG = "tag:"
 }
 
@@ -68,7 +70,6 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
     val entryStates = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     var message by remember { mutableStateOf<String?>(null) }
-    val export = rememberExporter(elegast) { message = it }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -102,8 +103,8 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
         entryStates.SaveableStateProvider(entryKey(stack.lastIndex)) {
             when {
                 route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) })
-                route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = { go(Route.NOTE + it) }, onExport = export)
-                route.startsWith(Route.NOTE) -> NoteScreen(elegast, route.removePrefix(Route.NOTE), onBack = ::back, onExport = { export(it) })
+                route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = { go(Route.NOTE + it) }, onExport = { go(Route.EXPORT + it.orEmpty().joinToString(",")) })
+                route.startsWith(Route.NOTE) -> NoteScreen(elegast, route.removePrefix(Route.NOTE), onBack = ::back, onExport = { go(Route.EXPORT + it.joinToString(",")) })
                 route == Route.SETTINGS -> SettingsHome(
                     elegast, appearance, store,
                     onBack = ::back,
@@ -112,7 +113,13 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
                     onAudio = { go(Route.AUDIO) },
                     onModel = { go(Route.MODEL) },
                     onBench = if (BenchSeam.ENABLED) ({ go(Route.BENCH) }) else null,
-                    onExportAll = { export(null) },
+                    onExportAll = { go(Route.EXPORT) },
+                )
+                route.startsWith(Route.EXPORT) -> ExportScreen(
+                    elegast,
+                    route.removePrefix(Route.EXPORT).split(",").filter { it.isNotEmpty() }.ifEmpty { null },
+                    onBack = ::back,
+                    onMessage = { message = it },
                 )
                 route == Route.APPEARANCE -> AppearanceScreen(appearance, store, ::back)
                 route == Route.TAGS -> TagsScreen(elegast, ::back, onOpen = { go(Route.TAG + it) })

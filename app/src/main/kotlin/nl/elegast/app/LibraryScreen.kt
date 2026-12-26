@@ -102,7 +102,9 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
                 IconBtn(Icons.Trash, "Delete selected notes", { confirmDelete = true })
             }
         } else {
-            TopBar("Library", onBack)
+            TopBar("Library", onBack) {
+                IconBtn(Icons.Share, "Export notes", { onExport(null) })
+            }
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
@@ -378,7 +380,7 @@ private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
 /** Two date fields, a start and an end. Each opens a calendar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
+internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     var start by remember { mutableStateOf(from) }
     var end by remember { mutableStateOf(to) }

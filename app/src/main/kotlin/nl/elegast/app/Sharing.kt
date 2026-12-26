@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import nl.elegast.core.Elegast
+import nl.elegast.core.ExportOptions
+import nl.elegast.core.ExportSelection
 import nl.elegast.core.ShareExport
 
 /** The intent for the system share and save sheet. The file is readable by the app the user picks. */
@@ -33,22 +35,22 @@ private fun open(context: Context, export: ShareExport, uri: String) {
 }
 
 /**
- * Gives a function that exports notes through the standard share and save sheet. Pass the ids, or null for every note.
- * [onMessage] gets a sentence when nothing could be exported. A tap while an export runs, or right after one, does nothing.
+ * Gives a function that exports notes through the standard share and save sheet. [onMessage] gets a sentence when
+ * nothing could be exported. A tap while an export runs, or right after one, does nothing.
  */
 @Composable
-fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (List<String>?) -> Unit {
+fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (ExportSelection, ExportOptions) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(elegast, context) {
         val guard = TapGuard()
         var exporting = false
-        export@{ ids ->
+        export@{ selection, options ->
             if (exporting || !guard.accept(SystemClock.uptimeMillis())) return@export
             exporting = true
             scope.launch {
                 try {
-                    val export = elegast.exportForShare(ids)
+                    val export = elegast.export(selection, options)
                     val uri = export.uri
                     if (uri == null) {
                         onMessage(export.errors.joinToString("; ").ifEmpty { "Nothing was exported" })

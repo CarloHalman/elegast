@@ -244,6 +244,13 @@ class LibraryScreenTest {
         assertTrue(fake.noteQueries.last().second.fromDate == null)
     }
 
+    @Test fun theExportButtonOpensAMassExport() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithContentDescription("Export notes").performClick()
+        assertEquals(listOf<List<String>?>(null), exported)
+    }
+
     @Test fun longPressSelectsAndExportsAndDeletes() {
         fake.setNotes(plumber, meeting)
         show()
