@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.NoteMode
@@ -114,10 +117,13 @@ class WidgetScreensTest {
 
     @Test fun theChooserListsNoteAndMeetingWithMeetingNotAvailable() {
         val picked = mutableListOf<NoteMode>()
-        rule.setScreen { ModeChooser(NoteMode.NOTE, anchor = null, onPick = { picked += it }, onDismiss = {}) }
+        rule.setScreen { ModeChooser(anchor = null, onPick = { picked += it }, onDismiss = {}) }
         rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("Meeting").assertIsDisplayed()
-        rule.onNodeWithText("Not available yet").assertIsDisplayed()
+        // No hint line under a mode, and the card is wide and the rows are tall enough to hit.
+        rule.onNodeWithText("Not available yet").assertDoesNotExist()
+        rule.onNodeWithText("Note").assertHeightIsAtLeast(56.dp)
+        rule.onNodeWithText("Meeting").assertIsNotEnabled()
         rule.onNodeWithText("Meeting").performClick()
         assertTrue(picked.isEmpty())
         rule.onNodeWithText("Note").performClick()
@@ -126,16 +132,16 @@ class WidgetScreensTest {
 
     @Test fun theChooserDismissesOnATapOutsideTheCardButNotOnTheDisabledRow() {
         var dismissed = 0
-        rule.setScreen { ModeChooser(NoteMode.NOTE, anchor = null, onPick = {}, onDismiss = { dismissed++ }) }
+        rule.setScreen { ModeChooser(anchor = null, onPick = {}, onDismiss = { dismissed++ }) }
         rule.onNodeWithText("Meeting").performClick()
         assertEquals(0, dismissed)
         rule.onRoot().performTouchInput { click(Offset(2f, 2f)) }
         assertEquals(1, dismissed)
     }
 
-    @Test fun theWideWidgetStartsTheModeLastPickedAndTheArrowOpensTheChooser() {
+    @Test fun theWideWidgetStartsAQuickNoteAndTheArrowOpensTheChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Idle))
-        assertEquals("Note", view.text(R.id.widget_title).text.toString())
+        assertEquals("Quick note", view.text(R.id.widget_title).text.toString())
         assertEquals("Tap to start", view.text(R.id.widget_sub).text.toString())
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_sub).visibility)
         assertEquals(View.GONE, view.findViewById<View>(R.id.widget_timer).visibility)
@@ -164,12 +170,22 @@ class WidgetScreensTest {
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
     }
 
-    @Test fun theChooserOnlyStoresPickableModes() {
-        assertEquals(NoteMode.NOTE, WidgetMode.get(app))
-        WidgetMode.set(app, NoteMode.MEETING)
-        assertEquals(NoteMode.NOTE, WidgetMode.get(app))
-        app.getSharedPreferences("widget", 0).edit().putString("mode", "meeting").commit()
-        assertEquals(NoteMode.NOTE, WidgetMode.get(app))
+    @Test fun theChooserOffersNoteNowAndMeetingLater() {
+        assertEquals(listOf(NoteMode.NOTE), WIDGET_PICKABLE_MODES)
+    }
+
+    @Test fun theHerbWatermarkHasNoSeeThroughSettingSoItIsOneShade() {
+        listOf(NoteWidget.views(app, RecordingState.Idle), NoteWidget.views(app, RecordingState.Recording("n", 0, NoteMode.QUICK)), QuickNoteWidget.views(app, RecordingState.Idle)).forEach {
+            assertEquals(1f, render(it).findViewById<View>(R.id.widget_watermark).alpha, 0f)
+        }
+    }
+
+    @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartAQuickNote() {
+        val intent = tileIntent(app, RecordingState.Idle)
+        assertEquals(MainActivity::class.java.name, intent.component?.className)
+        assertEquals(NoteMode.QUICK.id, intent.getStringExtra(MainActivity.EXTRA_RECORD_MODE))
+        assertEquals(false, intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, true))
+        assertEquals(true, tileIntent(app, RecordingState.Starting).getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false))
     }
 
     @Test fun theNoteWidgetTapStartsANoteThroughTheTransparentScreen() {
@@ -189,6 +205,29 @@ class WidgetScreensTest {
             val intent = Intent(app, QuickNoteActivity::class.java)
             Robolectric.buildActivity(QuickNoteActivity::class.java, intent).create().get()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun theAppStartsAQuickNoteAtOnceWhenTheTileAsksForOne() {
+        ElegastSource.override = fake
+        try {
+            val activity = Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, RecordingState.Idle)).create().get()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertNull(activity.intent.getStringExtra(MainActivity.EXTRA_RECORD_MODE))
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun theAppStopsTheRunningNoteWhenTheTileAsksWhileANoteWithTagsRuns() {
+        ElegastSource.override = fake
+        try {
+            fake.start(NoteMode.NOTE)
+            Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, fake.recordingState.value)).create().get()
+            assertEquals(listOf(true), fake.stopCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         } finally {
             ElegastSource.override = null
         }

@@ -39,20 +39,5 @@ internal fun RemoteViews.showTimer(
     }
 }
 
-/** The kind of note the 2 wide widget starts: the one last picked in its chooser. */
-internal object WidgetMode {
-    /** The modes the chooser lets the owner pick. Meeting joins when the core can record it. */
-    val pickable: List<NoteMode> = listOf(NoteMode.NOTE)
-
-    private const val FILE = "widget"
-    private const val KEY = "mode"
-
-    fun get(context: Context): NoteMode {
-        val saved = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
-        return NoteMode.fromId(saved ?: "").takeIf { it in pickable } ?: NoteMode.NOTE
-    }
-
-    fun set(context: Context, mode: NoteMode) {
-        if (mode in pickable) context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, mode.id).apply()
-    }
-}
+/** The kinds of note the arrow of the 2 wide widget can start. Meeting joins when the core can record it. */
+internal val WIDGET_PICKABLE_MODES: List<NoteMode> = listOf(NoteMode.NOTE)

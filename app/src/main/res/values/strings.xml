@@ -2,8 +2,7 @@
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tap to start a quick note, tap again to stop. It is saved without tags.</string>
     <string name="widget_quick_label">Quick note</string>
-    <string name="widget_note_description">Tap to start a note, the arrow picks the kind of note. Tap again to stop, then add tags.</string>
-    <string name="widget_note_title">Note</string>
+    <string name="widget_note_description">Tap to start a quick note, the arrow starts a note or a meeting. Tap again to stop.</string>
     <string name="widget_note_sub">Tap to start</string>
     <string name="widget_stop">Stop</string>
     <string name="widget_starting">Starting</string>
