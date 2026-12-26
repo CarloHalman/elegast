@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,14 +63,34 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val note: Note? by remember(id) { elegast.note(id) }.collectAsStateWithLifecycle(null)
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var addTags by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val current = note
     val summary = current?.summary
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(summary?.title?.ifEmpty { null } ?: "Note", onBack) {
             if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, "Try the transcription again", { elegast.retry(id) })
-            IconBtn(Icons.Share, "Export this note", { onExport(listOf(id)) }, enabled = summary != null)
-            IconBtn(Icons.Trash, "Delete this note", { confirmDelete = true }, enabled = summary != null)
+            Box {
+                IconBtn(Icons.More, "More actions", { menu = true }, enabled = summary != null)
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Export") },
+                        leadingIcon = { Icon(Icons.Share, null, Modifier.size(20.dp)) },
+                        onClick = {
+                            menu = false
+                            onExport(listOf(id))
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete") },
+                        leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp)) },
+                        onClick = {
+                            menu = false
+                            confirmDelete = true
+                        },
+                    )
+                }
+            }
         }
         if (current == null || summary == null) return@Column
         val now = remember { System.currentTimeMillis() }

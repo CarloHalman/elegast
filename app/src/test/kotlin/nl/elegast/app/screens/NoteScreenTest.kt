@@ -49,8 +49,7 @@ class NoteScreenTest {
     @Test fun anUnknownNoteShowsOnlyTheBarWithDisabledActions() {
         show("missing")
         rule.onNodeWithText("Note").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Export this note").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Delete this note").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("More actions").assertIsNotEnabled()
     }
 
     @Test fun paragraphsShowTheirTimeAndSpeaker() {
@@ -102,21 +101,24 @@ class NoteScreenTest {
     @Test fun exportSendsTheNoteId() {
         fake.setNotes(testNote("n1", "Note"))
         show()
-        rule.onNodeWithContentDescription("Export this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Export").performClick()
         assertEquals(listOf(listOf("n1")), exported)
     }
 
     @Test fun deleteAsksFirstAndThenGoesBack() {
         fake.setNotes(testNote("n1", "Note"))
         show()
-        rule.onNodeWithContentDescription("Delete this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Delete").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Delete this note?").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
         assertEquals(emptyList<List<String>>(), fake.deleted)
         assertEquals(0, backs)
-        rule.onNodeWithContentDescription("Delete this note").performClick()
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Delete").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Delete").performClick()
         rule.waitForIdle()
@@ -137,7 +139,7 @@ class NoteScreenTest {
         fake.setNotes(testNote("n1", long, tags = listOf(long)))
         show()
         rule.onNodeWithContentDescription("Back").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Delete this note").assertIsDisplayed()
+        rule.onNodeWithContentDescription("More actions").assertIsDisplayed()
     }
 
     @Test fun backArrowGoesBack() {
@@ -173,5 +175,15 @@ class NoteScreenTest {
         rule.onNodeWithText("work").performClick()
         rule.onNodeWithText("Add").performClick()
         assertEquals(listOf(Triple("n1", "", listOf("t1"))), fake.finishTaggingCalls)
+    }
+
+    @Test fun exportAndDeleteLiveOnlyInTheMenu() {
+        fake.setNotes(testNote("n1", "Note"))
+        show()
+        rule.onAllNodesWithText("Export").assertCountEquals(0)
+        rule.onAllNodesWithText("Delete").assertCountEquals(0)
+        rule.onNodeWithContentDescription("More actions").performClick()
+        rule.onNodeWithText("Export").assertIsDisplayed()
+        rule.onNodeWithText("Delete").assertIsDisplayed()
     }
 }
