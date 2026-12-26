@@ -65,7 +65,7 @@ internal object ModelRegistry {
         languages = listOf("en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar"),
         url = "$RELEASES/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2",
         archiveBytes = 515_904_224,
-        sha256 = null,
+        sha256 = "9ebcb7a6e2717f685111d515e39e872bc54e9c2bd45c2b16a52e8b619b9cafb3",
         files = setOf("cohere-encoder.int8.onnx", "cohere-decoder.int8.onnx", "tokens.txt"),
         engine = EngineKind.COHERE_TRANSCRIBE,
     )
@@ -77,7 +77,7 @@ internal object ModelRegistry {
         languages = listOf("en", "nl", "de", "fr", "es", "it", "pt", "pl", "ru", "uk", "cs", "sv", "da", "fi", "el", "hu", "ro", "bg", "hr", "sk", "sl", "tr", "ar", "zh", "ja", "ko", "vi", "hi"),
         url = "$RELEASES/sherpa-onnx-whisper-base.tar.bz2",
         archiveBytes = 207_557_382,
-        sha256 = null,
+        sha256 = "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de",
         files = setOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt"),
         engine = EngineKind.WHISPER,
     )
