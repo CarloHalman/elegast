@@ -110,7 +110,7 @@ class SettingsHomeTest {
         rule.onNodeWithText("Quick note").assertIsDisplayed()
         rule.onNodeWithText("Default record action").performClick()
         rule.waitForIdle()
-        rule.menuItem("Meeting (not built yet)").assertIsDisplayed().assertIsNotEnabled()
+        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
         rule.menuItem("Note").assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Note").assertIsDisplayed()
