@@ -56,7 +56,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.Divider
-import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
@@ -230,7 +229,8 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                 note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
             }
             if (note.status == NoteStatus.FAILED) {
-                ElegastButton("Retry", onRetry, ghost = true, icon = Icons.Retry)
+                // A small square icon, 48 dp so it stays easy to hit; the first size in the chain wins over the button's own 44 dp.
+                IconBtn(Icons.Retry, "Retry", onRetry, Modifier.size(48.dp), tint = p.accentText)
             }
             if (selecting) {
                 Box(

@@ -3,6 +3,8 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -88,7 +90,8 @@ class LibraryScreenTest {
         show()
         rule.onNodeWithText("The model is missing").assertIsDisplayed()
         rule.onNodeWithText("failed").assertIsDisplayed()
-        rule.onNodeWithText("Retry").performClick()
+        rule.onNodeWithContentDescription("Retry").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        rule.onAllNodesWithText("Retry").assertCountEquals(0)
         assertEquals(listOf("n3"), fake.retried)
     }
 
