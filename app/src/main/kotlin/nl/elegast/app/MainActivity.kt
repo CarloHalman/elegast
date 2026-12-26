@@ -38,6 +38,7 @@ private object Route {
     const val TAGS = "tags"
     const val AUDIO = "audio"
     const val MODEL = "model"
+    const val BENCH = "bench"
     const val NOTE = "note:"
     const val TAG = "tag:"
 }
@@ -110,6 +111,7 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
                     onTags = { go(Route.TAGS) },
                     onAudio = { go(Route.AUDIO) },
                     onModel = { go(Route.MODEL) },
+                    onBench = if (BenchSeam.ENABLED) ({ go(Route.BENCH) }) else null,
                     onExportAll = { export(null) },
                 )
                 route == Route.APPEARANCE -> AppearanceScreen(appearance, store, ::back)
@@ -117,6 +119,7 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
                 route.startsWith(Route.TAG) -> TagPage(elegast, route.removePrefix(Route.TAG), ::back)
                 route == Route.AUDIO -> AudioStorageScreen(elegast, ::back)
                 route == Route.MODEL -> ModelScreen(elegast, ::back)
+                route == Route.BENCH -> BenchSeam.Screen(::back)
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

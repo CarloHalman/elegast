@@ -83,6 +83,8 @@ fun SettingsHome(
     onAudio: () -> Unit,
     onModel: () -> Unit,
     onExportAll: () -> Unit,
+    /** Only the bench build has a bench screen. */
+    onBench: (() -> Unit)? = null,
 ) {
     val settings by elegast.settings.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
@@ -100,6 +102,9 @@ fun SettingsHome(
                 NavRow("Audio storage", AudioLimits.summary(settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
                 NavRow("Transcription model", modelSummary(model), onModel, last = true)
             }
+        }
+        if (onBench != null) {
+            SettingGroup { NavRow("Bench", "Speed and memory on this phone", onBench, last = true) }
         }
     }
 }
