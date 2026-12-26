@@ -26,3 +26,21 @@ internal object Tuning {
     @Volatile
     var current = AudioTuning()
 }
+
+/** The values of meeting mode, in one place. */
+internal object SpeakerTuning {
+    /**
+     * The longest meeting that gets speaker labels. The reader needs the whole recording as floats at once (4 bytes a
+     * sample, 154 MB at this length), so a longer one is saved without labels.
+     */
+    const val MAX_MEETING_MS = 40L * 60_000
+
+    /** How well two voices must match to count as one speaker, from 0 to 1. Lower finds more speakers. */
+    const val CLUSTER_THRESHOLD = 0.5f
+
+    /** Threads of the two speaker models. The rest of the phone keeps the others. */
+    const val THREADS = 2
+
+    /** Samples read from the file at a time. */
+    const val READ_BLOCK = 1 shl 15
+}

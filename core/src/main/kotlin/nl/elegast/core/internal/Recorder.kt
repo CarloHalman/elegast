@@ -79,8 +79,6 @@ internal class Recorder(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun start(mode: NoteMode): StartResult {
-        // Meeting mode needs speakers, see Diarizer.
-        if (mode == NoteMode.MEETING) return StartResult.NOT_SUPPORTED
         if (!hasMicrophone()) return StartResult.NEEDS_MICROPHONE_PERMISSION
         // Below this the recording, its kept audio and the database writes may not fit.
         if (context.filesDir.usableSpace < MIN_FREE_BYTES) return StartResult.STORAGE_FULL

@@ -4,5 +4,6 @@
     <string name="notification_recording">Recording</string>
     <string name="notification_transcribing">Transcribing %1$d</string>
     <string name="notification_downloading">Preparing the transcription model</string>
+    <string name="notification_downloading_speakers">Preparing the speaker models for meetings</string>
     <string name="notification_stop">Stop</string>
 </resources>

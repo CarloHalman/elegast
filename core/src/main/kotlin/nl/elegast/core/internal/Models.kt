@@ -95,3 +95,43 @@ internal object ModelRegistry {
     /** The known size and hash of the archive at [url], null for any other address. */
     fun pinFor(url: String): ArchivePin? = all.firstOrNull { it.url == url && it.sha256 != null }?.let { ArchivePin(it.archiveBytes, it.sha256!!) }
 }
+
+/** One file of the speaker models: fetched from [url], checked against its size and SHA-256, kept as [fileName]. */
+internal class SpeakerFileSpec(
+    val fileName: String,
+    val url: String,
+    val bytes: Long,
+    val sha256: String,
+    /** The name of the file to take out of the archive at [url] (tar.bz2), or null when [url] is the file itself. */
+    val inArchive: String? = null,
+)
+
+/**
+ * The two models meeting mode needs: one cuts the audio at speaker changes, the other tells voices apart. They are
+ * fetched once, at the first meeting, from the sherpa-onnx releases and kept in one folder. A better pair is a change
+ * of these two entries.
+ */
+internal object SpeakerModelRegistry {
+    private const val RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+
+    /** The pyannote segmentation model 3.0 (int8), 1.5 MB inside a 7 MB archive. */
+    val SEGMENTATION = SpeakerFileSpec(
+        fileName = "segmentation.int8.onnx",
+        url = "$RELEASES/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2",
+        bytes = 6_958_444,
+        sha256 = "24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488",
+        inArchive = "model.int8.onnx",
+    )
+
+    /** The WeSpeaker ResNet34 voice embedding trained on VoxCeleb, 26.5 MB. */
+    val EMBEDDING = SpeakerFileSpec(
+        fileName = "embedding.onnx",
+        url = "$RELEASES/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx",
+        bytes = 26_534_404,
+        sha256 = "6928c40c3b5c695352998c261cb6f2250c4e52a991e324c0f63c2e10fe7c31f8",
+    )
+
+    val all: List<SpeakerFileSpec> = listOf(SEGMENTATION, EMBEDDING)
+
+    val totalBytes: Long get() = all.sumOf { it.bytes }
+}

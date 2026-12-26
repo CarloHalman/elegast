@@ -40,4 +40,11 @@ class HostStatusTest {
         assertEquals(microphone, HostStatus(RecordingState.Starting, 1, ModelState.Downloading(1, 2)).foregroundType)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, HostStatus(RecordingState.Idle, 3, ModelState.Ready(1)).foregroundType)
     }
+
+    @Test
+    fun theSpeakerModelsKeepTheServiceOnWhileTheyDownload() {
+        assertTrue(HostStatus(RecordingState.Idle, 0, ModelState.Missing, speakers = ModelState.Downloading(1, 2)).busy)
+        assertFalse(HostStatus(RecordingState.Idle, 0, ModelState.Missing, speakers = ModelState.Ready(1)).busy)
+        assertFalse(HostStatus(RecordingState.Idle, 0, ModelState.Missing, paused = true, speakers = ModelState.Downloading(1, 2)).busy)
+    }
 }

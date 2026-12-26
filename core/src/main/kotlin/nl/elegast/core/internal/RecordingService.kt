@@ -35,8 +35,12 @@ internal data class HostStatus(
     val model: ModelState,
     /** Android ended the time for background work: queued notes and the model wait, a recording still runs. */
     val paused: Boolean = false,
+    /** The speaker models of meeting mode: their download keeps the service on like the speech model's. */
+    val speakers: ModelState = ModelState.Missing,
 ) {
-    private val modelBusy get() = model is ModelState.Downloading || model is ModelState.Unpacking
+    private val modelBusy get() = model.isBusy || speakers.isBusy
+
+    private val ModelState.isBusy get() = this is ModelState.Downloading || this is ModelState.Unpacking
 
     val busy: Boolean
         get() = recording != RecordingState.Idle || (!paused && (modelBusy || (queued > 0 && model is ModelState.Ready)))
@@ -131,6 +135,7 @@ internal class RecordingService : Service() {
         val recording = status.recording
         val text = when {
             recording != RecordingState.Idle -> getString(R.string.notification_recording)
+            status.speakers.let { it is ModelState.Downloading || it is ModelState.Unpacking } -> getString(R.string.notification_downloading_speakers)
             status.queued > 0 -> getString(R.string.notification_transcribing, status.queued)
             else -> getString(R.string.notification_downloading)
         }
@@ -145,6 +150,9 @@ internal class RecordingService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        (status.speakers as? ModelState.Downloading)?.takeIf { recording == RecordingState.Idle && it.bytesTotal > 0 }?.let {
+            builder.setProgress(PROGRESS_STEPS, (PROGRESS_STEPS * it.bytesDone / it.bytesTotal).toInt(), false)
+        }
         if (recording is RecordingState.Recording) {
             builder.setUsesChronometer(true).setWhen(recording.startedAtMillis).setShowWhen(true)
         }
@@ -172,6 +180,7 @@ internal class RecordingService : Service() {
         private const val ACTION_RECORD = "nl.elegast.core.RECORD"
         private const val ACTION_STOP = "nl.elegast.core.STOP"
         private const val ACTION_HOST = "nl.elegast.core.HOST"
+        private const val PROGRESS_STEPS = 1000
 
         private fun actionIntent(context: Context, action: String) = Intent(context, RecordingService::class.java).setAction(action)
 

@@ -61,7 +61,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagStep = TagStep(scope, tagService::tagNote)
     private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
     private val recordLock = RecordLock()
-    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live)
+    private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
+    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels))
     private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
 
     /** For the bench build, which measures the reading on the phone. */
@@ -79,7 +80,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override val modelList: StateFlow<List<ModelInfo>> = combine(models.states, store.state) { states, settings -> modelInfos(states, settings.activeModelId) }
         .stateIn(scope, SharingStarted.Eagerly, modelInfos(models.states.value, store.value.activeModelId))
 
-    val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, ::HostStatus)
+    override val speakerModelState: StateFlow<ModelState> = speakerModels.state
+
+    val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
     init {
         AudioCleanupWorker.schedule(context)
@@ -88,6 +91,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
             models.state.collect { state ->
                 if (state is ModelState.Ready) queue.kick() else speech.release()
             }
+        }
+        // A meeting waits while the speaker models download, and is read once they are there or the download failed.
+        scope.launch {
+            speakerModels.state.collect { state -> if (state is ModelState.Ready || state is ModelState.Failed) queue.kick() }
         }
     }
 
@@ -105,7 +112,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Recording
 
-    override fun start(mode: NoteMode): StartResult = recorder.start(mode)
+    override fun start(mode: NoteMode): StartResult =
+        recorder.start(mode).also { if (it == StartResult.STARTED && mode == NoteMode.MEETING) downloadSpeakerModels() }
 
     override fun stop(withTagStep: Boolean) = recorder.stop(withTagStep)
 
@@ -278,6 +286,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     override fun setLiveWords(on: Boolean) = store.setLiveWords(on)
+
+    // Meeting mode
+
+    override fun downloadSpeakerModels() {
+        if (speakerModels.state.value is ModelState.Ready) return
+        queue.resume()
+        speakerModels.download()
+        RecordingService.ensureRunning(context)
+    }
+
+    override fun cancelSpeakerModelDownload() = speakerModels.cancel()
 
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         store.setKeepNoAudio(keepNoAudio)

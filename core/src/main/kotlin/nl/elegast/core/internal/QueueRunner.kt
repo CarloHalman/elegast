@@ -2,6 +2,7 @@ package nl.elegast.core.internal
 
 import android.content.Context
 import android.util.Log
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import nl.elegast.core.ModelState
+import nl.elegast.core.NoteMode
 
 /**
  * Encodes and transcribes the waiting notes, after putting back in order what an earlier process left behind, and then
@@ -23,6 +26,8 @@ internal class QueueRunner(
     private val speech: SpeechEngine,
     private val settings: SettingsStore,
     private val live: LiveTranscript,
+    private val speakerModels: SpeakerModels,
+    private val diarizer: Diarizer,
 ) {
     private val queueLock = Mutex()
     private val retentionLock = Mutex()
@@ -103,7 +108,12 @@ internal class QueueRunner(
                         pipeline.encodeAll()
                         if (!speech.ready() || paused.value) break
                         val note = pipeline.nextPending() ?: break
-                        pipeline.transcribe(note, settings.value.keepNoAudio) { pcm ->
+                        val meeting = note.mode == NoteMode.MEETING.id
+                        // A meeting waits for the speaker models, and the next kick reads it once they are there or failed.
+                        if (meeting && speakerModels.state.value is ModelState.Missing) speakerModels.download()
+                        if (meeting && speakerModels.busy) break
+                        val speakers = if (meeting) speakersOf(diarizer) else null
+                        pipeline.transcribe(note, settings.value.keepNoAudio, speakers) { pcm ->
                             speech.transcribe(pcm) { if (paused.value) throw TranscriptionStopped("Android paused the background work") }
                         }
                     }
@@ -140,6 +150,8 @@ internal class QueueRunner(
         val limits = settings.value
         pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
     }
+
+    private fun speakersOf(diarizer: Diarizer): suspend (File) -> List<SpeakerTurn> = { pcm -> diarizer.diarizeFile(pcm) }
 
     private companion object {
         const val TAG = "Elegast"

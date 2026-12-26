@@ -29,6 +29,18 @@ interface Elegast {
     val inputLevel: StateFlow<Float>
 
     /**
+     * The speaker models that meeting mode needs. They are fetched when the first meeting starts, see
+     * [downloadSpeakerModels]; a meeting stopped before they are there waits for them, and one they could not be fetched
+     * for is saved without speaker labels, with the reason in [NoteSummary.error].
+     */
+    val speakerModelState: StateFlow<ModelState> get() = NO_SPEAKER_MODELS
+
+    /** Fetches the speaker models, about 34 MB. Does nothing when they are there or on their way. Starting a meeting does it too. */
+    fun downloadSpeakerModels() {}
+
+    fun cancelSpeakerModelDownload() {}
+
+    /**
      * Starts a note of this [mode]. An open tag step is closed without tags first. The result says why nothing started,
      * for example when the microphone permission is missing or the mode is not built yet.
      */
@@ -170,6 +182,9 @@ interface Elegast {
 
         /** The [liveTentative] of an implementation without live words. */
         val NO_WORDS: StateFlow<String> = MutableStateFlow("")
+
+        /** The [speakerModelState] of an implementation without meeting mode. */
+        val NO_SPEAKER_MODELS: StateFlow<ModelState> = MutableStateFlow(ModelState.Missing)
 
         /** The id of Parakeet TDT 0.6B v3, the model every install starts with. Also the name of its folder. */
         const val DEFAULT_MODEL_ID = "parakeet-tdt-0.6b-v3-int8"

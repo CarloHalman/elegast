@@ -241,8 +241,17 @@ internal class NotePipeline(
     /**
      * Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. A
      * cancel or [TranscriptionStopped] puts it back in the queue and is thrown on.
+     *
+     * A meeting also gets [speakers] before it is read: the turns of each speaker, which only decide the speaker and the
+     * start of each paragraph, never the words. When the speakers cannot be told apart the note is saved without labels
+     * and its error says why: the text is never held back for it.
      */
-    suspend fun transcribe(note: NoteEntity, keepNoAudio: Boolean, read: suspend (File) -> TranscriptResult) {
+    suspend fun transcribe(
+        note: NoteEntity,
+        keepNoAudio: Boolean,
+        speakers: (suspend (File) -> List<SpeakerTurn>)? = null,
+        read: suspend (File) -> TranscriptResult,
+    ) {
         if (dao.startTranscribing(note.id) == 0) return
         var decoded: File? = null
         try {
@@ -251,13 +260,17 @@ internal class NotePipeline(
                 ?: throw IllegalStateException("The audio to read is missing")
             // A note recovered from its kept audio alone has no length yet.
             if (note.durationMs == 0L) dao.setDuration(note.id, AudioFiles.durationMs(withContext(Dispatchers.IO) { source.length() } / 2))
+            // The speakers come first, so the speaker models are let go before the speech model is loaded.
+            val labelled = if (note.mode == NoteMode.MEETING.id) tellSpeakersApart(source, speakers) else SpeakerOutcome(emptyList(), null)
             val result = read(source)
-            val paragraphs = splitParagraphs(result.words)
-            val segments = paragraphs.mapIndexed { i, paragraph ->
-                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = null, paragraphBreak = true, text = paragraph.text)
+            val spoken = SpeakerMerge.paragraphs(result.words, labelled.turns)
+            val paragraphs = spoken.map { it.paragraph }
+            val segments = spoken.mapIndexed { i, (paragraph, speaker) ->
+                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = speaker, paragraphBreak = true, text = paragraph.text)
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
+                if (labelled.problem != null && segments.isNotEmpty()) dao.setStatus(note.id, NoteStatus.DONE.id, labelled.problem)
                 dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
             }
         } catch (e: CancellationException) {
@@ -273,6 +286,21 @@ internal class NotePipeline(
             withContext(NonCancellable + Dispatchers.IO) { decoded?.delete() }
         }
     }
+
+    /** The turns of a meeting, or none and the reason why not. A stop or cancel goes on to the caller. */
+    private suspend fun tellSpeakersApart(source: File, speakers: (suspend (File) -> List<SpeakerTurn>)?): SpeakerOutcome = try {
+        val turns = speakers?.invoke(source) ?: throw SpeakersUnavailable("The speaker models are not available")
+        if (turns.isEmpty()) SpeakerOutcome(turns, "$NO_LABELS: no speakers were found") else SpeakerOutcome(turns, null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: TranscriptionStopped) {
+        throw e
+    } catch (e: Throwable) {
+        Log.w(LOG_TAG, "The speakers of a meeting could not be told apart", e)
+        SpeakerOutcome(emptyList(), "$NO_LABELS: ${e.message ?: e.javaClass.simpleName}")
+    }
+
+    private class SpeakerOutcome(val turns: List<SpeakerTurn>, val problem: String?)
 
     private fun decodedFile(id: String) = File(cacheDir, "$DECODED_PREFIX$id.pcm")
 
@@ -388,6 +416,7 @@ internal class NotePipeline(
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
         val OGG_MARK = "OggS".toByteArray()
+        const val NO_LABELS = "The text has no speaker labels"
     }
 }
 

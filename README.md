@@ -43,7 +43,7 @@ The first build downloads the speech engine library (about 58 MB) and checks its
 - Settings: model status, download, delete, import from a file, audio limits, tags.
 - No lost notes: the recording is written to the file as it goes and synced every 5 seconds. After a crash, a forced stop or a power loss, the next start queues every recording it finds, also one whose database row was lost. When Android 15 ends the daily time for background work, or does not let the app work in the background, the note being read goes back to the queue and transcription goes on at the next recording, retry or model download. With less than 50 MB of free storage a new recording does not start and the app says so; a full storage never stops the app from opening, and waiting notes go on once space is freed. Cloud backup is off, so notes that are not exported are gone when the app is uninstalled or the phone is lost. Some phones still copy the app data, notes included, in a transfer from the old phone to a new one.
 
-It does not do meeting mode with speakers yet. The data already has the mode and a speaker field per line.
+- Meeting mode: chosen from the record button menu or the 2 wide widget. It records like a note and asks for tags. After it is stopped, the speakers are told apart on the phone (sherpa-onnx: pyannote segmentation and a WeSpeaker voice model, about 34 MB, fetched at the first meeting) and each paragraph gets a header such as `##### 00:12 · Speaker 2`. A change of speaker starts a paragraph; the words never change. Speakers are numbered in the order they first speak. Meetings up to 40 minutes get labels; a longer one, or one the models failed on, is saved without labels and the note says why.
 
 ## Configuration
 
