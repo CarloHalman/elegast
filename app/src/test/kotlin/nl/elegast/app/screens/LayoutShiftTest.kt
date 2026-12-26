@@ -99,4 +99,19 @@ class LayoutShiftTest {
         assertSame("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
         assertSame("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
     }
+
+    @Test fun theIncludeSectionOfOneNoteStaysWhenTheNoteArrives() {
+        rule.setScreen { ExportScreen(fake, listOf("n1"), onBack = {}, onMessage = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Loading").assertExists()
+        val include = rule.onNodeWithText("INCLUDE").getBoundsInRoot()
+        val markdown = rule.onNodeWithText("One .md file").getBoundsInRoot()
+        val audio = rule.onNodeWithText("This note has audio").getBoundsInRoot()
+        fake.setNotes(testNote("n1", "Call the plumber"))
+        rule.waitForIdle()
+        rule.onNodeWithText("Call the plumber").assertExists()
+        assertSame("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
+        assertSame("markdown line", markdown, rule.onNodeWithText("One .md file").getBoundsInRoot())
+        assertSame("audio line", audio, rule.onNodeWithText("This note has audio").getBoundsInRoot())
+    }
 }

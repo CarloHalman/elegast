@@ -90,6 +90,8 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
     val audioEffective = audioOn && withAudio > 0
     val markdownEffective = markdownOn || !audioEffective
     val ready = loaded != null && count > 0
+    // One note is known before the list loads, so the texts of the include section do not change when it arrives.
+    val single = if (noteIds != null) noteIds.size == 1 else count == 1
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(stringResource(R.string.export_title), onBack)
@@ -123,7 +125,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                 SettingGroup {
                     SettingRow(
                         stringResource(R.string.export_text_markdown),
-                        subtitle = stringResource(if (count == 1) R.string.export_one_md else R.string.export_one_md_each),
+                        subtitle = stringResource(if (single) R.string.export_one_md else R.string.export_one_md_each),
                     ) {
                         Switch(
                             checked = markdownEffective,
@@ -132,7 +134,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                             colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
                         )
                     }
-                    SettingRow(stringResource(R.string.export_audio), subtitle = audioSummary(count, withAudio), last = true) {
+                    SettingRow(stringResource(R.string.export_audio), subtitle = audioSummary(count, withAudio, loaded != null && (noteIds == null || count > 0), noteIds?.size == 1), last = true) {
                         Switch(
                             checked = audioEffective,
                             onCheckedChange = { audioOn = it },
@@ -214,7 +216,9 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
 }
 
 @Composable
-private fun audioSummary(count: Int, withAudio: Int): String = when {
+private fun audioSummary(count: Int, withAudio: Int, loaded: Boolean, singleNote: Boolean): String = when {
+    // Before the notes are known the line says what is most likely, or holds its place with a blank.
+    !loaded -> if (singleNote) stringResource(R.string.export_has_audio) else " "
     count == 0 -> stringResource(R.string.export_no_notes)
     withAudio == 0 -> stringResource(if (count == 1) R.string.export_no_audio_one else R.string.export_no_audio_many)
     count == 1 -> stringResource(R.string.export_has_audio)
@@ -235,16 +239,14 @@ private fun OneNote(note: NoteSummary?) {
     val m = LocalMetrics.current
     SettingGroup {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = m.d(12)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (note == null) {
-                Meta(stringResource(R.string.export_loading))
-            } else {
-                Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold)
-                val now = remember { System.currentTimeMillis() }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ModeMark(note.mode)
-                    Meta(dayLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
-                    Meta(clock(note.durationMs))
-                }
+            // The same two lines stand before and after the note is known, so the include section does not drop.
+            if (note == null) Text(stringResource(R.string.export_loading), color = LocalPalette.current.muted, fontWeight = FontWeight.SemiBold)
+            else Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold)
+            val now = remember { System.currentTimeMillis() }
+            Row(Modifier.alpha(if (note == null) 0f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ModeMark(note?.mode ?: NoteMode.QUICK)
+                Meta(note?.let { dayLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(it.createdAtMillis, it.utcOffsetSeconds) } ?: " ")
+                Meta(clock(note?.durationMs ?: 0L))
             }
         }
     }
