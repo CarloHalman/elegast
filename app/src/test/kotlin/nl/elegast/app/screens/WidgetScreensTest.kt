@@ -9,7 +9,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -116,7 +116,7 @@ class WidgetScreensTest {
         assertEquals(1, fake.finishTaggingCalls.size)
     }
 
-    @Test fun theChooserListsNoteAndMeetingWithMeetingNotAvailable() {
+    @Test fun theChooserListsNoteAndMeetingAndBothCanBePicked() {
         val picked = mutableListOf<NoteMode>()
         rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = { picked += it }, onDismiss = {}) }
         rule.onNodeWithText("Note").assertIsDisplayed()
@@ -124,14 +124,13 @@ class WidgetScreensTest {
         // No hint line under a mode, and the card is wide and the rows are tall enough to hit.
         rule.onNodeWithText("Not available yet").assertDoesNotExist()
         rule.onNodeWithText("Note").assertHeightIsAtLeast(56.dp)
-        rule.onNodeWithText("Meeting").assertIsNotEnabled()
+        rule.onNodeWithText("Meeting").assertIsEnabled()
         rule.onNodeWithText("Meeting").performClick()
-        assertTrue(picked.isEmpty())
         rule.onNodeWithText("Note").performClick()
-        assertEquals(listOf(NoteMode.NOTE), picked)
+        assertEquals(listOf(NoteMode.MEETING, NoteMode.NOTE), picked)
     }
 
-    @Test fun theChooserDismissesOnATapOutsideTheCardButNotOnTheDisabledRow() {
+    @Test fun theChooserDismissesOnATapOutsideTheCardButNotOnARow() {
         var dismissed = 0
         rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = {}, onDismiss = { dismissed++ }) }
         rule.onNodeWithText("Meeting").performClick()
@@ -171,8 +170,8 @@ class WidgetScreensTest {
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
     }
 
-    @Test fun theChooserOffersTheRecordableKindsAndMeetingLater() {
-        assertEquals(listOf(NoteMode.QUICK, NoteMode.NOTE), WIDGET_PICKABLE_MODES)
+    @Test fun theChooserOffersEveryRecordableKind() {
+        assertEquals(listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING), WIDGET_PICKABLE_MODES)
     }
 
     @Test fun theChooserOffersTheKindsThatAreNotTheDefaultAction() {

@@ -10,11 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 
-/**
- * The kinds of note the record button can start today. The meeting is listed in the menus, but cannot be chosen until it is
- * built: add it here when it is.
- */
-val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE)
+/** The kinds of note the record button can start. */
+val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING)
 
 /** What the big part of the record button does until the user picks another default action in the settings. */
 val DEFAULT_MODE = NoteMode.QUICK

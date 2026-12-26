@@ -274,7 +274,9 @@ private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDr
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Box(Modifier.size(9.dp).background(p.mark1, CircleShape))
+                    // Odd and even speakers have different dots, a circle and a rounded square, so two voices differ without the colour.
+                    val odd = speaker.takeLastWhile { it.isDigit() }.toIntOrNull()?.let { it % 2 == 1 } ?: true
+                    Box(Modifier.size(9.dp).background(if (odd) p.mark1 else p.mark2, if (odd) CircleShape else RoundedCornerShape(2.dp)))
                     Text(speaker, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }

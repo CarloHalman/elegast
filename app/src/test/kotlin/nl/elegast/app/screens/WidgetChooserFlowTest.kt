@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.NoteMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,10 +46,12 @@ class WidgetChooserFlowTest {
         assertTrue(compose.activity.isFinishing)
     }
 
-    @Test fun pickingTheGreyedMeetingDoesNothing() {
+    @Test fun pickingMeetingStartsAMeetingAtOnce() {
         compose.onNodeWithText("Meeting").performClick()
         compose.waitForIdle()
-        assertNull(shadowOf(compose.activity).nextStartedActivity)
-        assertTrue(!compose.activity.isFinishing)
+        val started = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(QuickNoteActivity::class.java.name, started.component?.className)
+        assertEquals(NoteMode.MEETING.id, started.getStringExtra(QuickNoteActivity.EXTRA_MODE))
+        assertTrue(compose.activity.isFinishing)
     }
 }

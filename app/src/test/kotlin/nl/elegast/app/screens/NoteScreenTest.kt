@@ -68,6 +68,25 @@ class NoteScreenTest {
         rule.onNodeWithText("0:00:00").assertIsDisplayed()
     }
 
+    @Test fun meetingParagraphsShowTheirSpeakerLabelNextToTheTime() {
+        val talk = Note(
+            testNote("m1", "Standup", mode = NoteMode.MEETING).summary,
+            listOf(Segment(0, 0, 5_000, "Speaker 1", "Shall we start"), Segment(1, 6_000, 9_000, "Speaker 2", "Yes please"), Segment(2, 10_000, 12_000, "Speaker 1", "Good")),
+        )
+        fake.setNotes(talk)
+        show("m1")
+        rule.onNodeWithText("Shall we start").assertIsDisplayed()
+        rule.onNodeWithText("Yes please").assertIsDisplayed()
+        rule.onAllNodesWithText("Speaker 1").assertCountEquals(2)
+        rule.onAllNodesWithText("Speaker 2").assertCountEquals(1)
+    }
+
+    @Test fun aMeetingSavedWithoutLabelsSaysWhy() {
+        fake.setNotes(testNote("m1", "Standup", mode = NoteMode.MEETING, error = "The text has no speaker labels: the speaker models are not on the phone"))
+        show("m1")
+        rule.onNodeWithText("The text has no speaker labels: the speaker models are not on the phone").assertIsDisplayed()
+    }
+
     @Test fun statesWithoutTextExplainThemselves() {
         fake.setNotes(
             testNote("done", "Silent", NoteStatus.DONE, text = ""),

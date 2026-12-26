@@ -114,7 +114,6 @@ class FakeElegast : Elegast {
         startCalls += mode
         val result = when {
             _recording.value != RecordingState.Idle -> StartResult.ALREADY_RECORDING
-            mode == NoteMode.MEETING -> StartResult.NOT_SUPPORTED
             else -> nextStartResult
         }
         startResults += result
@@ -231,6 +230,16 @@ class FakeElegast : Elegast {
     }
 
     val liveWordsCalls = mutableListOf<Boolean>()
+
+    private val _speakerModels = MutableStateFlow<ModelState>(ModelState.Missing)
+    override val speakerModelState: StateFlow<ModelState> = _speakerModels
+    var speakerDownloads = 0
+
+    fun setSpeakerModels(state: ModelState) { _speakerModels.value = state }
+
+    override fun downloadSpeakerModels() {
+        speakerDownloads++
+    }
 
     override fun setLiveWords(on: Boolean) {
         liveWordsCalls += on

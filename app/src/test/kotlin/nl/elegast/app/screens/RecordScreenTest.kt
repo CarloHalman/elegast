@@ -290,12 +290,12 @@ class RecordScreenTest {
         assertTrue(fake.startCalls.isEmpty())
     }
 
-    @Test fun theMeetingEntryOfTheMenuIsDisabled() {
+    @Test fun theMeetingEntryOfTheMenuIsEnabled() {
         show()
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.waitForIdle()
         rule.menuItem("Meeting").assertIsDisplayed()
-        rule.menuItem("Meeting").assertIsNotEnabled()
+        rule.menuItem("Meeting").assertIsEnabled()
     }
 
     // The stress sequences.
@@ -410,7 +410,7 @@ class RecordScreenTest {
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.waitForIdle()
         rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
+        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
         rule.onAllNodesWithText("Quick note").assertCountEquals(1)
     }
 
@@ -419,7 +419,7 @@ class RecordScreenTest {
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.waitForIdle()
         rule.menuItem("Quick note").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
+        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
         rule.onAllNodesWithContentDescription("Last used").assertCountEquals(0)
         assertEquals("the default action is on the big button, not in the menu", 0, rule.onAllNodes(hasText("Note") and hasAnyAncestor(isPopup())).fetchSemanticsNodes().size)
     }
@@ -454,17 +454,20 @@ class RecordScreenTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         defaultAction(NoteMode.NOTE)
         assertEquals(NoteMode.NOTE, defaultRecordAction(context))
-        // A mode that is not built is not kept.
         DefaultActionStore(context).write(NoteMode.MEETING)
-        assertEquals(NoteMode.NOTE, defaultRecordAction(context))
+        assertEquals(NoteMode.MEETING, defaultRecordAction(context))
     }
 
-    @Test fun theMeetingEntryStartsNothing() {
+    @Test fun theMeetingEntryStartsAMeeting() {
         show()
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.menuItem("Meeting").performClick()
         rule.waitForIdle()
-        assertTrue(fake.startCalls.isEmpty())
+        assertEquals(listOf(NoteMode.MEETING), fake.startCalls)
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals("a meeting gets the tag step", "note-1", fake.tagPrompt.value)
     }
 
     @Test fun theMenuIsClosedWhileRecording() {
