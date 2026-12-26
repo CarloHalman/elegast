@@ -138,6 +138,21 @@ class MeetingTranscriptionTest {
     }
 
     @Test
+    fun aMeetingEditedByHandKeepsItsTextAndIsNotToldApartAgain() = runBlocking {
+        val note = meeting("m1")
+        f.dao.notes["m1"] = note.copy(textEdited = true)
+        f.dao.insertSegments(listOf(nl.elegast.core.internal.SegmentEntity(noteId = "m1", index = 0, startMs = 0, endMs = 900, speaker = "Speaker 1", paragraphBreak = true, text = "my own words")))
+        val fake = FakeDiarizer(twoSpeakers)
+
+        run(f.dao.note("m1"), fake)
+
+        assertEquals(0, fake.calls)
+        assertEquals(listOf("my own words"), f.dao.getSegments("m1").map { it.text })
+        assertEquals(listOf<String?>("Speaker 1"), f.dao.getSegments("m1").map { it.speaker })
+        assertNull(f.dao.note("m1").error)
+    }
+
+    @Test
     fun aStopWhileTellingSpeakersApartPutsTheMeetingBackInTheQueue() {
         val note = runBlocking { meeting("m1") }
         assertThrows(TranscriptionStopped::class.java) {

@@ -261,7 +261,8 @@ internal class NotePipeline(
             // A note recovered from its kept audio alone has no length yet.
             if (note.durationMs == 0L) dao.setDuration(note.id, AudioFiles.durationMs(withContext(Dispatchers.IO) { source.length() } / 2))
             // The speakers come first, so the speaker models are let go before the speech model is loaded.
-            val labelled = if (note.mode == NoteMode.MEETING.id) tellSpeakersApart(source, speakers) else SpeakerOutcome(emptyList(), null)
+            // A note whose text was edited by hand keeps its text whatever a new reading finds, so it is not told apart again.
+            val labelled = if (note.mode == NoteMode.MEETING.id && !note.textEdited) tellSpeakersApart(source, speakers) else SpeakerOutcome(emptyList(), null)
             val result = read(source)
             val spoken = SpeakerMerge.paragraphs(result.words, labelled.turns)
             val paragraphs = spoken.map { it.paragraph }
