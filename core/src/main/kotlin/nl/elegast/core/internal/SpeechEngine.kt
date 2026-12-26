@@ -139,43 +139,41 @@ internal class ParakeetEngine(private val context: Context, private val models: 
 
 /**
  * The voice detector for one recording or one file, with the same settings for the saved transcript and the live one.
- * When the gain is on, quiet speech is lifted before the detector and the speech model see it.
+ * Pieces of speech are cut by [SmoothedCutter] over the Silero detector. When the gain is on, quiet speech is lifted
+ * before the detector and the speech model see it.
  */
 internal fun newSpeechCutter(context: Context, tuning: AudioTuning = Tuning.current): SpeechCutter {
-    val silero = SileroCutter(context)
-    return if (tuning.gainOn) GainedCutter(silero, AutoGain(tuning)) else silero
+    val smoothed = SmoothedCutter(SileroFlag(context, tuning.vadThreshold), tuning)
+    return if (tuning.gainOn) GainedCutter(smoothed, AutoGain(tuning)) else smoothed
 }
 
-/** The Silero voice detector. */
-internal class SileroCutter(context: Context) : SpeechCutter {
-    private val vad = Vad(context.assets, vadConfig())
+/**
+ * The Silero voice detector as one yes or no per block. The detector's own minimum durations are made as short as they
+ * go, so the answer is the raw one and [SmoothedCutter] does the smoothing.
+ */
+internal class SileroFlag(context: Context, threshold: Float) : SpeechFlag {
+    private val vad = Vad(context.assets, vadConfig(threshold))
 
-    override fun accept(window: FloatArray) = vad.acceptWaveform(window)
-
-    override fun next(): Speech? {
-        if (vad.empty()) return null
-        val segment = vad.front()
-        vad.pop()
-        return Speech(segment.start, segment.samples)
+    override fun isSpeech(window: FloatArray): Boolean {
+        vad.acceptWaveform(window)
+        // The pieces the detector closes itself are not used.
+        while (!vad.empty()) vad.pop()
+        return vad.isSpeechDetected()
     }
-
-    override fun flush() = vad.flush()
 
     override fun close() = vad.release()
 
     private companion object {
         const val VAD_ASSET = "silero_vad.onnx"
-        const val VAD_THRESHOLD = 0.5f
-        const val VAD_MIN_SILENCE_S = 0.5f
-        const val VAD_MIN_SPEECH_S = 0.25f
+        const val VAD_MIN_DURATION_S = 0.03f
         const val VAD_MAX_SPEECH_S = 20f
 
-        fun vadConfig(): VadModelConfig {
+        fun vadConfig(threshold: Float): VadModelConfig {
             val silero = SileroVadModelConfig().apply {
                 model = VAD_ASSET
-                threshold = VAD_THRESHOLD
-                minSilenceDuration = VAD_MIN_SILENCE_S
-                minSpeechDuration = VAD_MIN_SPEECH_S
+                this.threshold = threshold
+                minSilenceDuration = VAD_MIN_DURATION_S
+                minSpeechDuration = VAD_MIN_DURATION_S
                 maxSpeechDuration = VAD_MAX_SPEECH_S
                 windowSize = SpeechCutter.WINDOW
             }
