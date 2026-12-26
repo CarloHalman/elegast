@@ -101,6 +101,11 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         if (selecting) {
             TopBar("${selected.size} selected", onBack = { selected.clear() }) {
+                val allSelected = notes.isNotEmpty() && notes.all { it.id in selected }
+                TextButton(onClick = {
+                    selected.clear()
+                    if (!allSelected) selected.addAll(notes.map { it.id })
+                }) { Text(if (allSelected) "Select none" else "Select all", fontWeight = FontWeight.SemiBold) }
                 IconBtn(Icons.Share, "Export selected notes", { onExport(selected.toList()) })
                 IconBtn(Icons.Trash, "Delete selected notes", { confirmDelete = true })
             }

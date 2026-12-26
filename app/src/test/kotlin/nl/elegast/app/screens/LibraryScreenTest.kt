@@ -277,6 +277,20 @@ class LibraryScreenTest {
         rule.onNodeWithText("No notes yet.").assertIsDisplayed()
     }
 
+    @Test fun selectAllTicksEveryShownNoteAndTurnsIntoSelectNone() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("1 selected").assertIsDisplayed()
+        rule.onNodeWithText("Select all").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2 selected").assertIsDisplayed()
+        rule.onNodeWithText("Select none").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Library").assertIsDisplayed()
+    }
+
     @Test fun theLanguageIsASmallChipSoRowsAreAsHighWithOrWithoutIt() {
         val withLanguage = testNote("a", "First", createdAtMillis = 1_700_000_300_000L)
         val without = testNote("b", "Second", language = null, createdAtMillis = 1_700_000_200_000L)
