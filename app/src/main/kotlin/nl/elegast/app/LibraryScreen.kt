@@ -236,16 +236,18 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                 // A small square icon, 48 dp so it stays easy to hit; the first size in the chain wins over the button's own 44 dp.
                 IconBtn(Icons.Retry, stringResource(R.string.note_retry), onRetry, Modifier.size(48.dp), tint = p.accentText)
             }
-            if (selecting) {
-                Box(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .size(22.dp)
-                        .clip(m.partShape)
-                        .background(if (selected) p.accent else p.bg.copy(alpha = 0f))
-                        .border(BorderStroke(2.dp, if (selected) p.accent else p.muted), m.partShape),
-                    contentAlignment = Alignment.Center,
-                ) { if (selected) Icon(Icons.Check, stringResource(R.string.state_selected), tint = p.onAccent, modifier = Modifier.size(14.dp)) }
+            // The slot is there in every state, so starting to select moves nothing: titles and meta lines keep their width.
+            Box(Modifier.padding(top = 2.dp).size(22.dp)) {
+                if (selecting) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(m.partShape)
+                            .background(if (selected) p.accent else p.bg.copy(alpha = 0f))
+                            .border(BorderStroke(2.dp, if (selected) p.accent else p.muted), m.partShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (selected) Icon(Icons.Check, stringResource(R.string.state_selected), tint = p.onAccent, modifier = Modifier.size(14.dp)) }
+                }
             }
         }
         Divider()

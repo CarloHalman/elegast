@@ -8,11 +8,15 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.app.LibraryScreen
 import nl.elegast.app.ui.ElegastChip
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,5 +44,17 @@ class LayoutShiftTest {
         on = true
         rule.waitForIdle()
         assertSame("chip", before, rule.onNode(chip).getBoundsInRoot())
+    }
+
+    @Test fun aLibraryRowKeepsItsTitleWidthWhenSelectingStarts() {
+        val long = "A very long title that never fits on one line of a small phone screen at all"
+        fake.setNotes(testNote("n1", long), testNote("n2", "Second"))
+        rule.setScreen { LibraryScreen(fake, onBack = {}, onOpen = {}, onExport = {}) }
+        rule.waitForIdle()
+        val before = rule.onNodeWithText(long).getBoundsInRoot()
+        rule.onNodeWithText(long).performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("1 selected").assertExists()
+        assertSame("title", before, rule.onNodeWithText(long).getBoundsInRoot(), checkTop = false)
     }
 }
