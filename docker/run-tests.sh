@@ -5,7 +5,7 @@
 # test process starts. It sums the test results and fails when a run fails or when no test ran.
 mkdir src && tar -x -C src && cd src || exit 1
 # Every Java process here, the test processes too, gets the small garbage collector and only the quick compiler.
-export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m"
+export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m"
 status=0
 step() {
   gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g" \
