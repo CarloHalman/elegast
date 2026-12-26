@@ -47,6 +47,20 @@ internal interface SpeechEngine {
     suspend fun release(whileReleased: () -> Unit = {})
 }
 
+/**
+ * The model one note is read with, fixed when its reading starts. When the active model is switched halfway, [check]
+ * stops the reading: the note goes back to the queue and is read again from the start with the new model, so a note is
+ * never read partly by one model and partly by another.
+ */
+internal class NoteModel(private val models: ModelManager) {
+    val id: String = models.activeId
+
+    /** Throws [TranscriptionStopped] when the active model is no longer the one this note started with. */
+    fun check() {
+        if (models.activeId != id) throw TranscriptionStopped("The active transcription model changed while the note was read")
+    }
+}
+
 /** The files of one unpacked model, in its own folder. The weights file must sit next to the encoder. */
 internal class ModelFiles(val dir: File, val names: Set<String> = REQUIRED_NAMES) {
     constructor(dir: File, spec: ModelSpec) : this(dir, spec.files)
@@ -90,8 +104,10 @@ internal class SherpaEngine(
     /** One piece read, with the time the model took to load for it (0 when it was loaded already) and the time it took to decode. */
     private class Timed(val result: TranscriptResult, val modelId: String, val loadMs: Long, val decodeMs: Long)
 
-    private suspend fun timed(speech: Speech): Timed = recognizerLock.withLock {
-        val spec = models.spec
+    /** Reads one piece with the active model, or with the model of [note] and only that one when a note is read. */
+    private suspend fun timed(speech: Speech, note: NoteModel? = null): Timed = recognizerLock.withLock {
+        note?.check()
+        val spec = note?.let { models.specOf(it.id) } ?: models.spec
         var loadMs = 0L
         val loaded = recognizer?.takeIf { loadedId == spec.id } ?: run {
             recognizer?.release()
@@ -126,11 +142,12 @@ internal class SherpaEngine(
         val started = System.nanoTime()
         var decodeMs = 0L
         var loadMs = 0L
-        var modelId = models.activeId
+        val note = NoteModel(models)
+        var modelId = note.id
         val result = newSpeechCutter(context).use { cutter ->
             transcribeSpeech(pcm, cutter) { speech ->
                 beforeEachPiece()
-                val piece = timed(speech)
+                val piece = timed(speech, note)
                 decodeMs += piece.decodeMs
                 loadMs += piece.loadMs
                 modelId = piece.modelId

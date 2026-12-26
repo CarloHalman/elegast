@@ -94,7 +94,8 @@ internal class ModelManager(
 
     fun dirOf(id: String) = File(root, id)
 
-    private fun specOf(id: String): ModelSpec = specs.firstOrNull { it.id == id } ?: specs.first()
+    /** The description of model [id], or of the first model for an id that is not in the registry. */
+    fun specOf(id: String): ModelSpec = specs.firstOrNull { it.id == id } ?: specs.first()
 
     fun filesOf(id: String) = ModelFiles(dirOf(id), specOf(id))
 

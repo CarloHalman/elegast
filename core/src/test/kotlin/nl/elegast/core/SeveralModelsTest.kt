@@ -15,12 +15,15 @@ import kotlinx.coroutines.withTimeout
 import nl.elegast.core.internal.EngineKind
 import nl.elegast.core.internal.ModelManager
 import nl.elegast.core.internal.ModelSpec
+import nl.elegast.core.internal.NoteModel
+import nl.elegast.core.internal.TranscriptionStopped
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -137,6 +140,26 @@ class SeveralModelsTest {
         models.download(url, "model-b")
         until("b") { models.ready("model-b") }
         assertEquals(before, models.state.value)
+    }
+
+    @Test
+    fun aNoteIsReadByTheModelItStartedWithAndStopsWhenTheActiveModelChanges() {
+        val models = manager()
+        val note = NoteModel(models)
+        assertEquals("model-a", note.id)
+        note.check()
+
+        models.activate("model-b")
+        assertThrows(TranscriptionStopped::class.java) { note.check() }
+        // A note that starts now is read by the new model.
+        val next = NoteModel(models)
+        assertEquals("model-b", next.id)
+        next.check()
+
+        // Switching back before the next piece leaves the first note with its own model throughout.
+        models.activate("model-a")
+        note.check()
+        assertEquals("model-a", models.specOf(note.id).id)
     }
 
     @Test
