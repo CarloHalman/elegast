@@ -24,35 +24,9 @@ class ParagraphSplittingTest {
     }
 
     @Test
-    fun shortAndMediumPausesDoNotBreakTheParagraph() {
-        val paragraphs = splitParagraphs(listOf(word("one", 0, 500), word("two", 1500, 2000), word("three", 2000 + 4000, 7000)))
-        assertEquals(listOf(Paragraph(0, 7000, "one two three")), paragraphs)
-    }
-
-    @Test
-    fun aPauseOverFiveSecondsStartsANewParagraph() {
-        val paragraphs = splitParagraphs(listOf(word("one", 0, 500), word("two", 500 + Splitting.PARAGRAPH_GAP_MS + 1, 7000)))
-        assertEquals(listOf(Paragraph(0, 500, "one"), Paragraph(5501, 7000, "two")), paragraphs)
-    }
-
-    @Test
-    fun aPauseOfExactlyFiveSecondsStaysInTheParagraph() {
-        assertEquals(5000L, Splitting.PARAGRAPH_GAP_MS)
-        val paragraphs = splitParagraphs(listOf(word("one", 0, 500), word("two", 500 + Splitting.PARAGRAPH_GAP_MS, 7000)))
-        assertEquals(1, paragraphs.size)
-    }
-
-    @Test
     fun theFirstParagraphStartsAtTheFirstWord() {
         val paragraphs = splitParagraphs(listOf(word("late", 10_000, 10_500)))
         assertEquals(10_000, paragraphs.single().startMs)
-    }
-
-    @Test
-    fun theLimitCanBeTuned() {
-        val words = listOf(word("a", 0, 100), word("b", 1400, 1500))
-        assertEquals(1, splitParagraphs(words).size)
-        assertEquals(2, splitParagraphs(words, paragraphGapMs = 1000).size)
     }
 
     @Test

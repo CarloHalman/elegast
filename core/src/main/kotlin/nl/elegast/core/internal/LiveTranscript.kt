@@ -145,10 +145,10 @@ internal class LiveTranscript(
         /** 30 seconds of 50 ms blocks, about 2 MB. */
         const val BUFFER_BLOCKS = 600
 
-        /** Adds [words] to [text]: a pause over the paragraph gap starts a new paragraph, as in the saved note. */
+        /** Adds [words] to [text]: a pause that [Splitting.startsParagraph] accepts starts a new paragraph, as in the saved note. */
         fun join(text: String, previousEndMs: Long, startMs: Long, words: String): String = when {
             text.isEmpty() -> words
-            startMs - previousEndMs > Splitting.PARAGRAPH_GAP_MS -> "$text\n\n$words"
+            Splitting.startsParagraph(startMs - previousEndMs, text) -> "$text\n\n$words"
             else -> "$text $words"
         }
     }

@@ -7,13 +7,47 @@ internal data class Word(val text: String, val startMs: Long, val endMs: Long)
 /** One paragraph of a transcript: continuous speech from [startMs] to [endMs]. */
 internal data class Paragraph(val startMs: Long, val endMs: Long, val text: String)
 
-/** Tuning values for turning words into paragraphs. */
+/**
+ * Tuning values for turning words into paragraphs. A paragraph is one train of thought, so the rule follows pauses and
+ * sentence ends, never the sentences alone.
+ */
 internal object Splitting {
-    /** A silence longer than this starts a new paragraph. Shorter pauses stay inside the paragraph. */
-    const val PARAGRAPH_GAP_MS = 5000L
+    /** A silence shorter than this is a breath and never splits a paragraph. */
+    const val BREATH_MS = 800L
+
+    /** A silence of at least this splits a paragraph when the word before it ends a sentence (. ? !). */
+    const val SHORT_GAP_MS = 1500L
+
+    /** A silence of at least this always splits a paragraph. */
+    const val LONG_GAP_MS = 3000L
 
     /** A token never counts as longer than this, so a long skip in the model does not hide a pause. */
     const val MAX_TOKEN_MS = 400L
+
+    /** Characters that may follow the closing . ? or ! of a sentence, such as a quote or a bracket. */
+    private const val SENTENCE_CLOSERS = "\"')]}\u201d\u2019\u00bb"
+    private const val SENTENCE_ENDS = ".?!"
+
+    /** True when [text] ends a sentence: it ends in . ? or !, maybe followed by a closing quote or bracket. */
+    fun endsSentence(text: String): Boolean =
+        text.trimEnd().trimEnd { it in SENTENCE_CLOSERS }.lastOrNull()?.let { it in SENTENCE_ENDS } ?: false
+
+    /**
+     * True when a silence of [gapMs] after the words [previousText] starts a new paragraph: never for a breath, always
+     * from [longGapMs], and from [shortGapMs] when [previousText] ends a sentence.
+     */
+    fun startsParagraph(
+        gapMs: Long,
+        previousText: String,
+        breathMs: Long = BREATH_MS,
+        shortGapMs: Long = SHORT_GAP_MS,
+        longGapMs: Long = LONG_GAP_MS,
+    ): Boolean = when {
+        gapMs < breathMs -> false
+        gapMs >= longGapMs -> true
+        gapMs >= shortGapMs -> endsSentence(previousText)
+        else -> false
+    }
 }
 
 /**
@@ -43,7 +77,12 @@ internal suspend fun transcribeSpeech(pcm: File, cutter: SpeechCutter, read: sus
     return TranscriptResult(words, language)
 }
 
-internal fun splitParagraphs(words: List<Word>, paragraphGapMs: Long = Splitting.PARAGRAPH_GAP_MS): List<Paragraph> {
+/** Groups [words] into paragraphs by the silences between them, see [Splitting.startsParagraph]. */
+internal fun splitParagraphs(
+    words: List<Word>,
+    shortGapMs: Long = Splitting.SHORT_GAP_MS,
+    longGapMs: Long = Splitting.LONG_GAP_MS,
+): List<Paragraph> {
     val paragraphs = ArrayList<Paragraph>()
     var text = StringBuilder()
     var start = 0L
@@ -58,7 +97,7 @@ internal fun splitParagraphs(words: List<Word>, paragraphGapMs: Long = Splitting
     for (word in words) {
         if (previous == null) {
             start = word.startMs
-        } else if (word.startMs - previous.endMs > paragraphGapMs) {
+        } else if (Splitting.startsParagraph(word.startMs - previous.endMs, previous.text, shortGapMs = shortGapMs, longGapMs = longGapMs)) {
             flush()
             start = word.startMs
         } else {

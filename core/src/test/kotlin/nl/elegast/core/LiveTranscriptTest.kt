@@ -201,9 +201,14 @@ class LiveTranscriptTest {
     }
 
     @Test
-    fun joinFollowsTheParagraphGapOfTheSavedNote() {
+    fun joinFollowsTheParagraphRuleOfTheSavedNote() {
         assertEquals("a", LiveTranscript.join("", 0, 9_000, "a"))
-        assertEquals("a b", LiveTranscript.join("a", 1_000, 6_000, "b"))
-        assertEquals("a\n\nb", LiveTranscript.join("a", 1_000, 6_001, "b"))
+        // A breath never splits, not even after a sentence end.
+        assertEquals("a. b", LiveTranscript.join("a.", 1_000, 1_700, "b"))
+        // A short gap splits only after a sentence end.
+        assertEquals("a b", LiveTranscript.join("a", 1_000, 2_600, "b"))
+        assertEquals("a.\n\nb", LiveTranscript.join("a.", 1_000, 2_500, "b"))
+        // A long gap always splits.
+        assertEquals("a\n\nb", LiveTranscript.join("a", 1_000, 4_000, "b"))
     }
 }

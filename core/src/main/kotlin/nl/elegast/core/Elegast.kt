@@ -204,7 +204,11 @@ data class NoteSummary(
     val tags: List<String> = emptyList(),
 )
 
-/** One paragraph of a transcript: continuous speech that starts at [startMs]. A pause over 5 seconds starts the next one. */
+/**
+ * One paragraph of a transcript: one train of thought that starts at [startMs]. A silence under about 0.8 seconds
+ * (a breath) never starts the next one, a silence of 1.5 seconds starts it when the sentence before it is finished
+ * (. ? !), and a silence of 3 seconds always does. The values are in `Splitting`.
+ */
 data class Segment(
     val index: Int,
     val startMs: Long,
