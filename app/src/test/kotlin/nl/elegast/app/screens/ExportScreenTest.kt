@@ -124,7 +124,7 @@ class ExportScreenTest {
     @Test fun notesNotTranscribedYetAreAllowedAndSaid() {
         fake.setNotes(testNote("n1", "First note"), testNote("n2", "", NoteStatus.PENDING, text = ""))
         show(listOf("n1", "n2"))
-        rule.onNodeWithText("1 note is not transcribed yet. They are marked in the file.").assertIsDisplayed()
+        rule.onNodeWithText("1 note is not transcribed yet. It is marked in the file.").assertIsDisplayed()
         rule.onNodeWithText("Export 2 notes").assertIsEnabled()
     }
 

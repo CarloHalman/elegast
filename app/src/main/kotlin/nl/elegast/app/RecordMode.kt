@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
+import androidx.annotation.StringRes
 
 /** The kinds of note the record button can start. */
 val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING)
@@ -17,10 +18,11 @@ val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING)
 val DEFAULT_MODE = NoteMode.QUICK
 
 /** The name of a mode on the record button and in its menu. */
-fun NoteMode.buttonLabel(): String = when (this) {
-    NoteMode.QUICK -> "Quick note"
-    NoteMode.NOTE -> "Note"
-    NoteMode.MEETING -> "Meeting"
+@StringRes
+fun NoteMode.buttonLabel(): Int = when (this) {
+    NoteMode.QUICK -> R.string.mode_quick_note
+    NoteMode.NOTE -> R.string.mode_note
+    NoteMode.MEETING -> R.string.mode_meeting
 }
 
 /** The setting "Default record action": the kind of note the big part of the record button starts. */

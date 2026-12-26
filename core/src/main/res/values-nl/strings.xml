@@ -1,0 +1,9 @@
+<resources>
+    <string name="notification_channel">Opnemen en uitschrijven</string>
+    <string name="notification_title">Elegast</string>
+    <string name="notification_recording">Opname loopt</string>
+    <string name="notification_transcribing">Uitschrijven: %1$d</string>
+    <string name="notification_downloading">Het uitschrijfmodel wordt voorbereid</string>
+    <string name="notification_downloading_speakers">De sprekermodellen voor vergaderingen worden voorbereid</string>
+    <string name="notification_stop">Stop</string>
+</resources>

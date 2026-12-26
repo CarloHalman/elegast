@@ -41,7 +41,7 @@ class NoteWidget : AppWidgetProvider() {
             views.setInt(R.id.widget_button, "setBackgroundResource", if (recording) R.drawable.widget_button_ink else R.drawable.widget_button_white)
             views.setImageViewResource(R.id.widget_button_icon, if (recording) R.drawable.ic_widget_stop_orange else R.drawable.ic_widget_mic)
             val ink = context.getColor(R.color.widget_ink)
-            views.setTextViewText(R.id.widget_title, if (recording) context.getString(R.string.widget_stop) else mode.buttonLabel())
+            views.setTextViewText(R.id.widget_title, if (recording) context.getString(R.string.widget_stop) else context.getString(mode.buttonLabel()))
             views.setTextColor(R.id.widget_title, if (recording) ink else context.getColor(R.color.widget_white))
             views.setTextColor(R.id.widget_sub, if (recording) ink else context.getColor(R.color.widget_white))
             views.showTimer(state, R.id.widget_sub, R.id.widget_timer, context.getString(R.string.widget_note_sub), context.getString(R.string.widget_starting))

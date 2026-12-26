@@ -54,6 +54,9 @@ import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteSummary
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * What an export holds and where it goes: the notes in scope, a switch for the markdown text and one for the audio, and
@@ -85,24 +88,24 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
     val ready = loaded != null && count > 0
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar("Export", onBack)
+        TopBar(stringResource(R.string.export_title), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = m.d(16)).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(m.d(16)),
         ) {
             Column {
-                SectionLabel("Notes")
+                SectionLabel(stringResource(R.string.export_notes))
                 when {
                     noteIds == null -> MassScope(elegast, filter, count, loaded != null, { filter = it }, { dateDialog = true })
                     noteIds.size == 1 -> OneNote(inScope.firstOrNull())
                     else -> SettingGroup {
                         SettingRow(
-                            "${noteCount(noteIds.size)} selected",
+                            stringResource(R.string.export_selected, noteCount(LocalContext.current, noteIds.size)),
                             subtitle = selectionPreview(inScope, noteIds.size),
                             last = true,
                         ) {
                             Text(
-                                "Change",
+                                stringResource(R.string.export_change),
                                 Modifier.clickable(role = Role.Button, onClick = onBack).padding(8.dp),
                                 color = p.accentText,
                                 fontWeight = FontWeight.Bold,
@@ -112,11 +115,11 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                 }
             }
             Column {
-                SectionLabel("Include")
+                SectionLabel(stringResource(R.string.export_include))
                 SettingGroup {
                     SettingRow(
-                        "Text (Markdown)",
-                        subtitle = if (count == 1) "One .md file" else "One .md file per note",
+                        stringResource(R.string.export_text_markdown),
+                        subtitle = stringResource(if (count == 1) R.string.export_one_md else R.string.export_one_md_each),
                     ) {
                         Switch(
                             checked = markdownEffective,
@@ -125,7 +128,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                             colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
                         )
                     }
-                    SettingRow("Audio", subtitle = audioSummary(count, withAudio), last = true) {
+                    SettingRow(stringResource(R.string.export_audio), subtitle = audioSummary(count, withAudio), last = true) {
                         Switch(
                             checked = audioEffective,
                             onCheckedChange = { audioOn = it },
@@ -135,14 +138,14 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                     }
                 }
                 Text(
-                    "At least one of the two stays on.",
+                    stringResource(R.string.export_one_stays_on),
                     Modifier.padding(top = 6.dp),
                     color = p.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (audioEffective) {
                     Text(
-                        "With audio the export is one zip file.",
+                        stringResource(R.string.export_zip),
                         Modifier.padding(top = 2.dp),
                         color = p.muted,
                         style = MaterialTheme.typography.bodySmall,
@@ -150,7 +153,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                 }
                 if (notTranscribed > 0) {
                     Text(
-                        (if (notTranscribed == 1) "1 note is not transcribed yet" else "$notTranscribed notes are not transcribed yet") + ". They are marked in the file.",
+                        pluralStringResource(R.plurals.export_not_transcribed, notTranscribed, notTranscribed),
                         Modifier.padding(top = 2.dp),
                         color = p.muted,
                         style = MaterialTheme.typography.bodySmall,
@@ -163,18 +166,18 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
             Column(Modifier.padding(horizontal = m.d(16)).padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when {
-                        loaded == null -> "Counting notes"
-                        count == 0 -> "No notes to export"
-                        else -> noteCount(count)
+                        loaded == null -> stringResource(R.string.export_counting)
+                        count == 0 -> stringResource(R.string.export_none)
+                        else -> noteCount(LocalContext.current, count)
                     },
                     color = p.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 ElegastButton(
                     when {
-                        count == 1 && noteIds?.size == 1 -> "Export this note"
-                        count >= 1 -> "Export ${noteCount(count)}"
-                        else -> "Export"
+                        count == 1 && noteIds?.size == 1 -> stringResource(R.string.export_this_note)
+                        count >= 1 -> stringResource(R.string.export_n, noteCount(LocalContext.current, count))
+                        else -> stringResource(R.string.export_title)
                     },
                     onClick = {
                         val selection = when {
@@ -206,18 +209,21 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
     }
 }
 
+@Composable
 private fun audioSummary(count: Int, withAudio: Int): String = when {
-    count == 0 -> "No notes"
-    withAudio == 0 -> if (count == 1) "No audio is kept for this note" else "No audio is kept for these notes"
-    count == 1 -> "This note has audio"
-    else -> "$withAudio of $count have audio"
+    count == 0 -> stringResource(R.string.export_no_notes)
+    withAudio == 0 -> stringResource(if (count == 1) R.string.export_no_audio_one else R.string.export_no_audio_many)
+    count == 1 -> stringResource(R.string.export_has_audio)
+    else -> stringResource(R.string.export_audio_of, withAudio, count)
 }
 
+@Composable
 private fun selectionPreview(notes: List<NoteSummary>, total: Int): String? {
-    val titles = notes.take(3).map { listTitle(it.title, it.status) }
+    val context = LocalContext.current
+    val titles = notes.take(3).map { listTitle(context, it.title, it.status) }
     if (titles.isEmpty()) return null
     val more = total - titles.size
-    return titles.joinToString(", ") + if (more > 0) " and $more more" else ""
+    return titles.joinToString(", ") + if (more > 0) stringResource(R.string.export_and_more, more) else ""
 }
 
 @Composable
@@ -226,13 +232,13 @@ private fun OneNote(note: NoteSummary?) {
     SettingGroup {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = m.d(12)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (note == null) {
-                Meta("Loading")
+                Meta(stringResource(R.string.export_loading))
             } else {
-                Text(listTitle(note.title, note.status), fontWeight = FontWeight.SemiBold)
+                Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold)
                 val now = remember { System.currentTimeMillis() }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     ModeMark(note.mode)
-                    Meta(dayLabel(note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
+                    Meta(dayLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
                     Meta(clock(note.durationMs))
                 }
             }
@@ -255,15 +261,15 @@ private fun MassScope(
     val languages by remember { elegast.languages() }.collectAsStateWithLifecycle(emptyList())
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Date range", color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.export_date_range), color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 DateBox(filter.from, onDate, Modifier.weight(1f))
-                Text("to", color = p.muted)
+                Text(stringResource(R.string.export_to), color = p.muted)
                 DateBox(filter.to, onDate, Modifier.weight(1f))
             }
         }
         if (tags.isNotEmpty()) {
-            ChipRow("Tags") {
+            ChipRow(stringResource(R.string.export_tags)) {
                 tags.forEach { tag ->
                     ElegastChip(tag.label, tag.id in filter.tagIds, {
                         onChange(filter.copy(tagIds = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id))
@@ -271,15 +277,15 @@ private fun MassScope(
                 }
             }
         }
-        ChipRow("Mode") {
+        ChipRow(stringResource(R.string.export_mode)) {
             NoteMode.entries.forEach { mode ->
-                ElegastChip(mode.label(), mode in filter.modes, {
+                ElegastChip(stringResource(mode.label()), mode in filter.modes, {
                     onChange(filter.copy(modes = if (mode in filter.modes) filter.modes - mode else filter.modes + mode))
                 })
             }
         }
         if (languages.isNotEmpty()) {
-            ChipRow("Language") {
+            ChipRow(stringResource(R.string.export_language)) {
                 languages.forEach { code ->
                     ElegastChip(languageName(code), code in filter.languages, {
                         onChange(filter.copy(languages = if (code in filter.languages) filter.languages - code else filter.languages + code))
@@ -289,7 +295,7 @@ private fun MassScope(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(18.dp))
-            Text(if (loaded) noteCount(count) + " match" + if (count == 1) "es" else "" else "Counting notes", fontWeight = FontWeight.Bold)
+            Text(if (loaded) pluralStringResource(R.plurals.export_matches, count, count) else stringResource(R.string.export_counting), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -311,12 +317,12 @@ private fun DateBox(date: LocalDate?, onClick: () -> Unit, modifier: Modifier) {
         modifier
             .clip(m.partShape)
             .border(BorderStroke(1.5.dp, p.border), m.partShape)
-            .clickable(role = Role.Button, onClickLabel = "Pick the dates", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.export_pick_dates), onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Calendar, null, tint = p.muted, modifier = Modifier.size(18.dp))
-        Text(filterDate(date), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(filterDate(LocalContext.current, date), fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

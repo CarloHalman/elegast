@@ -16,14 +16,14 @@ class ModelHintTest {
     @Test
     fun aRunningDownloadOrImportSaysItIsDownloading() {
         val downloading = modelHint(ModelState.Downloading(10, 100))
-        assertTrue(downloading!!.contains("downloading"))
+        assertEquals(R.string.hint_model_downloading, downloading)
         assertEquals(downloading, modelHint(ModelState.Unpacking(10, 100)))
     }
 
     @Test
     fun aMissingOrFailedModelPointsToSettings() {
         val missing = modelHint(ModelState.Missing)
-        assertTrue(missing!!.contains("Settings"))
+        assertEquals(R.string.hint_model_missing, missing)
         assertEquals(missing, modelHint(ModelState.Failed("no network")))
         assertNotEquals(missing, modelHint(ModelState.Downloading(0, 0)))
     }

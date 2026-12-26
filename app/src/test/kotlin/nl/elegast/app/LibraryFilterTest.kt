@@ -1,5 +1,7 @@
 package nl.elegast.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
 import java.time.ZoneId
 import nl.elegast.core.NoteMode
@@ -7,8 +9,12 @@ import nl.elegast.core.NoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class LibraryFilterTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private val zone = ZoneId.of("Europe/Amsterdam")
 
     @Test
@@ -61,27 +67,27 @@ class LibraryFilterTest {
         // 2026-12-25 12:00 UTC
         val now = 1_798_200_000_000L
         val day = 86_400_000L
-        assertEquals("Today", dayLabel(now - 3_600_000, 3600, now, zone))
-        assertEquals("Yesterday", dayLabel(now - day, 3600, now, zone))
-        assertEquals("Mon 21 Dec", dayLabel(now - 4 * day, 3600, now, zone))
-        assertEquals("25 Dec 2025", dayLabel(now - 365 * day, 3600, now, zone))
+        assertEquals("Today", dayLabel(context, now - 3_600_000, 3600, now, zone))
+        assertEquals("Yesterday", dayLabel(context, now - day, 3600, now, zone))
+        assertEquals("Mon 21 Dec", dayLabel(context, now - 4 * day, 3600, now, zone))
+        assertEquals("25 Dec 2025", dayLabel(context, now - 365 * day, 3600, now, zone))
     }
 
     @Test
     fun oneNoteIsSingular() {
-        assertEquals("0 notes", noteCount(0))
-        assertEquals("1 note", noteCount(1))
-        assertEquals("2 notes", noteCount(2))
+        assertEquals("0 notes", noteCount(context, 0))
+        assertEquals("1 note", noteCount(context, 1))
+        assertEquals("2 notes", noteCount(context, 2))
     }
 
     @Test
     fun aNoteWithoutTitleSaysWhatItWaitsFor() {
-        assertEquals("Plan for the week", listTitle("Plan for the week", NoteStatus.PENDING))
-        assertEquals("(recording)", listTitle("", NoteStatus.RECORDING))
-        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.PENDING))
-        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.TRANSCRIBING))
-        assertEquals("(not transcribed yet)", listTitle("", NoteStatus.FAILED))
-        assertEquals("(no words)", listTitle("", NoteStatus.DONE))
+        assertEquals("Plan for the week", listTitle(context, "Plan for the week", NoteStatus.PENDING))
+        assertEquals("(recording)", listTitle(context, "", NoteStatus.RECORDING))
+        assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.PENDING))
+        assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.TRANSCRIBING))
+        assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.FAILED))
+        assertEquals("(no words)", listTitle(context, "", NoteStatus.DONE))
     }
 
     @Test

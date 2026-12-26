@@ -96,11 +96,13 @@ import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 
 /** Starts a note of [mode] and tells the user why when it did not start. A missing microphone permission is left to the caller. */
 fun startNote(context: Context, elegast: Elegast, mode: NoteMode): StartResult {
     val result = elegast.start(mode)
-    startProblem(result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    startProblem(result)?.let { Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show() }
     return result
 }
 
@@ -108,10 +110,11 @@ fun startNote(context: Context, elegast: Elegast, mode: NoteMode): StartResult {
 fun startQuickNote(context: Context, elegast: Elegast): StartResult = startNote(context, elegast, NoteMode.QUICK)
 
 /** What to tell the user when a note did not start, or null when there is nothing to say. */
-private fun startProblem(result: StartResult): String? = when (result) {
-    StartResult.NOT_ALLOWED -> "Recording could not start"
-    StartResult.STORAGE_FULL -> "The phone storage is almost full. Delete or export notes, or free space, to record."
-    StartResult.NOT_SUPPORTED -> "This kind of note is not built yet"
+@StringRes
+private fun startProblem(result: StartResult): Int? = when (result) {
+    StartResult.NOT_ALLOWED -> R.string.record_start_failed
+    StartResult.STORAGE_FULL -> R.string.record_storage_full
+    StartResult.NOT_SUPPORTED -> R.string.record_not_built
     else -> null
 }
 
@@ -170,7 +173,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
-                    IconBtn(Icons.Sliders, "Settings", onSettings)
+                    IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
@@ -199,12 +202,12 @@ private fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: M
                 Modifier
                     .heightIn(min = 44.dp)
                     .clip(m.partShape)
-                    .clickable(role = Role.Button, onClickLabel = "Open the last note") { onOpen(note.id) }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.record_open_last)) { onOpen(note.id) }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("Last note: " + note.title.ifBlank { "Untitled" }, color = p.accentText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(stringResource(R.string.record_last_note, note.title.ifBlank { stringResource(R.string.record_untitled) }), color = p.accentText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.ChevronRight, null, tint = p.accentText, modifier = Modifier.size(18.dp))
             }
         }
@@ -229,16 +232,17 @@ private fun LibraryShelf(onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Icon(Icons.Library, null, tint = p.text, modifier = Modifier.size(20.dp))
-            Text("Library", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.record_library), fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 /** What the empty record screen says about the speech model, or null when it is ready. */
-internal fun modelHint(model: ModelState): String? = when (model) {
+@StringRes
+internal fun modelHint(model: ModelState): Int? = when (model) {
     is ModelState.Ready -> null
-    is ModelState.Downloading, is ModelState.Unpacking -> "The transcription model is downloading. Notes are recorded and wait until it is ready."
-    else -> "The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it."
+    is ModelState.Downloading, is ModelState.Unpacking -> R.string.hint_model_downloading
+    else -> R.string.hint_model_missing
 }
 
 @Composable
@@ -278,7 +282,7 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                     val hint = modelHint(model)
                     if (shown.isEmpty() && recording == RecordingState.Idle && hint != null) {
                         Text(
-                            hint,
+                            stringResource(hint),
                             color = p.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -432,12 +436,12 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = soft, bottomStart = soft))
                     .background(fill)
-                    .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a note") { onToggle(recording) },
+                    .clickable(role = Role.Button, onClickLabel = stringResource(if (recording) R.string.record_stop_recording else R.string.record_a_note)) { onToggle(recording) },
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
-                Text(if (recording) "Stop" else mode.buttonLabel(), color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+                Text(stringResource(if (recording) R.string.action_stop else mode.buttonLabel()), color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
             }
             Box(
                 Modifier
@@ -445,16 +449,16 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topEnd = soft, bottomEnd = soft))
                     .background(fill)
-                    .clickable(enabled = !recording, role = Role.Button, onClickLabel = "More note types") { menu = true },
+                    .clickable(enabled = !recording, role = Role.Button, onClickLabel = stringResource(R.string.record_more_types)) { menu = true },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
-                Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
+                Icon(Icons.ChevronUp, stringResource(R.string.record_more_types), tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
                     NoteMode.entries.filter { it != mode }.forEach { entry ->
                         DropdownMenuItem(
                             text = {
-                                Text(entry.buttonLabel(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                                Text(stringResource(entry.buttonLabel()), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             },
                             modifier = Modifier.heightIn(min = 56.dp),
                             leadingIcon = { ModeDot(entry, 12.dp) },

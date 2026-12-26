@@ -45,6 +45,7 @@ import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
+import androidx.compose.ui.res.stringResource
 
 /**
  * The small floating chooser the arrow part of the 2 wide widget opens. A widget cannot hold a dropdown, so this transparent
@@ -126,6 +127,7 @@ internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode
 @Composable
 private fun ChooserRow(mode: NoteMode, available: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val notAvailable = stringResource(R.string.widget_not_available)
     Row(
         Modifier
             .fillMaxWidth()
@@ -133,7 +135,7 @@ private fun ChooserRow(mode: NoteMode, available: Boolean, onClick: () -> Unit) 
             .alpha(if (available) 1f else 0.55f)
             .then(
                 if (available) Modifier.clickable(role = Role.Button, onClick = onClick)
-                else Modifier.semantics { disabled(); stateDescription = "Not available yet" },
+                else Modifier.semantics { disabled(); stateDescription = notAvailable },
             )
             .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -141,7 +143,7 @@ private fun ChooserRow(mode: NoteMode, available: Boolean, onClick: () -> Unit) 
     ) {
         // The same markers as the library: a rounded square for a note, a square for a meeting.
         Box(Modifier.size(14.dp).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)))
-        Text(mode.buttonLabel(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+        Text(stringResource(mode.buttonLabel()), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
     }
 }
 

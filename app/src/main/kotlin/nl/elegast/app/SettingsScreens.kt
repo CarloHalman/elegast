@@ -82,6 +82,8 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
 /** The page every setting hangs from. Settings are behind a button on the record screen. */
 @Composable
@@ -102,18 +104,18 @@ fun SettingsHome(
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
-    SettingsPage("Settings", onBack) {
+    SettingsPage(stringResource(R.string.settings_title), onBack) {
         ThemeButtons(appearance.theme) { choice -> store.update { it.copy(theme = choice) } }
         SettingGroup {
-            NavRow("Export notes", "Share or save a copy", onExportAll, last = true)
+            NavRow(stringResource(R.string.settings_export), stringResource(R.string.settings_export_sub), onExportAll, last = true)
         }
         Column {
-            SectionLabel("App")
+            SectionLabel(stringResource(R.string.settings_app))
             SettingGroup {
-                NavRow("Appearance", "${appearance.accent.label}, ${appearance.font.label}, ${appearance.density.label}", onAppearance)
-                NavRow("Tags", if (tags.size == 1) "1 tag" else "${tags.size} tags", onTags)
-                NavRow("Audio storage", AudioLimits.summary(settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
-                SettingRow("Live words", subtitle = "Show words while you speak") {
+                NavRow(stringResource(R.string.settings_appearance), stringResource(appearance.accent.label) + ", " + stringResource(appearance.font.label) + ", " + stringResource(appearance.density.label), onAppearance)
+                NavRow(stringResource(R.string.settings_tags), pluralStringResource(R.plurals.tag_count, tags.size, tags.size), onTags)
+                NavRow(stringResource(R.string.settings_audio_storage), AudioLimits.summary(context, settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
+                SettingRow(stringResource(R.string.settings_live_words), subtitle = stringResource(R.string.settings_live_words_sub)) {
                     val p = LocalPalette.current
                     Switch(
                         checked = settings.liveWords,
@@ -121,15 +123,15 @@ fun SettingsHome(
                         colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
                     )
                 }
-                NavRow("Transcription models", modelSummary(model), onModel, last = true)
+                NavRow(stringResource(R.string.models_title), modelSummary(model), onModel, last = true)
             }
         }
         Column {
-            SectionLabel("Preferences")
+            SectionLabel(stringResource(R.string.settings_preferences))
             SettingGroup { DefaultActionRow() }
         }
         if (onBench != null) {
-            SettingGroup { NavRow("Bench", "Speed and memory on this phone", onBench, last = true) }
+            SettingGroup { NavRow(stringResource(R.string.settings_bench), stringResource(R.string.settings_bench_sub), onBench, last = true) }
         }
         Text(
             remember(context) { versionLine(context) },
@@ -147,16 +149,16 @@ fun DefaultActionRow() {
     val action = rememberDefaultAction()
     var open by remember { mutableStateOf(false) }
     Box {
-        SettingRow("Default record action", subtitle = action.mode.buttonLabel(), onClick = { open = true }, last = true) {
+        SettingRow(stringResource(R.string.settings_default_action), subtitle = stringResource(action.mode.buttonLabel()), onClick = { open = true }, last = true) {
             Icon(Icons.ChevronRight, null, tint = LocalPalette.current.muted, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(260.dp)) {
             NoteMode.entries.forEach { entry ->
                 val available = entry in RECORDABLE_MODES
                 DropdownMenuItem(
-                    text = { Text(if (available) entry.buttonLabel() else "${entry.buttonLabel()} (not built yet)", fontWeight = FontWeight.SemiBold) },
+                    text = { Text(if (available) stringResource(entry.buttonLabel()) else stringResource(R.string.settings_not_built, stringResource(entry.buttonLabel())), fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.heightIn(min = 56.dp),
-                    trailingIcon = { if (entry == action.mode) Icon(Icons.Check, "Selected", Modifier.size(20.dp)) },
+                    trailingIcon = { if (entry == action.mode) Icon(Icons.Check, stringResource(R.string.state_selected), Modifier.size(20.dp)) },
                     enabled = available,
                     onClick = {
                         open = false
@@ -171,16 +173,17 @@ fun DefaultActionRow() {
 /** For example `Version 0.2.0 (7)`. The name carries `-bench` in the bench build. */
 fun versionLine(context: Context): String {
     val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
-        ?: return "Version unknown"
-    return "Version ${info.versionName} (${info.longVersionCode})"
+        ?: return context.getString(R.string.settings_version_unknown)
+    return context.getString(R.string.settings_version, info.versionName, info.longVersionCode.toInt())
 }
 
+@Composable
 private fun modelSummary(state: ModelState): String = when (state) {
-    ModelState.Missing -> "Not on this phone"
-    is ModelState.Downloading -> "Downloading"
-    is ModelState.Unpacking -> "Unpacking"
-    is ModelState.Ready -> "Ready, ${AudioLimits.formatSize(state.sizeBytes)}"
-    is ModelState.Failed -> "Failed"
+    ModelState.Missing -> stringResource(R.string.model_summary_missing)
+    is ModelState.Downloading -> stringResource(R.string.model_summary_downloading)
+    is ModelState.Unpacking -> stringResource(R.string.model_summary_unpacking)
+    is ModelState.Ready -> stringResource(R.string.model_summary_ready, AudioLimits.formatSize(state.sizeBytes))
+    is ModelState.Failed -> stringResource(R.string.model_summary_failed)
 }
 
 /** A page with a top bar and a scrolling column. */
@@ -202,7 +205,7 @@ fun ThemeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Column {
-        SectionLabel("Theme")
+        SectionLabel(stringResource(R.string.settings_theme))
         Row(Modifier.fillMaxWidth().clip(m.partShape).background(p.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             ThemeMode.entries.forEach { mode ->
                 val icon: ImageVector = when (mode) {
@@ -218,10 +221,10 @@ fun ThemeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                         .clip(m.partShape)
                         .background(if (on) p.bg else p.bg.copy(alpha = 0f))
                         .then(if (on) Modifier.border(BorderStroke(2.dp, p.accent), m.partShape) else Modifier)
-                        .clickable(role = Role.RadioButton, onClickLabel = mode.label) { onSelect(mode) },
+                        .clickable(role = Role.RadioButton, onClickLabel = stringResource(mode.label)) { onSelect(mode) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, mode.label, tint = if (on) p.accentText else p.muted, modifier = Modifier.size(22.dp))
+                    Icon(icon, stringResource(mode.label), tint = if (on) p.accentText else p.muted, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -231,10 +234,10 @@ fun ThemeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
 @Composable
 fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () -> Unit) {
     val p = LocalPalette.current
-    SettingsPage("Appearance", onBack) {
+    SettingsPage(stringResource(R.string.settings_appearance), onBack) {
         ThemeButtons(appearance.theme) { choice -> store.update { it.copy(theme = choice) } }
         Column {
-            SectionLabel("Accent colour")
+            SectionLabel(stringResource(R.string.settings_accent))
             val dark = p.dark
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Accent.entries.chunked(4).forEach { rowItems ->
@@ -244,7 +247,7 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
                             Column(
                                 Modifier
                                     .weight(1f)
-                                    .clickable(role = Role.RadioButton, onClickLabel = accent.label) { store.update { it.copy(accent = accent) } },
+                                    .clickable(role = Role.RadioButton, onClickLabel = stringResource(accent.label)) { store.update { it.copy(accent = accent) } },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
@@ -257,7 +260,7 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
                                 ) {
                                     if (on) Icon(Icons.Check, null, tint = (if (dark) accent.dark else accent.light).on, modifier = Modifier.size(16.dp))
                                 }
-                                Text(accent.label, fontSize = 11.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+                                Text(stringResource(accent.label), fontSize = 11.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                         repeat(4 - rowItems.size) { Box(Modifier.weight(1f)) }
@@ -266,17 +269,17 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
             }
         }
         Column {
-            SectionLabel("Font")
-            Segmented(AppFont.entries, appearance.font, { it.label }, { choice -> store.update { it.copy(font = choice) } })
+            SectionLabel(stringResource(R.string.settings_font))
+            Segmented(AppFont.entries, appearance.font, { stringResource(it.label) }, { choice -> store.update { it.copy(font = choice) } })
         }
         Column {
-            SectionLabel("Density")
-            Segmented(Density.entries, appearance.density, { it.label }, { choice -> store.update { it.copy(density = choice) } })
+            SectionLabel(stringResource(R.string.settings_density))
+            Segmented(Density.entries, appearance.density, { stringResource(it.label) }, { choice -> store.update { it.copy(density = choice) } })
         }
         Column {
-            SectionLabel("Corner radius")
+            SectionLabel(stringResource(R.string.settings_radius))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Sharp", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.settings_sharp), color = p.muted, style = MaterialTheme.typography.bodySmall)
                 Slider(
                     value = appearance.radius.toFloat(),
                     onValueChange = { v -> store.update { it.copy(radius = v.toInt()) } },
@@ -285,24 +288,24 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.border, activeTickColor = p.onAccent, inactiveTickColor = p.muted),
                 )
-                Text("Round", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.settings_round), color = p.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         Column {
-            SectionLabel("Waveform")
-            Segmented(WaveStyle.entries, appearance.wave, { it.label }, { choice -> store.update { it.copy(wave = choice) } })
+            SectionLabel(stringResource(R.string.settings_waveform))
+            Segmented(WaveStyle.entries, appearance.wave, { stringResource(it.label) }, { choice -> store.update { it.copy(wave = choice) } })
         }
         Column {
-            SectionLabel("Transcript text size")
-            Segmented(LiveTextSize.entries, appearance.liveTextSize, { it.label }, { choice -> store.update { it.copy(liveTextSize = choice) } })
+            SectionLabel(stringResource(R.string.settings_text_size))
+            Segmented(LiveTextSize.entries, appearance.liveTextSize, { stringResource(it.label) }, { choice -> store.update { it.copy(liveTextSize = choice) } })
         }
         Column {
-            SectionLabel("Preview")
+            SectionLabel(stringResource(R.string.settings_preview))
             SettingGroup {
                 Column(Modifier.padding(14.dp)) {
                     Text("00:12", color = p.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Remind me to call the plumber about the leak under the sink.",
+                        stringResource(R.string.settings_preview_text),
                         Modifier.padding(top = 6.dp),
                         fontSize = appearance.liveTextSize.sp.sp,
                         lineHeight = (appearance.liveTextSize.sp * 1.5f).sp,
@@ -335,13 +338,13 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
 
     val bytesOver = if (limitsOff) null else AudioLimits.overLimit(inUse, newBytes)
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar("Audio storage", onBack)
+        TopBar(stringResource(R.string.audio_title), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.d(16)).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(LocalMetrics.current.d(16)),
         ) {
             SettingGroup {
-                SettingRow("Do not keep audio", subtitle = "Only the transcript is saved", last = true) {
+                SettingRow(stringResource(R.string.audio_keep_none), subtitle = stringResource(R.string.audio_keep_none_sub), last = true) {
                     Switch(
                         checked = settings.keepNoAudio,
                         onCheckedChange = { on -> if (on) confirmKeepNone = true else elegast.setKeepNoAudio(false) },
@@ -351,10 +354,10 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             }
             inUse?.takeIf { !limitsOff }?.let { bytes -> AudioInUse(bytes, settings.maxAudioBytes) }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                LimitField("Maximum size", "GB", sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
-                LimitField("Keep for", "months", ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
+                LimitField(stringResource(R.string.audio_max_size), stringResource(R.string.unit_gb), sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
+                LimitField(stringResource(R.string.audio_keep_for), stringResource(R.string.unit_months), ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
                 Text(
-                    "An empty field means no limit. When a limit is passed, the oldest audio files are deleted. Notes, text and tags stay. Default: 10 GB and 6 months.",
+                    stringResource(R.string.audio_limits_hint),
                     color = p.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -364,16 +367,16 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             changed = dirty && !limitsOff,
             valid = valid,
             message = when {
-                limitsOff -> "Limits are off while audio is not kept"
-                !dirty -> "All changes saved"
-                !valid -> "Fix the fields above"
-                else -> "Unsaved changes"
+                limitsOff -> stringResource(R.string.audio_limits_off)
+                !dirty -> stringResource(R.string.audio_saved_all)
+                !valid -> stringResource(R.string.audio_fix_fields)
+                else -> stringResource(R.string.audio_unsaved)
             },
             detail = when {
                 limitsOff || !dirty || !valid -> null
-                bytesOver != null -> "Deletes about ${AudioLimits.formatSize(bytesOver)} of audio"
-                stricter -> "Deletes audio over the new limits"
-                else -> AudioLimits.summary(newBytes, newMonths, false)
+                bytesOver != null -> stringResource(R.string.audio_deletes_about, AudioLimits.formatSize(bytesOver))
+                stricter -> stringResource(R.string.audio_deletes_over)
+                else -> AudioLimits.summary(LocalContext.current, newBytes, newMonths, false)
             },
             warn = dirty && valid && !limitsOff && stricter,
             onRevert = {
@@ -386,9 +389,9 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
 
     if (confirmKeepNone) {
         ConfirmDialog(
-            title = "Stop keeping audio?",
-            text = "The audio of every note that is already transcribed is deleted now, and new notes keep no audio. The transcripts stay. This cannot be undone.",
-            confirm = "Delete audio",
+            title = stringResource(R.string.audio_stop_title),
+            text = stringResource(R.string.audio_stop_text),
+            confirm = stringResource(R.string.audio_stop_confirm),
             onConfirm = {
                 confirmKeepNone = false
                 elegast.setKeepNoAudio(true)
@@ -398,9 +401,9 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     }
     if (confirmLimits) {
         ConfirmDialog(
-            title = "Use these limits?",
-            text = "Audio over the new limits is deleted now, oldest first. Transcripts, text and tags are never deleted. This cannot be undone.",
-            confirm = "Save and delete",
+            title = stringResource(R.string.audio_limits_title),
+            text = stringResource(R.string.audio_limits_text),
+            confirm = stringResource(R.string.audio_limits_confirm),
             onConfirm = {
                 confirmLimits = false
                 elegast.setAudioLimits(newBytes, newMonths)
@@ -440,14 +443,14 @@ fun SaveBar(changed: Boolean, valid: Boolean, message: String, detail: String?, 
                 }
             }
             if (changed) {
-                ElegastButton("Revert", onRevert, ghost = true)
-                ElegastButton("Save", onSave, enabled = valid)
+                ElegastButton(stringResource(R.string.savebar_revert), onRevert, ghost = true)
+                ElegastButton(stringResource(R.string.savebar_save), onSave, enabled = valid)
             } else {
                 // Nothing to save: a plain outlined label that does nothing, not a faded copy of the Save button.
                 Box(
                     Modifier.heightIn(min = 44.dp).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Saved", color = p.accentText, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.savebar_saved), color = p.accentText, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -459,13 +462,13 @@ private fun AudioInUse(bytes: Long, maxBytes: Long?) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Column {
-        SectionLabel("In use")
+        SectionLabel(stringResource(R.string.audio_in_use))
         SettingGroup {
             Column(Modifier.padding(horizontal = 14.dp, vertical = m.d(12))) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(AudioLimits.formatSize(bytes), Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
                     Text(
-                        maxBytes?.let { "of ${AudioLimits.formatGb(it)} GB" } ?: "no limit",
+                        maxBytes?.let { stringResource(R.string.audio_of_gb, AudioLimits.formatGb(it)) } ?: stringResource(R.string.audio_no_limit),
                         Modifier.alignByBaseline(),
                         color = p.muted,
                         style = MaterialTheme.typography.bodySmall,
@@ -487,12 +490,12 @@ private fun LimitField(label: String, unit: String, value: String, onChange: (St
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel(label, Modifier.padding(bottom = 0.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(value, onChange, Modifier.weight(1f), placeholder = "No limit", keyboardType = keyboard, enabled = enabled)
+            Field(value, onChange, Modifier.weight(1f), placeholder = stringResource(R.string.limit_placeholder), keyboardType = keyboard, enabled = enabled)
             Text(unit, color = p.muted)
-            ElegastChip("No limit", selected = value.isBlank(), onClick = { onChange("") })
+            ElegastChip(stringResource(R.string.limit_placeholder), selected = value.isBlank(), onClick = { onChange("") })
         }
         if (invalid) {
-            Text(if (unit == "months") "Use a whole number of 1 or more, or leave it empty." else "Use a number, or leave it empty.", color = p.mark2, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(if (keyboard == KeyboardType.Number) R.string.limit_invalid_months else R.string.limit_invalid_number), color = p.mark2, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

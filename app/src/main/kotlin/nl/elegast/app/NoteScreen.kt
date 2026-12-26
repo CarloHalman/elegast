@@ -58,6 +58,8 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.Segment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 
 /** One note: its facts, its tags and its paragraphs. Each paragraph has a small header with the time above the text. */
 @Composable
@@ -102,18 +104,18 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     BackHandler(enabled = editing) { cancelEdit() }
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-        TopBar(summary?.title?.ifEmpty { null } ?: "Note", if (editing) ({ cancelEdit() }) else onBack) {
+        TopBar(summary?.title?.ifEmpty { null } ?: stringResource(R.string.note_title), if (editing) ({ cancelEdit() }) else onBack) {
             if (editing) {
-                IconBtn(Icons.Close, "Cancel editing", { cancelEdit() })
-                IconBtn(Icons.Check, "Save text", { saveEdit() }, enabled = !saving)
+                IconBtn(Icons.Close, stringResource(R.string.note_cancel_editing), { cancelEdit() })
+                IconBtn(Icons.Check, stringResource(R.string.note_save_text), { saveEdit() }, enabled = !saving)
             } else {
-                if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, "Try the transcription again", { elegast.retry(id) })
-                if (canEdit) IconBtn(Icons.Edit, "Edit text", { editing = true })
+                if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, stringResource(R.string.note_retry_transcription), { elegast.retry(id) })
+                if (canEdit) IconBtn(Icons.Edit, stringResource(R.string.note_edit_text), { editing = true })
                 Box {
-                    IconBtn(Icons.More, "More actions", { menu = true }, enabled = summary != null)
+                    IconBtn(Icons.More, stringResource(R.string.note_more_actions), { menu = true }, enabled = summary != null)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Export") },
+                            text = { Text(stringResource(R.string.export_title)) },
                             leadingIcon = { Icon(Icons.Share, null, Modifier.size(20.dp)) },
                             onClick = {
                                 menu = false
@@ -121,7 +123,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete") },
+                            text = { Text(stringResource(R.string.action_delete)) },
                             leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp)) },
                             onClick = {
                                 menu = false
@@ -140,11 +142,11 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ModeMark(summary.mode)
-            Meta(dayLabel(summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
+            Meta(dayLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
             Meta(clock(summary.durationMs))
             summary.language?.let { Meta(languageName(it)) }
             if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status))
-            if (summary.audioRemoved) Meta("audio deleted")
+            if (summary.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
         }
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
@@ -155,7 +157,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                 Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "Add tags",
+                stringResource(R.string.note_add_tags),
                 Modifier
                     .clip(CircleShape)
                     .border(BorderStroke(1.dp, p.border), CircleShape)
@@ -168,15 +170,17 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         }
         if (addTags) AddTags(elegast, id, onDone = { addTags = false })
         summary.audioPath?.takeIf { !summary.audioRemoved }?.let { NoteAudioBar(it, Modifier.padding(horizontal = m.d(16)).padding(bottom = m.d(10))) }
-        if (saveFailed) Text("The text could not be saved. The note is unchanged.", Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2)
+        if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2)
         summary.error?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2) }
         if (current.segments.isEmpty()) {
             Text(
-                when (summary.status) {
-                    NoteStatus.DONE -> "No words were heard in this note."
-                    NoteStatus.FAILED -> "This note could not be transcribed. The recording is kept. Use the retry button."
-                    else -> "The words will appear here when the transcription is done."
-                },
+                stringResource(
+                    when (summary.status) {
+                        NoteStatus.DONE -> R.string.note_empty_done
+                        NoteStatus.FAILED -> R.string.note_empty_failed
+                        else -> R.string.note_empty_pending
+                    },
+                ),
                 Modifier.padding(horizontal = m.d(16), vertical = 8.dp),
                 color = p.muted,
             )
@@ -195,9 +199,9 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
 
     if (confirmDiscard) {
         ConfirmDialog(
-            title = "Discard your changes?",
-            text = "The text of this note stays as it was saved.",
-            confirm = "Discard",
+            title = stringResource(R.string.note_discard_title),
+            text = stringResource(R.string.note_discard_text),
+            confirm = stringResource(R.string.note_discard),
             onConfirm = {
                 confirmDiscard = false
                 leaveEdit()
@@ -208,9 +212,9 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete this note?",
-            text = "The text, the tags and the audio of this note are deleted. This cannot be undone.",
-            confirm = "Delete",
+            title = stringResource(R.string.library_delete_title_one),
+            text = stringResource(R.string.note_delete_text),
+            confirm = stringResource(R.string.action_delete),
             onConfirm = {
                 confirmDelete = false
                 elegast.delete(listOf(id))
@@ -232,7 +236,7 @@ private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Column(Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field(typed, { typed = it }, Modifier.fillMaxWidth(), placeholder = "Type tags")
+        Field(typed, { typed = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.note_type_tags))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             tags.forEach { tag ->
                 ElegastChip(tag.label, tag.id in picked, { picked = if (tag.id in picked) picked - tag.id else picked + tag.id })
@@ -240,14 +244,14 @@ private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ElegastButton(
-                "Add",
+                stringResource(R.string.action_add),
                 {
                     elegast.finishTagging(noteId, typed, picked)
                     onDone()
                 },
                 enabled = typed.isNotBlank() || picked.isNotEmpty(),
             )
-            ElegastButton("Cancel", onDone, ghost = true)
+            ElegastButton(stringResource(R.string.action_cancel), onDone, ghost = true)
         }
     }
 }
@@ -277,15 +281,22 @@ private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDr
                     // Odd and even speakers have different dots, a circle and a rounded square, so two voices differ without the colour.
                     val odd = speaker.takeLastWhile { it.isDigit() }.toIntOrNull()?.let { it % 2 == 1 } ?: true
                     Box(Modifier.size(9.dp).background(if (odd) p.mark1 else p.mark2, if (odd) CircleShape else RoundedCornerShape(2.dp)))
-                    Text(speaker, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(speakerLabel(speaker), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Box(Modifier.weight(1f).height(1.dp).background(p.border))
         }
         if (draft != null) {
-            Field(draft, onDraft, Modifier.fillMaxWidth(), placeholder = "Empty removes this paragraph", singleLine = false)
+            Field(draft, onDraft, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.note_empty_paragraph), singleLine = false)
         } else {
             Text(segment.text, Modifier.fillMaxWidth(), lineHeight = 22.sp)
         }
     }
+}
+
+/** The core names its speakers "Speaker 1", "Speaker 2". The screen shows them in the language of the phone. */
+@Composable
+private fun speakerLabel(speaker: String): String {
+    val number = Regex("^Speaker (\\d+)$").matchEntire(speaker)?.groupValues?.get(1)?.toIntOrNull() ?: return speaker
+    return stringResource(R.string.speaker_label, number)
 }

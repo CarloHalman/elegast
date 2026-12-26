@@ -66,6 +66,7 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
+import androidx.compose.ui.res.stringResource
 
 /**
  * What one tag step holds and does, for the full screen step and for the card over the home screen: the typed words, the
@@ -117,13 +118,14 @@ internal fun Modifier.keepsTagStepOpen(session: TagStepSession): Modifier = poin
 @Composable
 internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
     val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(AppClock.now()) }
-    val activity = LocalContext.current as? Activity
+    val context = LocalContext.current
+    val activity = context as? Activity
     val secondsLeft = remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
     val clip = rememberTagClip(noteId)
     val message = remember { mutableStateOf<String?>(null) }
 
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        message.value = if (granted) null else "The microphone permission is missing"
+        message.value = if (granted) null else context.getString(R.string.tagstep_mic_missing)
     }
     val state = remember(session, clip, elegast, noteId) {
         TagStepState(session, clip, elegast, noteId, secondsLeft, message) {
@@ -132,7 +134,7 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
                 Speaking.IDLE -> when (clip.start()) {
                     StartResult.STARTED -> Unit
                     StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                    else -> message.value = "The microphone could not start"
+                    else -> message.value = context.getString(R.string.tagstep_mic_failed)
                 }
                 Speaking.RECORDING -> clip.stop()
                 Speaking.READING -> Unit
@@ -214,10 +216,10 @@ fun TagStepScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Add tags", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.tagstep_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             if (!session.interacted) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Closes in $secondsLeft s", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.tagstep_closes, secondsLeft), color = p.muted, style = MaterialTheme.typography.bodySmall)
                     Countdown(secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
                 }
             }
@@ -231,7 +233,7 @@ fun TagStepScreen(
                 session.typed,
                 { session.type(it, AppClock.now()) },
                 Modifier.weight(1f),
-                placeholder = "Type or speak tags",
+                placeholder = stringResource(R.string.tagstep_placeholder),
                 singleLine = false,
                 minLines = 2,
                 maxLines = 2,
@@ -249,7 +251,7 @@ fun TagStepScreen(
                 .background(p.bg.copy(alpha = 0.82f)),
         ) {
             if (tags.isEmpty()) {
-                Text("No tags yet. A word you type here becomes a tag.", Modifier.padding(14.dp), color = p.muted)
+                Text(stringResource(R.string.tagstep_empty), Modifier.padding(14.dp), color = p.muted)
             } else {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -261,7 +263,7 @@ fun TagStepScreen(
             }
         }
         ElegastButton(
-            "OK",
+            stringResource(R.string.action_ok),
             { step.save() },
             Modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = 10.dp),
             enabled = speaking == Speaking.IDLE,
@@ -281,12 +283,12 @@ internal fun MicButton(speaking: Speaking, onClick: () -> Unit) {
             .clip(m.partShape)
             .background(if (active) p.rec else p.bg.copy(alpha = 0f))
             .border(BorderStroke(1.5.dp, if (active) p.rec else p.accent), m.partShape)
-            .clickable(enabled = speaking != Speaking.READING, role = Role.Button, onClickLabel = if (active) "Stop dictating tags" else "Dictate tags", onClick = onClick),
+            .clickable(enabled = speaking != Speaking.READING, role = Role.Button, onClickLabel = stringResource(if (active) R.string.tagstep_stop_dictating else R.string.tagstep_dictate), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             if (active) Icons.Stop else Icons.Mic,
-            if (active) "Stop dictating tags" else "Dictate tags",
+            stringResource(if (active) R.string.tagstep_stop_dictating else R.string.tagstep_dictate),
             tint = if (active) p.onRec else p.accentText,
             modifier = Modifier.size(22.dp),
         )

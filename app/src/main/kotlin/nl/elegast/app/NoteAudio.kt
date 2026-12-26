@@ -34,6 +34,7 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.clock
+import androidx.compose.ui.res.stringResource
 
 /** Plays the kept audio file of one note. It is prepared when the screen opens and released when the screen goes away. */
 internal class NoteAudioPlayer(private val path: String) {
@@ -157,7 +158,7 @@ fun NoteAudioBar(path: String, modifier: Modifier = Modifier) {
     ) {
         IconBtn(
             if (player.playing) Icons.Pause else Icons.Play,
-            if (player.playing) "Pause audio" else "Play audio",
+            stringResource(if (player.playing) R.string.audio_pause else R.string.audio_play),
             player::toggle,
             tint = p.accentText,
             enabled = player.ready,
@@ -172,7 +173,7 @@ fun NoteAudioBar(path: String, modifier: Modifier = Modifier) {
         )
         // One width for the time and for the failure text, so the slider never moves when the state changes.
         Text(
-            if (player.failed) "No audio" else clock(player.positionMs.toLong()) + " / " + clock(player.durationMs.toLong()),
+            if (player.failed) stringResource(R.string.audio_none) else clock(player.positionMs.toLong()) + " / " + clock(player.durationMs.toLong()),
             Modifier.width(112.dp).padding(end = 8.dp),
             color = p.muted,
             style = MaterialTheme.typography.bodySmall,

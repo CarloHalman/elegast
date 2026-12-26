@@ -45,6 +45,8 @@ import nl.elegast.app.ui.SectionLabel
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 
 /**
  * The speech models on this phone, one list of cards like the library. The card of the model that reads new notes has a
@@ -59,9 +61,9 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
     // The active model stays in the list even when it is not on the phone, so there is always one to see and get.
     val shown = models.filter { it.active || it.state !is ModelState.Missing }
     val ready = models.filter { it.state is ModelState.Ready }
-    SettingsPage("Transcription models", onBack) {
+    SettingsPage(stringResource(R.string.models_title), onBack) {
         if (ready.isEmpty()) {
-            Text("No model is on this phone. New notes wait until one is downloaded.", color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.models_none), color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shown.forEach { model ->
@@ -75,23 +77,23 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
             }
         }
         if (ready.any { it.active } && ready.size > 1) {
-            Text("Pick another model to be able to delete the active one.", color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.models_pick_other), color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
         }
         if (ready.isNotEmpty()) {
             Text(
-                "Models use ${AudioLimits.formatSize(ready.sumOf { (it.state as ModelState.Ready).sizeBytes })} of this phone",
+                stringResource(R.string.models_use, AudioLimits.formatSize(ready.sumOf { (it.state as ModelState.Ready).sizeBytes })),
                 color = LocalPalette.current.muted,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        ElegastButton("Get another model", onAdd, Modifier.fillMaxWidth())
+        ElegastButton(stringResource(R.string.models_get_another), onAdd, Modifier.fillMaxWidth())
     }
     confirmDelete?.let { id ->
-        val name = models.firstOrNull { it.id == id }?.name ?: "the model"
+        val name = models.firstOrNull { it.id == id }?.name ?: stringResource(R.string.models_the_model)
         ConfirmDialog(
-            title = "Delete $name?",
-            text = "New notes wait for transcription until a model is on this phone again. Your notes stay. You can download or import the model again.",
-            confirm = "Delete",
+            title = stringResource(R.string.models_delete_title, name),
+            text = stringResource(R.string.models_delete_text),
+            confirm = stringResource(R.string.action_delete),
             onConfirm = {
                 confirmDelete = null
                 elegast.deleteModel(id)
@@ -102,15 +104,18 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
 }
 
 /** The line under a model's name: its size and languages, or where a download is. */
+@Composable
 private fun statusLine(model: ModelInfo): String {
     val state = model.state
-    fun progress(word: String, done: Long, total: Long) = "$word ${AudioLimits.formatSize(done)}" + if (total > 0) " of ${AudioLimits.formatSize(total)}" else ""
+    @Composable
+    fun progress(@StringRes plain: Int, @StringRes withTotal: Int, done: Long, total: Long) =
+        if (total > 0) stringResource(withTotal, AudioLimits.formatSize(done), AudioLimits.formatSize(total)) else stringResource(plain, AudioLimits.formatSize(done))
     return when (state) {
-        is ModelState.Downloading -> progress("Downloading", state.bytesDone, state.bytesTotal)
-        is ModelState.Unpacking -> progress("Unpacking", state.bytesDone, state.bytesTotal)
-        is ModelState.Failed -> "Failed: ${state.message}"
+        is ModelState.Downloading -> progress(R.string.model_downloading, R.string.model_downloading_of, state.bytesDone, state.bytesTotal)
+        is ModelState.Unpacking -> progress(R.string.model_unpacking, R.string.model_unpacking_of, state.bytesDone, state.bytesTotal)
+        is ModelState.Failed -> stringResource(R.string.model_failed_message, state.message)
         is ModelState.Ready -> AudioLimits.formatSize(state.sizeBytes)
-        ModelState.Missing -> "Not on this phone, ${AudioLimits.formatSize(model.archiveBytes)} to download"
+        ModelState.Missing -> stringResource(R.string.model_missing, AudioLimits.formatSize(model.archiveBytes))
     }
 }
 
@@ -145,7 +150,7 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
                 Text(model.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
                 if (model.active) {
                     Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(16.dp))
-                    Text("Active", color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.model_active), color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
             }
             Text(statusLine(model), color = if (state is ModelState.Failed) p.mark2 else p.muted, style = MaterialTheme.typography.bodySmall)
@@ -153,11 +158,11 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
             ProgressBar(state)
         }
         when (state) {
-            is ModelState.Downloading -> ElegastButton("Cancel", onCancel, ghost = true)
+            is ModelState.Downloading -> ElegastButton(stringResource(R.string.action_cancel), onCancel, ghost = true)
             is ModelState.Unpacking -> Unit
-            is ModelState.Failed -> ElegastButton("Try again", onGet)
-            ModelState.Missing -> ElegastButton("Get", onGet)
-            is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, "Delete ${model.name}", onDelete)
+            is ModelState.Failed -> ElegastButton(stringResource(R.string.model_try_again), onGet)
+            ModelState.Missing -> ElegastButton(stringResource(R.string.model_get), onGet)
+            is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, stringResource(R.string.model_delete_named, model.name), onDelete)
         }
     }
 }
@@ -189,28 +194,28 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
     val activeReady = active?.state is ModelState.Ready
     val offered = models.filter { it.state !is ModelState.Ready }
     val muted = LocalPalette.current.muted
-    SettingsPage("Get another model", onBack) {
+    SettingsPage(stringResource(R.string.models_add_title), onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (offered.isEmpty()) Text("Every model in the list is on this phone.", color = muted, style = MaterialTheme.typography.bodyMedium)
+            if (offered.isEmpty()) Text(stringResource(R.string.models_all_here), color = muted, style = MaterialTheme.typography.bodyMedium)
             offered.forEach { model ->
                 OfferCard(model, onGet = { if (model.active) saveUrl(); elegast.downloadModel(model.id) }, onCancel = { elegast.cancelModelDownload(model.id) })
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Your own link or file")
+            SectionLabel(stringResource(R.string.models_own))
             Text(
-                "For the model that is marked active, which must not be on the phone yet. A different address replaces its own for the next download.",
+                stringResource(R.string.models_own_hint),
                 color = muted,
                 style = MaterialTheme.typography.bodySmall,
             )
             Field(url, { url = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !activeBusy, onDone = { saveUrl() })
             ElegastButton(
-                "Download from this link",
+                stringResource(R.string.models_download_link),
                 { saveUrl(); active?.let { elegast.downloadModel(it.id) } },
                 Modifier.fillMaxWidth(),
                 enabled = active != null && !activeBusy && !activeReady && url.isNotBlank(),
             )
-            ElegastButton("Import a file", { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !activeBusy && !activeReady, ghost = true)
+            ElegastButton(stringResource(R.string.models_import_file), { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !activeBusy && !activeReady, ghost = true)
         }
     }
 }
@@ -240,10 +245,10 @@ private fun OfferCard(model: ModelInfo, onGet: () -> Unit, onCancel: () -> Unit)
             ProgressBar(state)
         }
         when (state) {
-            is ModelState.Downloading -> ElegastButton("Cancel", onCancel, ghost = true)
+            is ModelState.Downloading -> ElegastButton(stringResource(R.string.action_cancel), onCancel, ghost = true)
             is ModelState.Unpacking -> Unit
-            is ModelState.Failed -> ElegastButton("Try again", onGet)
-            else -> ElegastButton("Download", onGet)
+            is ModelState.Failed -> ElegastButton(stringResource(R.string.model_try_again), onGet)
+            else -> ElegastButton(stringResource(R.string.model_download), onGet)
         }
     }
 }

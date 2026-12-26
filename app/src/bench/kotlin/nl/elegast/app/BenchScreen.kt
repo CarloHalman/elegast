@@ -162,7 +162,7 @@ private fun describe(r: BenchRecord): String =
 private suspend fun share(context: Context, bench: Bench): String? {
     val export = bench.export()
     val uri = export.uri ?: return export.errors.joinToString("; ").ifEmpty { "Nothing was exported" }
-    val intent = shareIntent(export, Uri.parse(uri))
+    val intent = shareIntent(export, Uri.parse(uri), "Export notes")
     if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     context.startActivity(intent)
     return null

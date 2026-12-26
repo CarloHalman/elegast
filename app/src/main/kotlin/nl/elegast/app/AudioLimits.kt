@@ -3,6 +3,7 @@ package nl.elegast.app
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import android.content.Context
 
 /** What the user typed in a limit field. An empty field means no limit. */
 sealed interface LimitInput<out T> {
@@ -65,10 +66,10 @@ object AudioLimits {
         if (inUse != null && newBytes != null && inUse > newBytes) inUse - newBytes else null
 
     /** For example `10 GB, 6 months`. */
-    fun summary(bytes: Long?, months: Int?, keepNoAudio: Boolean): String {
-        if (keepNoAudio) return "Audio is not kept"
-        val size = bytes?.let { formatGb(it) + " GB" } ?: "no size limit"
-        val age = months?.let { if (it == 1) "1 month" else "$it months" } ?: "no time limit"
-        return "$size, $age"
+    fun summary(context: Context, bytes: Long?, months: Int?, keepNoAudio: Boolean): String {
+        if (keepNoAudio) return context.getString(R.string.audio_not_kept)
+        val size = bytes?.let { context.getString(R.string.limit_size_gb, formatGb(it)) } ?: context.getString(R.string.limit_no_size)
+        val age = months?.let { context.resources.getQuantityString(R.plurals.limit_months, it, it) } ?: context.getString(R.string.limit_no_time)
+        return context.getString(R.string.limit_summary, size, age)
     }
 }

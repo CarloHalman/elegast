@@ -10,6 +10,7 @@ import java.util.Locale
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
+import android.content.Context
 
 /** What the filter menu of the library holds. Every part is optional. */
 data class LibraryFilter(
@@ -64,32 +65,32 @@ fun languageName(code: String): String {
     return if (name.isBlank() || name == code) code.uppercase(Locale.ROOT) else name.replaceFirstChar { it.titlecase(locale) }
 }
 
-private val weekdayDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val dayOnly = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private fun weekdayDay() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+private fun dayOnly() = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 
 /** Today, Yesterday, a weekday with date, or a full date for another year. Uses the zone the note was made in. */
-fun dayLabel(createdAtMillis: Long, utcOffsetSeconds: Int, now: Long, zone: ZoneId): String {
+fun dayLabel(context: Context, createdAtMillis: Long, utcOffsetSeconds: Int, now: Long, zone: ZoneId): String {
     val made = Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).toLocalDate()
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     return when {
-        made == today -> "Today"
-        made == today.minusDays(1) -> "Yesterday"
-        made.year == today.year -> made.format(weekdayDay)
-        else -> made.format(dayOnly)
+        made == today -> context.getString(R.string.day_today)
+        made == today.minusDays(1) -> context.getString(R.string.day_yesterday)
+        made.year == today.year -> made.format(weekdayDay())
+        else -> made.format(dayOnly())
     }
 }
 
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
 
 /** For example `1 note` or `3 notes`. */
-fun noteCount(count: Int): String = if (count == 1) "1 note" else "$count notes"
+fun noteCount(context: Context, count: Int): String = context.resources.getQuantityString(R.plurals.note_count, count, count)
 
 /** The title of a note in the list, or what the note waits for while it has none. */
-fun listTitle(title: String, status: NoteStatus): String = title.ifEmpty {
+fun listTitle(context: Context, title: String, status: NoteStatus): String = title.ifEmpty {
     when (status) {
-        NoteStatus.RECORDING -> "(recording)"
-        NoteStatus.DONE -> "(no words)"
-        else -> "(not transcribed yet)"
+        NoteStatus.RECORDING -> context.getString(R.string.title_recording)
+        NoteStatus.DONE -> context.getString(R.string.title_no_words)
+        else -> context.getString(R.string.title_pending)
     }
 }
 
@@ -97,7 +98,7 @@ fun timeLabel(createdAtMillis: Long, utcOffsetSeconds: Int): String =
     Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).format(hourMinute)
 
 /** A date shown for a filter field, for example `14 Dec 2026`. */
-fun filterDate(date: LocalDate?): String = date?.format(dayOnly) ?: "Any"
+fun filterDate(context: Context, date: LocalDate?): String = date?.format(dayOnly()) ?: context.getString(R.string.filter_any)
 
 /** The date picker works in UTC midnight. */
 fun LocalDate.toPickerMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

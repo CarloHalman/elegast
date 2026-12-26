@@ -37,6 +37,7 @@ import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
+import androidx.compose.ui.res.stringResource
 
 /**
  * The tag step as a card in the middle of a dimmed screen, for a note stopped from a widget or the tile: the home screen
@@ -75,10 +76,10 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Add tags", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tagstep_title), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 note?.let { ModeMark(it.summary.mode) }
                 if (!session.interacted) {
-                    Text("Closes in ${step.secondsLeft} s", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.tagstep_closes, step.secondsLeft), color = p.muted, style = MaterialTheme.typography.bodySmall)
                     Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
                 }
             }
@@ -87,14 +88,14 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                     session.typed,
                     { session.type(it, AppClock.now()) },
                     Modifier.weight(1f),
-                    placeholder = "Type or speak tags",
+                    placeholder = stringResource(R.string.tagstep_placeholder),
                     onDone = { step.save() },
                 )
                 MicButton(step.speaking, step::toggleSpeaking)
             }
             step.message?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
             if (tags.isEmpty()) {
-                Text("No tags yet. A word you type here becomes a tag.", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.tagstep_empty), color = p.muted, style = MaterialTheme.typography.bodySmall)
             } else {
                 // A long list scrolls inside the card, so the card never grows past the screen.
                 Box(Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
@@ -105,7 +106,7 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                     }
                 }
             }
-            ElegastButton("OK", { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
+            ElegastButton(stringResource(R.string.action_ok), { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
         }
     }
 }

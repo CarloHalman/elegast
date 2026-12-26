@@ -193,7 +193,7 @@ class AppearanceScreenTest {
     @Test fun everyAccentCanBePicked() {
         show()
         for (accent in Accent.entries) {
-            rule.onNodeWithText(accent.label).performScrollTo().performClick()
+            rule.onNodeWithText(text(accent.label)).performScrollTo().performClick()
             rule.waitForIdle()
             assertEquals(accent, store.state.value.accent)
         }
@@ -201,9 +201,9 @@ class AppearanceScreenTest {
 
     @Test fun everyDensityFontAndWaveformRenders() {
         show()
-        for (font in AppFont.entries) { rule.onNodeWithText(font.label).performScrollTo().performClick(); rule.waitForIdle() }
-        for (density in Density.entries) { rule.onNodeWithText(density.label).performScrollTo().performClick(); rule.waitForIdle() }
-        for (wave in WaveStyle.entries) { rule.onNodeWithText(wave.label).performScrollTo().performClick(); rule.waitForIdle() }
+        for (font in AppFont.entries) { rule.onNodeWithText(text(font.label)).performScrollTo().performClick(); rule.waitForIdle() }
+        for (density in Density.entries) { rule.onNodeWithText(text(density.label)).performScrollTo().performClick(); rule.waitForIdle() }
+        for (wave in WaveStyle.entries) { rule.onNodeWithText(text(wave.label)).performScrollTo().performClick(); rule.waitForIdle() }
         assertEquals(WaveStyle.entries.last(), store.state.value.wave)
         rule.onNodeWithText("Remind me to call the plumber about the leak under the sink.").assertExists()
     }

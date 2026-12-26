@@ -70,6 +70,10 @@ import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteSummary
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
 
 private enum class FilterPage { MAIN, MODE, TAGS, LANGUAGE }
 
@@ -99,18 +103,18 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         if (selecting) {
-            TopBar("${selected.size} selected", onBack = { selected.clear() }) {
+            TopBar(stringResource(R.string.library_selected, selected.size), onBack = { selected.clear() }) {
                 val allSelected = notes.isNotEmpty() && notes.all { it.id in selected }
                 TextButton(onClick = {
                     selected.clear()
                     if (!allSelected) selected.addAll(notes.map { it.id })
-                }) { Text(if (allSelected) "Select none" else "Select all", fontWeight = FontWeight.SemiBold) }
-                IconBtn(Icons.Share, "Export selected notes", { onExport(selected.toList()) })
-                IconBtn(Icons.Trash, "Delete selected notes", { confirmDelete = true })
+                }) { Text(stringResource(if (allSelected) R.string.library_select_none else R.string.library_select_all), fontWeight = FontWeight.SemiBold) }
+                IconBtn(Icons.Share, stringResource(R.string.library_export_selected), { onExport(selected.toList()) })
+                IconBtn(Icons.Trash, stringResource(R.string.library_delete_selected), { confirmDelete = true })
             }
         } else {
-            TopBar("Library", onBack) {
-                IconBtn(Icons.Share, "Export notes", { onExport(null) })
+            TopBar(stringResource(R.string.library_title), onBack) {
+                IconBtn(Icons.Share, stringResource(R.string.library_export_notes), { onExport(null) })
             }
         }
         Row(
@@ -118,13 +122,13 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Field(query, { query = it }, Modifier.weight(1f), placeholder = "Search notes", leading = Icons.Search)
+            Field(query, { query = it }, Modifier.weight(1f), placeholder = stringResource(R.string.library_search), leading = Icons.Search)
             Box {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp).clip(m.partShape).background(p.surface).clickable(role = Role.Button, onClickLabel = "Filter notes") {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp).clip(m.partShape).background(p.surface).clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_filter)) {
                     page = FilterPage.MAIN
                     menuOpen = true
                 }) {
-                    Icon(Icons.ListFilter, "Filter notes", tint = p.text, modifier = Modifier.size(22.dp))
+                    Icon(Icons.ListFilter, stringResource(R.string.library_filter), tint = p.text, modifier = Modifier.size(22.dp))
                 }
                 if (filter.activeCount > 0) {
                     Box(
@@ -150,7 +154,7 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
         }
         if (notes.isEmpty()) {
             Text(
-                if (query.isBlank() && filter.activeCount == 0) "No notes yet." else "No notes match.",
+                stringResource(if (query.isBlank() && filter.activeCount == 0) R.string.library_empty else R.string.library_no_match),
                 Modifier.padding(m.d(16)),
                 color = p.muted,
             )
@@ -183,9 +187,9 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
     }
     if (confirmDelete) {
         ConfirmDialog(
-            title = if (selected.size == 1) "Delete this note?" else "Delete ${selected.size} notes?",
-            text = "The text, the tags and the audio of " + (if (selected.size == 1) "this note are" else "these notes are") + " deleted. This cannot be undone.",
-            confirm = "Delete",
+            title = if (selected.size == 1) stringResource(R.string.library_delete_title_one) else pluralStringResource(R.plurals.library_delete_title, selected.size, selected.size),
+            text = stringResource(if (selected.size == 1) R.string.library_delete_text_one else R.string.library_delete_text_many),
+            confirm = stringResource(R.string.action_delete),
             onConfirm = {
                 elegast.delete(selected.toList())
                 selected.clear()
@@ -216,21 +220,21 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
             verticalAlignment = Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(listTitle(note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
+                Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     ModeMark(note.mode)
                     Meta(clock(note.durationMs))
-                    Meta(dayLabel(note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
+                    Meta(dayLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
                     note.language?.let { LanguageChip(it) }
                     if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
-                    if (note.audioRemoved) Meta("audio deleted")
+                    if (note.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
                 }
                 if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
                 note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
             }
             if (note.status == NoteStatus.FAILED) {
                 // A small square icon, 48 dp so it stays easy to hit; the first size in the chain wins over the button's own 44 dp.
-                IconBtn(Icons.Retry, "Retry", onRetry, Modifier.size(48.dp), tint = p.accentText)
+                IconBtn(Icons.Retry, stringResource(R.string.note_retry), onRetry, Modifier.size(48.dp), tint = p.accentText)
             }
             if (selecting) {
                 Box(
@@ -241,7 +245,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                         .background(if (selected) p.accent else p.bg.copy(alpha = 0f))
                         .border(BorderStroke(2.dp, if (selected) p.accent else p.muted), m.partShape),
                     contentAlignment = Alignment.Center,
-                ) { if (selected) Icon(Icons.Check, "Selected", tint = p.onAccent, modifier = Modifier.size(14.dp)) }
+                ) { if (selected) Icon(Icons.Check, stringResource(R.string.state_selected), tint = p.onAccent, modifier = Modifier.size(14.dp)) }
             }
         }
         Divider()
@@ -260,19 +264,23 @@ private fun LanguageChip(code: String) {
     }
 }
 
-fun statusLabel(status: NoteStatus): String = when (status) {
-    NoteStatus.RECORDING -> "recording"
-    NoteStatus.PENDING -> "waiting to be transcribed"
-    NoteStatus.TRANSCRIBING -> "transcribing"
-    NoteStatus.DONE -> "done"
-    NoteStatus.FAILED -> "failed"
-}
+@Composable
+fun statusLabel(status: NoteStatus): String = stringResource(
+    when (status) {
+        NoteStatus.RECORDING -> R.string.status_recording
+        NoteStatus.PENDING -> R.string.status_pending
+        NoteStatus.TRANSCRIBING -> R.string.status_transcribing
+        NoteStatus.DONE -> R.string.status_done
+        NoteStatus.FAILED -> R.string.status_failed
+    },
+)
 
 /** The name of a note mode as the screens show it. */
-fun NoteMode.label(): String = when (this) {
-    NoteMode.QUICK -> "Quick"
-    NoteMode.NOTE -> "Note"
-    NoteMode.MEETING -> "Meeting"
+@StringRes
+fun NoteMode.label(): Int = when (this) {
+    NoteMode.QUICK -> R.string.mode_short_quick
+    NoteMode.NOTE -> R.string.mode_short_note
+    NoteMode.MEETING -> R.string.mode_short_meeting
 }
 
 /** A round marker for a quick note, a rounded square for a note and a square one for a meeting, with its name. */
@@ -281,7 +289,7 @@ fun ModeMark(mode: NoteMode) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         ModeDot(mode)
-        Text(mode.label(), color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(mode.label()), color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -308,13 +316,13 @@ private fun FilterMenu(
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
         when (page) {
             FilterPage.MAIN -> {
-                FilterItem("Date", dateSummary(filter), onDate)
-                FilterItem("Mode", filter.mode?.label() ?: "Any", { onPage(FilterPage.MODE) })
-                FilterItem("Tags", when (filter.tagIds.size) { 0 -> "Any"; 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: "1 tag"; else -> "${filter.tagIds.size} tags" }, { onPage(FilterPage.TAGS) })
-                FilterItem("Language", filter.language?.let(::languageName) ?: "Any", { onPage(FilterPage.LANGUAGE) })
+                FilterItem(stringResource(R.string.filter_date), dateSummary(filter), onDate)
+                FilterItem(stringResource(R.string.filter_mode), stringResource(filter.mode?.label() ?: R.string.filter_any), { onPage(FilterPage.MODE) })
+                FilterItem(stringResource(R.string.filter_tags), when (filter.tagIds.size) { 0 -> stringResource(R.string.filter_any); 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: pluralStringResource(R.plurals.tag_count, 1, 1); else -> pluralStringResource(R.plurals.tag_count, filter.tagIds.size, filter.tagIds.size) }, { onPage(FilterPage.TAGS) })
+                FilterItem(stringResource(R.string.filter_language), filter.language?.let(::languageName) ?: stringResource(R.string.filter_any), { onPage(FilterPage.LANGUAGE) })
                 Divider(Modifier.padding(vertical = 4.dp))
                 DropdownMenuItem(
-                    text = { Text("Clear filters", fontWeight = FontWeight.SemiBold) },
+                    text = { Text(stringResource(R.string.filter_clear), fontWeight = FontWeight.SemiBold) },
                     enabled = filter.activeCount > 0,
                     onClick = {
                         onChange(LibraryFilter())
@@ -324,14 +332,14 @@ private fun FilterMenu(
             }
             FilterPage.MODE -> {
                 BackItem(onPage)
-                CheckItem("Any", filter.mode == null) { onChange(filter.copy(mode = null)); onPage(FilterPage.MAIN) }
+                CheckItem(stringResource(R.string.filter_any), filter.mode == null) { onChange(filter.copy(mode = null)); onPage(FilterPage.MAIN) }
                 NoteMode.entries.forEach { mode ->
-                    CheckItem(mode.label(), filter.mode == mode) { onChange(filter.copy(mode = mode)); onPage(FilterPage.MAIN) }
+                    CheckItem(stringResource(mode.label()), filter.mode == mode) { onChange(filter.copy(mode = mode)); onPage(FilterPage.MAIN) }
                 }
             }
             FilterPage.TAGS -> {
                 BackItem(onPage)
-                if (tags.isEmpty()) DropdownMenuItem(text = { Text("No tags yet", color = p.muted) }, enabled = false, onClick = { })
+                if (tags.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.filter_no_tags), color = p.muted) }, enabled = false, onClick = { })
                 tags.forEach { tag ->
                     CheckItem(tag.label, tag.id in filter.tagIds) {
                         val next = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id
@@ -341,7 +349,7 @@ private fun FilterMenu(
             }
             FilterPage.LANGUAGE -> {
                 BackItem(onPage)
-                CheckItem("Any", filter.language == null) { onChange(filter.copy(language = null)); onPage(FilterPage.MAIN) }
+                CheckItem(stringResource(R.string.filter_any), filter.language == null) { onChange(filter.copy(language = null)); onPage(FilterPage.MAIN) }
                 languages.forEach { code ->
                     CheckItem(languageName(code), filter.language == code) { onChange(filter.copy(language = code)); onPage(FilterPage.MAIN) }
                 }
@@ -350,11 +358,15 @@ private fun FilterMenu(
     }
 }
 
-private fun dateSummary(filter: LibraryFilter): String = when {
-    filter.from == null && filter.to == null -> "Any"
-    filter.from != null && filter.to != null && filter.from == filter.to -> filterDate(filter.from)
-    else -> filterDate(filter.from).takeIf { filter.from != null }.orEmpty() + " to " + filterDate(filter.to).takeIf { filter.to != null }.orEmpty()
-}.trim()
+@Composable
+private fun dateSummary(filter: LibraryFilter): String {
+    val context = LocalContext.current
+    return when {
+        filter.from == null && filter.to == null -> stringResource(R.string.filter_any)
+        filter.from != null && filter.to != null && filter.from == filter.to -> filterDate(context, filter.from)
+        else -> filterDate(context, filter.from).takeIf { filter.from != null }.orEmpty() + stringResource(R.string.filter_to) + filterDate(context, filter.to).takeIf { filter.to != null }.orEmpty()
+    }.trim()
+}
 
 @Composable
 private fun FilterItem(name: String, value: String, onClick: () -> Unit) {
@@ -376,8 +388,8 @@ private fun FilterItem(name: String, value: String, onClick: () -> Unit) {
 @Composable
 private fun BackItem(onPage: (FilterPage) -> Unit) {
     DropdownMenuItem(
-        text = { Text("Filter", fontWeight = FontWeight.Bold) },
-        leadingIcon = { Icon(Icons.ArrowLeft, "Back", Modifier.size(18.dp)) },
+        text = { Text(stringResource(R.string.filter_title), fontWeight = FontWeight.Bold) },
+        leadingIcon = { Icon(Icons.ArrowLeft, stringResource(R.string.action_back), Modifier.size(18.dp)) },
         onClick = { onPage(FilterPage.MAIN) },
     )
 }
@@ -387,7 +399,7 @@ private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     DropdownMenuItem(
         text = { Text(label, fontWeight = FontWeight.SemiBold) },
-        trailingIcon = { if (checked) Icon(Icons.Check, "Selected", tint = p.accentText, modifier = Modifier.size(18.dp)) },
+        trailingIcon = { if (checked) Icon(Icons.Check, stringResource(R.string.state_selected), tint = p.accentText, modifier = Modifier.size(18.dp)) },
         onClick = onClick,
     )
 }
@@ -402,18 +414,18 @@ internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDa
     var picking by remember { mutableStateOf<Boolean?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Date range") },
+        title = { Text(stringResource(R.string.filter_date_range)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DateField("Start date", start) { picking = true }
-                DateField("End date", end) { picking = false }
+                DateField(stringResource(R.string.filter_start), start) { picking = true }
+                DateField(stringResource(R.string.filter_end), end) { picking = false }
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(start, end) }) { Text("Apply", color = p.accentText, fontWeight = FontWeight.Bold) } },
+        confirmButton = { TextButton(onClick = { onApply(start, end) }) { Text(stringResource(R.string.filter_apply), color = p.accentText, fontWeight = FontWeight.Bold) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { start = null; end = null }) { Text("Clear", color = p.text) }
-                TextButton(onClick = onDismiss) { Text("Cancel", color = p.text) }
+                TextButton(onClick = { start = null; end = null }) { Text(stringResource(R.string.filter_clear_dates), color = p.text) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = p.text) }
             }
         },
     )
@@ -426,9 +438,9 @@ internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDa
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { millis -> if (isStart) start = pickerMillisToDate(millis) else end = pickerMillisToDate(millis) }
                     picking = null
-                }) { Text("OK", color = p.accentText, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.action_ok), color = p.accentText, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel", color = p.text) } },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.action_cancel), color = p.text) } },
         ) { DatePicker(state) }
     }
 }
@@ -449,7 +461,7 @@ private fun DateField(label: String, date: LocalDate?, onClick: () -> Unit) {
     ) {
         Column {
             Text(label, color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text(filterDate(date), fontWeight = FontWeight.SemiBold)
+            Text(filterDate(LocalContext.current, date), fontWeight = FontWeight.SemiBold)
         }
         Icon(Icons.Calendar, null, tint = p.muted, modifier = Modifier.size(18.dp))
     }

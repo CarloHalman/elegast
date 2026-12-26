@@ -112,3 +112,6 @@ fun ComposeTestRule.settle() {
     mainClock.advanceTimeByFrame()
 }
 
+
+/** The English text of a string resource, for screens that show it. */
+fun text(@androidx.annotation.StringRes id: Int): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)

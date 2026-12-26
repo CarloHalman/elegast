@@ -1,13 +1,19 @@
 package nl.elegast.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import nl.elegast.app.AudioLimits.orNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class AudioLimitsTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private val gb = AudioLimits.BYTES_PER_GB
 
     @Test
@@ -70,10 +76,10 @@ class AudioLimitsTest {
 
     @Test
     fun theSummaryNamesWhatIsKept() {
-        assertEquals("10 GB, 6 months", AudioLimits.summary(10 * gb, 6, false))
-        assertEquals("no size limit, 1 month", AudioLimits.summary(null, 1, false))
-        assertEquals("10 GB, no time limit", AudioLimits.summary(10 * gb, null, false))
-        assertEquals("Audio is not kept", AudioLimits.summary(10 * gb, 6, true))
+        assertEquals("10 GB, 6 months", AudioLimits.summary(context, 10 * gb, 6, false))
+        assertEquals("no size limit, 1 month", AudioLimits.summary(context, null, 1, false))
+        assertEquals("10 GB, no time limit", AudioLimits.summary(context, 10 * gb, null, false))
+        assertEquals("Audio is not kept", AudioLimits.summary(context, 10 * gb, 6, true))
     }
 
     @Test

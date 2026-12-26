@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.stringResource
+import nl.elegast.app.R
 
 /** 83 seconds is 01:23, an hour or more is 1:01:23. */
 fun clock(ms: Long): String {
@@ -73,7 +75,7 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, 
         modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 6.dp, vertical = m.d(6)).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconBtn(Icons.ArrowLeft, "Back", onBack) else Box(Modifier.size(8.dp))
+        if (onBack != null) IconBtn(Icons.ArrowLeft, stringResource(R.string.action_back), onBack) else Box(Modifier.size(8.dp))
         Text(
             title,
             Modifier.weight(1f).padding(start = 4.dp),
@@ -137,7 +139,7 @@ fun ElegastChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
 
 /** A row of choices in one box, one of them marked. */
 @Composable
-fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Row(modifier.fillMaxWidth().clip(m.partShape).background(p.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -269,7 +271,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = LocalPalette.current.accentText, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = LocalPalette.current.text) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = LocalPalette.current.text) } },
     )
 }
 

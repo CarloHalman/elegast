@@ -52,6 +52,9 @@ import nl.elegast.app.ui.ellipsis
 import nl.elegast.core.Elegast
 import nl.elegast.core.Tag
 import nl.elegast.core.TagResult
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 
 /** Every tag, sorted by label, and a button that makes a new one. */
 @Composable
@@ -79,8 +82,8 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar("Tags", onBack)
-        if (tags.isEmpty()) Text("No tags yet. A word you type in the tag step becomes a tag.", Modifier.padding(m.d(16)), color = p.muted)
+        TopBar(stringResource(R.string.tags_title), onBack)
+        if (tags.isEmpty()) Text(stringResource(R.string.tags_empty), Modifier.padding(m.d(16)), color = p.muted)
         LazyColumn(Modifier.weight(1f).padding(horizontal = m.d(16))) {
             items(tags, key = { it.id }) { tag ->
                 Column {
@@ -92,7 +95,7 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(tag.label, fontWeight = FontWeight.SemiBold)
                             Text(
-                                listOf(tag.about.takeIf { it.isNotBlank() }, noteCount(tag.noteCount)).filterNotNull().joinToString(", "),
+                                listOf(tag.about.takeIf { it.isNotBlank() }, noteCount(LocalContext.current, tag.noteCount)).filterNotNull().joinToString(", "),
                                 color = p.muted,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
@@ -115,14 +118,14 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
                                     message = null
                                 },
                                 Modifier.weight(1f).focusRequester(focus),
-                                placeholder = "Label of the new tag",
+                                placeholder = stringResource(R.string.tags_new_label),
                                 onDone = ::add,
                             )
-                            ElegastButton("Add", ::add, enabled = newLabel.isNotBlank())
+                            ElegastButton(stringResource(R.string.action_add), ::add, enabled = newLabel.isNotBlank())
                         }
                         message?.let { Text(it, color = p.mark2) }
                     } else {
-                        ElegastButton("New tag", { adding = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Plus)
+                        ElegastButton(stringResource(R.string.tags_new), { adding = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Plus)
                     }
                 }
             }
@@ -188,62 +191,61 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     BackHandler { leave() }
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar(tag?.label ?: "Tag", ::leave)
+        TopBar(tag?.label ?: stringResource(R.string.tag_default_title), ::leave)
         val current = tag ?: return@Column
         fun perform(action: suspend () -> TagResult) {
             scope.launch { message = (action() as? TagResult.Refused)?.message }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = m.d(16)).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(m.d(16))) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel("Main label")
+                SectionLabel(stringResource(R.string.tag_main_label))
                 Field(label, { labelDraft = it }, Modifier.fillMaxWidth())
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel("About")
+                SectionLabel(stringResource(R.string.tag_about))
                 Field(about, { aboutDraft = it }, Modifier.fillMaxWidth(), singleLine = false, minLines = 3)
             }
             message?.let { Text(it, color = p.mark2) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Aliases", Modifier.padding(bottom = 0.dp))
+                SectionLabel(stringResource(R.string.tag_aliases), Modifier.padding(bottom = 0.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     current.aliases.filter { !it.equals(current.label, ignoreCase = true) }.forEach { alias ->
                         Row(
                             Modifier
                                 .clip(CircleShape)
                                 .background(p.surface)
-                                .clickable(role = Role.Button, onClickLabel = "Remove alias $alias") { perform { elegast.removeTagAlias(id, alias) } }
+                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tag_remove_alias, alias)) { perform { elegast.removeTagAlias(id, alias) } }
                                 .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(alias, fontWeight = FontWeight.SemiBold)
-                            Icon(Icons.Close, "Remove alias $alias", tint = p.muted, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Close, stringResource(R.string.tag_remove_alias, alias), tint = p.muted, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Field(newAlias, { newAlias = it }, Modifier.weight(1f), placeholder = "New alias")
-                    ElegastButton("Add", {
+                    Field(newAlias, { newAlias = it }, Modifier.weight(1f), placeholder = stringResource(R.string.tag_new_alias))
+                    ElegastButton(stringResource(R.string.action_add), {
                         perform { elegast.addTagAlias(id, newAlias).also { if (it == TagResult.Ok) newAlias = "" } }
                     }, enabled = newAlias.isNotBlank())
                 }
-                Text("Words like these are turned into the main label.", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.tag_aliases_hint), color = p.muted, style = MaterialTheme.typography.bodySmall)
             }
-            ElegastButton("Delete tag", { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
+            ElegastButton(stringResource(R.string.tag_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
         }
     }
     if (confirmDelete) {
         val name = tag?.label.orEmpty()
         val count = tag?.noteCount ?: 0
         val notes = when (count) {
-            0 -> "No note has it."
-            1 -> "It is taken off 1 note. The note and its text stay."
-            else -> "It is taken off $count notes. The notes and their text stay."
+            0 -> stringResource(R.string.tag_delete_no_note)
+            else -> pluralStringResource(R.plurals.tag_delete_taken_off, count, count)
         }
         ConfirmDialog(
-            title = "Delete $name?",
-            text = "The tag and its aliases are removed. $notes This cannot be undone.",
-            confirm = "Delete",
+            title = stringResource(R.string.models_delete_title, name),
+            text = stringResource(R.string.tag_delete_text, notes),
+            confirm = stringResource(R.string.action_delete),
             onConfirm = {
                 confirmDelete = false
                 scope.launch {

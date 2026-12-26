@@ -17,7 +17,7 @@ import nl.elegast.core.ExportSelection
 import nl.elegast.core.ShareExport
 
 /** The intent for the system share and save sheet. The file is readable by the app the user picks. */
-fun shareIntent(export: ShareExport, uri: Uri): Intent {
+fun shareIntent(export: ShareExport, uri: Uri, title: String): Intent {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = export.mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
@@ -25,11 +25,11 @@ fun shareIntent(export: ShareExport, uri: Uri): Intent {
         clipData = ClipData.newRawUri(export.fileName, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    return Intent.createChooser(send, "Export notes")
+    return Intent.createChooser(send, title)
 }
 
 private fun open(context: Context, export: ShareExport, uri: String) {
-    val intent = shareIntent(export, Uri.parse(uri))
+    val intent = shareIntent(export, Uri.parse(uri), context.getString(R.string.export_chooser))
     if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     context.startActivity(intent)
 }
@@ -53,9 +53,9 @@ fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (ExportSele
                     val export = elegast.export(selection, options)
                     val uri = export.uri
                     if (uri == null) {
-                        onMessage(export.errors.joinToString("; ").ifEmpty { "Nothing was exported" })
+                        onMessage(export.errors.joinToString("; ").ifEmpty { context.getString(R.string.export_nothing) })
                     } else {
-                        if (export.errors.isNotEmpty()) onMessage("Some problems: " + export.errors.joinToString("; "))
+                        if (export.errors.isNotEmpty()) onMessage(context.getString(R.string.export_problems, export.errors.joinToString("; ")))
                         open(context, export, uri)
                     }
                 } finally {

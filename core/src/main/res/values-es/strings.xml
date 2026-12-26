@@ -1,0 +1,9 @@
+<resources>
+    <string name="notification_channel">Grabación y transcripción</string>
+    <string name="notification_title">Elegast</string>
+    <string name="notification_recording">Grabando</string>
+    <string name="notification_transcribing">Transcribiendo: %1$d</string>
+    <string name="notification_downloading">Preparando el modelo de transcripción</string>
+    <string name="notification_downloading_speakers">Preparando los modelos de hablantes para las reuniones</string>
+    <string name="notification_stop">Detener</string>
+</resources>
