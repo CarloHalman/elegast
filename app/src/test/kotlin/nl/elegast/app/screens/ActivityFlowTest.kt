@@ -369,9 +369,10 @@ class ActivityFlowTest {
     @Test fun rotationOnTheModelPageKeepsTheTypedAddress() {
         openSettings()
         click("Transcription models")
+        click("Get another model")
         field().performTextReplacement("https://example.org/m.tar.bz2")
         rotate()
-        rule.onNodeWithText("Test model").assertIsDisplayed()
+        rule.onNodeWithText("YOUR OWN LINK OR FILE").assertIsDisplayed()
         field().assertFieldText("https://example.org/m.tar.bz2")
     }
 

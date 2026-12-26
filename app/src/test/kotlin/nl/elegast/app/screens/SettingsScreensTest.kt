@@ -387,7 +387,7 @@ class ModelScreenTest {
         ModelInfo(id, name, listOf("en"), 466 * mb, state, active)
 
     private fun show() {
-        rule.setScreen { ModelScreen(fake) { backs++ } }
+        rule.setScreen { ModelScreen(fake, { backs++ }) }
         rule.waitForIdle()
     }
 
@@ -477,6 +477,75 @@ class ModelScreenTest {
         assertEquals(listOf("delete:a"), fake.modelCalls)
     }
 
+    @Test fun theButtonAtTheBottomOpensTheAddPage() {
+        var added = 0
+        rule.setScreen { ModelScreen(fake, {}, onAdd = { added++ }) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Get another model").performClick()
+        assertEquals(1, added)
+    }
+
+    @Test fun backArrowGoesBack() {
+        show()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class ModelAddScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeElegast()
+    private var backs = 0
+    private val mb = 1024L * 1024
+
+    private fun info(id: String, name: String, state: ModelState, active: Boolean = false) =
+        ModelInfo(id, name, listOf("en", "nl"), 466 * mb, state, active, "About $name.", "https://example.org/$id.tar.bz2")
+
+    private fun show() {
+        rule.setScreen { ModelAddScreen(fake) { backs++ } }
+        rule.waitForIdle()
+    }
+
+    @Test fun theListOffersTheModelsThatAreNotOnThePhone() {
+        fake.setModels(
+            info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
+            info("b", "Beta", ModelState.Missing),
+        )
+        show()
+        rule.onNodeWithText("Alpha").assertDoesNotExist()
+        rule.onNodeWithText("Beta").assertIsDisplayed()
+        rule.onNodeWithText("About Beta.").assertIsDisplayed()
+        rule.onNodeWithText("466 MB, EN NL").assertIsDisplayed()
+        rule.onNodeWithText("Download").performClick()
+        assertEquals(listOf("download:b"), fake.modelCalls)
+    }
+
+    @Test fun aDownloadShowsItsProgressAndCanBeCancelled() {
+        fake.setModels(info("b", "Beta", ModelState.Downloading(100 * mb, 466 * mb)))
+        show()
+        rule.onNodeWithText("Downloading 100 MB of 466 MB").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("cancel:b"), fake.modelCalls)
+    }
+
+    @Test fun whenEverythingIsOnThePhoneTheListSaysSo() {
+        fake.setModels(info("a", "Alpha", ModelState.Ready(640 * mb), active = true))
+        show()
+        rule.onNodeWithText("Every model in the list is on this phone.").assertIsDisplayed()
+    }
+
+    @Test fun theDownloadFromYourOwnLinkSavesTheAddressFirst() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
+        show()
+        rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/mine.tar.bz2")
+        rule.waitForIdle()
+        rule.onNodeWithText("Download from this link").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("https://example.org/mine.tar.bz2"), fake.modelUrls)
+        assertEquals(listOf("download:a"), fake.modelCalls)
+    }
+
     @Test fun importIsOnlyOfferedForAModelThatIsNotThereYet() {
         fake.setModels(info("a", "Alpha", ModelState.Ready(640 * mb), active = true))
         show()
@@ -494,7 +563,7 @@ class ModelScreenTest {
         show()
         rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/model.tar.bz2")
         rule.waitForIdle()
-        rule.onNodeWithText("Get").performClick()
+        rule.onNodeWithText("Download").performClick()
         rule.waitForIdle()
         assertEquals(listOf("https://example.org/model.tar.bz2"), fake.modelUrls)
         assertEquals(listOf("download:a"), fake.modelCalls)
@@ -505,7 +574,7 @@ class ModelScreenTest {
         show()
         rule.onNode(hasSetTextAction()).performTextClearance()
         rule.waitForIdle()
-        rule.onNodeWithText("Get").performClick()
+        rule.onNodeWithText("Download").performClick()
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).assertFieldText(Elegast.DEFAULT_MODEL_URL)
     }
@@ -516,7 +585,7 @@ class ModelScreenTest {
         val url = "https://example.org/a b\"c'd\uD83D\uDE00?x=1&y=%20"
         rule.onNode(hasSetTextAction()).performTextReplacement(url)
         rule.waitForIdle()
-        rule.onNodeWithText("Get").performClick()
+        rule.onNodeWithText("Download").performClick()
         rule.waitForIdle()
         assertEquals(listOf(url), fake.modelUrls)
     }
@@ -524,7 +593,7 @@ class ModelScreenTest {
     @Test fun anAddressTypedIsSavedWhenThePageIsLeft() {
         rule.setScreen {
             val shown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-            if (shown.value) ModelScreen(fake) { shown.value = false }
+            if (shown.value) ModelAddScreen(fake) { shown.value = false }
         }
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/m.tar.bz2")

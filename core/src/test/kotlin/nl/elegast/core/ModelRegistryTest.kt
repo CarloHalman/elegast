@@ -31,8 +31,8 @@ class ModelRegistryTest {
     fun stop() = scope.cancel()
 
     @Test
-    fun parakeetIsTheOnlyModelAndTheDefault() {
-        assertEquals(listOf(Elegast.DEFAULT_MODEL_ID), ModelRegistry.all.map { it.id })
+    fun parakeetIsTheFirstModelAndTheDefault() {
+        assertEquals(Elegast.DEFAULT_MODEL_ID, ModelRegistry.all.first().id)
         val parakeet = ModelRegistry.find(Elegast.DEFAULT_MODEL_ID)!!
         assertEquals(EngineKind.NEMO_TRANSDUCER, parakeet.engine)
         assertEquals(Elegast.DEFAULT_MODEL_URL, parakeet.url)
@@ -45,10 +45,21 @@ class ModelRegistryTest {
         assertEquals(ModelRegistry.all.size, ModelRegistry.all.map { it.id }.toSet().size)
         for (spec in ModelRegistry.all) {
             assertTrue(spec.id.matches(Regex("[a-z0-9][a-z0-9.\\-]*")))
+            assertTrue(spec.url.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/"))
+            assertTrue(spec.description.isNotBlank())
             assertTrue(spec.displayName.isNotBlank() && spec.languages.isNotEmpty() && spec.files.isNotEmpty())
             assertTrue(spec.url.startsWith("https://") && spec.archiveBytes > 0)
             spec.sha256?.let { assertTrue(it.matches(Regex("[0-9a-f]{64}"))) }
         }
+    }
+
+    @Test
+    fun theCuratedModelsKnowTheirEngineFiles() {
+        assertEquals(EngineKind.COHERE_TRANSCRIBE, ModelRegistry.COHERE_NANO.engine)
+        assertTrue("nl" in ModelRegistry.COHERE_NANO.languages)
+        assertEquals(EngineKind.WHISPER, ModelRegistry.WHISPER_BASE.engine)
+        assertEquals(3, ModelRegistry.COHERE_NANO.files.size)
+        assertEquals(3, ModelRegistry.WHISPER_BASE.files.size)
     }
 
     @Test

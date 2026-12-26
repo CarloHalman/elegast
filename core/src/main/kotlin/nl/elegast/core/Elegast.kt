@@ -253,6 +253,10 @@ data class ModelInfo(
     val state: ModelState,
     /** True for the model that reads new notes. */
     val active: Boolean,
+    /** One line about the model. */
+    val description: String = "",
+    /** The https address of the archive the download starts from. */
+    val url: String = "",
 )
 
 /**

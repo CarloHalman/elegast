@@ -285,7 +285,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     private fun modelInfos(states: Map<String, ModelState>, activeId: String): List<ModelInfo> = ModelRegistry.all.map {
-        ModelInfo(it.id, it.displayName, it.languages, it.archiveBytes, states[it.id] ?: ModelState.Missing, it.id == activeId)
+        ModelInfo(it.id, it.displayName, it.languages, it.archiveBytes, states[it.id] ?: ModelState.Missing, it.id == activeId, it.description, it.url)
     }
 
     companion object {

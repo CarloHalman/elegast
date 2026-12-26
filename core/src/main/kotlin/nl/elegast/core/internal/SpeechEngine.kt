@@ -1,14 +1,17 @@
 package nl.elegast.core.internal
 
 import android.content.Context
+import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -169,6 +172,23 @@ internal class SherpaEngine(
                 }
                 tokens = files.file("tokens.txt").path
                 modelType = "nemo_transducer"
+            }
+            EngineKind.COHERE_TRANSCRIBE -> OfflineModelConfig().apply {
+                cohereTranscribe = OfflineCohereTranscribeModelConfig().apply {
+                    encoder = files.file("cohere-encoder.int8.onnx").path
+                    decoder = files.file("cohere-decoder.int8.onnx").path
+                    // The model must be told the language: the phone's, when the model reads it.
+                    language = Locale.getDefault().language.takeIf { it in spec.languages } ?: "en"
+                }
+                tokens = files.file("tokens.txt").path
+            }
+            EngineKind.WHISPER -> OfflineModelConfig().apply {
+                whisper = OfflineWhisperModelConfig().apply {
+                    encoder = files.file("base-encoder.int8.onnx").path
+                    decoder = files.file("base-decoder.int8.onnx").path
+                    task = "transcribe"
+                }
+                tokens = files.file("base-tokens.txt").path
             }
         }
         model.numThreads = THREADS

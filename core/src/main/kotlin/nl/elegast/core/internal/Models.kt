@@ -6,6 +6,12 @@ import nl.elegast.core.Elegast
 internal enum class EngineKind {
     /** A NeMo transducer: encoder, decoder, joiner and tokens, as in Parakeet. */
     NEMO_TRANSDUCER,
+
+    /** Cohere Transcribe: an encoder and a decoder, read in one language that is given with every piece. */
+    COHERE_TRANSCRIBE,
+
+    /** Whisper: an encoder and a decoder, the language found by the model itself. */
+    WHISPER,
 }
 
 /**
@@ -26,16 +32,21 @@ internal class ModelSpec(
     /** The names of the files taken out of the archive and kept, the only ones the recogniser needs. */
     val files: Set<String>,
     val engine: EngineKind,
+    /** One line for the "Get another model" page. */
+    val description: String = "",
 )
 
 /**
- * The models the app can use. Adding one is one entry here, for example Cohere Transcribe Nano with a new
- * [EngineKind]: the download, the folder, the list and the active choice need no other change.
+ * The models the app can use. Adding one is one entry here, with a new [EngineKind] when the model needs a new kind of
+ * recogniser: the download, the folder, the lists and the active choice need no other change.
  */
 internal object ModelRegistry {
+    private const val RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
+
     val PARAKEET_V3 = ModelSpec(
         id = Elegast.DEFAULT_MODEL_ID,
         displayName = "Parakeet TDT 0.6B v3",
+        description = "The default. Fast and accurate in 25 European languages, Dutch and English included.",
         languages = listOf(
             "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it",
             "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
@@ -47,7 +58,32 @@ internal object ModelRegistry {
         engine = EngineKind.NEMO_TRANSDUCER,
     )
 
-    val all: List<ModelSpec> = listOf(PARAKEET_V3)
+    val COHERE_NANO = ModelSpec(
+        id = "cohere-transcribe-2.0-nano-int8",
+        displayName = "Cohere Transcribe 2.0 Nano",
+        description = "Small and accurate in 14 languages, Dutch and English included. Reads the language of the phone.",
+        languages = listOf("en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar"),
+        url = "$RELEASES/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2",
+        archiveBytes = 515_904_224,
+        sha256 = null,
+        files = setOf("cohere-encoder.int8.onnx", "cohere-decoder.int8.onnx", "tokens.txt"),
+        engine = EngineKind.COHERE_TRANSCRIBE,
+    )
+
+    val WHISPER_BASE = ModelSpec(
+        id = "whisper-base-int8",
+        displayName = "Whisper base",
+        description = "A small, quick model for about 100 languages. Less accurate than the others.",
+        languages = listOf("en", "nl", "de", "fr", "es", "it", "pt", "pl", "ru", "uk", "cs", "sv", "da", "fi", "el", "hu", "ro", "bg", "hr", "sk", "sl", "tr", "ar", "zh", "ja", "ko", "vi", "hi"),
+        url = "$RELEASES/sherpa-onnx-whisper-base.tar.bz2",
+        archiveBytes = 207_557_382,
+        sha256 = null,
+        files = setOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt"),
+        engine = EngineKind.WHISPER,
+    )
+
+    /** The models the app offers, in the order of the "Get another model" page. One entry each. */
+    val all: List<ModelSpec> = listOf(PARAKEET_V3, COHERE_NANO, WHISPER_BASE)
 
     const val DEFAULT_ID = Elegast.DEFAULT_MODEL_ID
 

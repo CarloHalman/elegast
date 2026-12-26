@@ -75,7 +75,7 @@ class ThemeTest {
     private val tags: @Composable () -> Unit = { TagsScreen(fake, {}, {}) }
     private val tagPage: @Composable () -> Unit = { TagPage(fake, "a") {} }
     private val audio: @Composable () -> Unit = { AudioStorageScreen(fake) {} }
-    private val model: @Composable () -> Unit = { ModelScreen(fake) {} }
+    private val model: @Composable () -> Unit = { ModelScreen(fake, {}) }
     private val exportOne: @Composable () -> Unit = { ExportScreen(fake, listOf("n1"), {}, {}) }
     private val exportAll: @Composable () -> Unit = { ExportScreen(fake, null, {}, {}) }
 

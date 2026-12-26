@@ -53,6 +53,7 @@ private object Route {
     const val TAGS = "tags"
     const val AUDIO = "audio"
     const val MODEL = "model"
+    const val MODEL_ADD = "model-add"
     const val BENCH = "bench"
     const val NOTE = "note:"
     /** Followed by the ids to export, split by commas. Nothing after it is a mass export. */
@@ -257,7 +258,8 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
                 route == Route.TAGS -> TagsScreen(elegast, ::back, onOpen = { go(Route.TAG + it) })
                 route.startsWith(Route.TAG) -> TagPage(elegast, route.removePrefix(Route.TAG), ::back)
                 route == Route.AUDIO -> AudioStorageScreen(elegast, ::back)
-                route == Route.MODEL -> ModelScreen(elegast, ::back)
+                route == Route.MODEL -> ModelScreen(elegast, ::back, onAdd = { go(Route.MODEL_ADD) })
+                route == Route.MODEL_ADD -> ModelAddScreen(elegast, ::back)
                 route == Route.BENCH -> BenchSeam.Screen(::back)
             }
         }
