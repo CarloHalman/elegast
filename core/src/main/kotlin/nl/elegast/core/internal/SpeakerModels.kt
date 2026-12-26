@@ -7,8 +7,6 @@ import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -89,11 +87,11 @@ internal class SpeakerModels(
             val target = File(staging, spec.fileName)
             if (spec.inArchive == null) {
                 requireSpace(spec.bytes)
-                fetch(spec.url, target, done)
+                fetch(spec, target, done)
                 ModelArchive.verify(target, ArchivePin(spec.bytes, spec.sha256))
             } else {
                 requireSpace(spec.bytes)
-                fetch(spec.url, part, done)
+                fetch(spec, part, done)
                 ModelArchive.verify(part, ArchivePin(spec.bytes, spec.sha256))
                 mutableState.value = ModelState.Unpacking(done + spec.bytes, total())
                 unpack(spec, target)
@@ -119,29 +117,27 @@ internal class SpeakerModels(
         unpacked.deleteRecursively()
     }
 
-    /** Writes [address] to [target], reporting the progress of the whole download that began at [before] bytes. */
-    private suspend fun fetch(address: String, target: File, before: Long) {
-        val context = currentCoroutineContext()
-        val connection = URL(address).openConnection()
+    /**
+     * Writes the file of [spec] to [target], reporting the progress of the whole download that began at [before] bytes.
+     * A file is exactly its pinned size: a longer one is refused before or while it is written, and a download that
+     * leaves too little free space stops, so a wrong or hostile server never fills the storage.
+     */
+    private suspend fun fetch(spec: SpeakerFileSpec, target: File, before: Long) {
+        val limits = DownloadLimits(spec.bytes, UnpackLimits().reserveBytes, freeBytes)
+        val connection = URL(spec.url).openConnection()
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         try {
             (connection as? HttpURLConnection)?.let { if (it.responseCode != HttpURLConnection.HTTP_OK) throw IOException("The server answered ${it.responseCode}") }
-            var done = before
+            limits.checkAnnounced(0, connection.contentLengthLong)
             var lastReport = 0L
             connection.getInputStream().use { input ->
                 target.outputStream().use { out ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (true) {
-                        context.ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        done += n
+                    limits.copy(input, out, 0) { done ->
                         val now = System.currentTimeMillis()
                         if (now - lastReport > REPORT_MS) {
                             lastReport = now
-                            mutableState.value = ModelState.Downloading(done, total())
+                            mutableState.value = ModelState.Downloading(before + done, total())
                         }
                     }
                 }

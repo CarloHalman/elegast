@@ -92,8 +92,9 @@ internal object ModelRegistry {
     /** The model with this id, or the default one for an id this version does not know. */
     fun orDefault(id: String?): ModelSpec = id?.let(::find) ?: PARAKEET_V3
 
-    /** The known size and hash of the archive at [url], null for any other address. */
-    fun pinFor(url: String): ArchivePin? = all.firstOrNull { it.url == url && it.sha256 != null }?.let { ArchivePin(it.archiveBytes, it.sha256!!) }
+    /** The known size and hash of the archive at [url] among [models], null for any other address. */
+    fun pinFor(url: String, models: List<ModelSpec> = all): ArchivePin? =
+        models.firstOrNull { it.url == url && it.sha256 != null }?.let { ArchivePin(it.archiveBytes, it.sha256!!) }
 }
 
 /** One file of the speaker models: fetched from [url], checked against its size and SHA-256, kept as [fileName]. */

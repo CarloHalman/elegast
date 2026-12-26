@@ -39,6 +39,10 @@ internal class ModelManager(
     initialActiveId: String = ModelRegistry.DEFAULT_ID,
     /** The models this manager handles. The first is the fallback for an unknown id. */
     private val specs: List<ModelSpec> = ModelRegistry.all,
+    /** What a download of an archive without a known size may take, and what an unpack may write. */
+    private val limits: UnpackLimits = UnpackLimits(),
+    /** The free space of the storage the models go to. */
+    private val freeBytes: () -> Long = { context.noBackupFilesDir.usableSpace },
 ) {
     private val root = File(context.noBackupFilesDir, "models")
     private val partFile = File(root, "model-archive.part")
@@ -105,9 +109,11 @@ internal class ModelManager(
     }
 
     fun download(url: String, id: String = activeId) = start(id, ModelState.Downloading(0, 0)) { report ->
-        val archive = fetch(url, report)
+        val pin = ModelRegistry.pinFor(url, specs)
+        // A pinned archive is exactly its pinned size; any other link may be as large as a model can unpack to.
+        val archive = fetch(url, DownloadLimits(pin?.bytes ?: limits.totalBytes, limits.reserveBytes, freeBytes), report)
         try {
-            ModelRegistry.pinFor(url)?.let { ModelArchive.verify(archive, it) }
+            pin?.let { ModelArchive.verify(archive, it) }
             archive.inputStream().use { unpack(id, it, archive.length(), report) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -204,11 +210,15 @@ internal class ModelManager(
     private fun diskStateUnlessDeleting(id: String): ModelState =
         if ((deletesPending[id] ?: 0) == 0) diskState(specOf(id)) else ModelState.Missing
 
-    /** Downloads to a partial file and carries on where an earlier attempt stopped, when the server allows it. */
-    private suspend fun fetch(url: String, report: (ModelState) -> Unit): File {
-        val context = currentCoroutineContext()
+    /**
+     * Downloads to a partial file and carries on where an earlier attempt stopped, when the server allows it. [downloadLimits]
+     * stop a file that is announced or turns out larger than allowed, and one that leaves too little free space for the
+     * next recording. Such a download is dropped with its partial file, as a carried on one would meet the limit again.
+     */
+    private suspend fun fetch(url: String, downloadLimits: DownloadLimits, report: (ModelState) -> Unit): File {
         // A part file of another address would be carried on with the bytes of this one.
         if (partUrlFile.takeIf { it.isFile }?.readText() != url) partFile.delete()
+        if (partFile.length() > downloadLimits.maxBytes) partFile.delete()
         partUrlFile.writeText(url)
         var offset = partFile.length()
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -230,27 +240,26 @@ internal class ModelManager(
             }
             val length = connection.contentLengthLong
             val total = if (length > 0) offset + length else 0L
-            var done = offset
-            report(ModelState.Downloading(done, total))
+            downloadLimits.checkAnnounced(offset, length)
+            report(ModelState.Downloading(offset, total))
             var lastReport = 0L
+            var done = offset
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(partFile, offset > 0).use { out ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (true) {
-                        context.ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        done += n
+                    done = downloadLimits.copy(input, out, offset) { soFar ->
                         val now = System.currentTimeMillis()
                         if (now - lastReport > REPORT_MS) {
                             lastReport = now
-                            report(ModelState.Downloading(done, total))
+                            report(ModelState.Downloading(soFar, total))
                         }
                     }
                 }
             }
             if (total > 0 && done != total) throw IOException("The download ended early at $done of $total bytes")
+        } catch (e: DownloadRefused) {
+            partFile.delete()
+            partUrlFile.delete()
+            throw e
         } finally {
             connection.disconnect()
         }
@@ -266,7 +275,7 @@ internal class ModelManager(
         report(ModelState.Unpacking(0, archiveBytes))
         var lastReport = 0L
         try {
-            ModelArchive.extract(counting, staging, { root.usableSpace }, names = specOf(id).files) {
+            ModelArchive.extract(counting, staging, freeBytes, limits, names = specOf(id).files) {
                 val now = System.currentTimeMillis()
                 if (now - lastReport > REPORT_MS) {
                     lastReport = now
