@@ -4,6 +4,7 @@ import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,6 +41,7 @@ class ActivityFlowTest {
         )
         it.setTags(testTag("a", "home", noteCount = 1, aliases = listOf("home", "house")), testTag("b", "work", noteCount = 1))
         it.setModel(ModelState.Ready(640L * 1024 * 1024))
+        it.setModels(nl.elegast.core.ModelInfo("m1", "Test model", listOf("en"), 466L * 1024 * 1024, ModelState.Ready(640L * 1024 * 1024), active = true))
     }
     private val setup = object : ExternalResource() {
         override fun before() {
@@ -97,8 +99,8 @@ class ActivityFlowTest {
         click("Audio storage")
         rule.onNodeWithText("Do not keep audio").assertIsDisplayed()
         back()
-        click("Transcription model")
-        rule.onNodeWithText("Delete the model").assertIsDisplayed()
+        click("Transcription models")
+        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
         back()
         click("Appearance")
         rule.onNodeWithText("ACCENT COLOUR").assertIsDisplayed()
@@ -283,6 +285,40 @@ class ActivityFlowTest {
         assertEquals(ThemeMode.DARK, AppearanceStore.get(rule.activity).state.value.theme)
     }
 
+    @Test fun exportFromSettingsOpensTheMassExportAndGoesBack() {
+        openSettings()
+        click("Export notes")
+        rule.onNodeWithText("2 notes match").assertIsDisplayed()
+        rule.onNodeWithText("Export 2 notes").assertIsDisplayed()
+        back()
+        rule.onNodeWithText("Export notes").assertIsDisplayed()
+    }
+
+    @Test fun exportFromTheNoteScreenOpensTheExportOfThatNote() {
+        openLibrary()
+        click("Call the plumber")
+        rule.onNodeWithContentDescription("Export this note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Export this note").assertIsDisplayed()
+        rule.onNodeWithText("This note has audio").assertIsDisplayed()
+        click("Export this note")
+        assertEquals(listOf(listOf("n1")), fake.exports)
+        back()
+        rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
+    }
+
+    @Test fun rotationOnTheExportScreenKeepsTheSwitches() {
+        openLibrary()
+        click("Call the plumber")
+        rule.onNodeWithContentDescription("Export this note").performClick()
+        rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].performClick()
+        rule.waitForIdle()
+        rotate()
+        rule.onAllNodes(androidx.compose.ui.test.isToggleable())[1].assertIsOff()
+        rule.onNodeWithText("Export this note").assertIsDisplayed()
+    }
+
     @Test fun rotationInAppearanceKeepsTheScreenAndTheChoices() {
         openSettings()
         click("Appearance")
@@ -331,10 +367,10 @@ class ActivityFlowTest {
 
     @Test fun rotationOnTheModelPageKeepsTheTypedAddress() {
         openSettings()
-        click("Transcription model")
+        click("Transcription models")
         field().performTextReplacement("https://example.org/m.tar.bz2")
         rotate()
-        rule.onNodeWithText("Delete the model").assertIsDisplayed()
+        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
         field().assertFieldText("https://example.org/m.tar.bz2")
     }
 

@@ -20,6 +20,7 @@ import nl.elegast.app.ui.LiveTextSize
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.WaveStyle
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteStatus
 import org.junit.Assert.assertEquals
@@ -46,6 +47,7 @@ class ThemeTest {
         )
         fake.setTags(testTag("a", "home", noteCount = 1), testTag("b", "work"))
         fake.setModel(ModelState.Ready(1L shl 29))
+        fake.setModels(ModelInfo("m1", "Test model", listOf("en"), 1L shl 28, ModelState.Ready(1L shl 29), active = true))
     }
 
     private fun render(theme: ThemeMode, expectDark: Boolean, expectText: String, screen: @Composable () -> Unit) {
@@ -73,6 +75,8 @@ class ThemeTest {
     private val tagPage: @Composable () -> Unit = { TagPage(fake, "a") {} }
     private val audio: @Composable () -> Unit = { AudioStorageScreen(fake) {} }
     private val model: @Composable () -> Unit = { ModelScreen(fake) {} }
+    private val exportOne: @Composable () -> Unit = { ExportScreen(fake, listOf("n1"), {}, {}) }
+    private val exportAll: @Composable () -> Unit = { ExportScreen(fake, null, {}, {}) }
 
     @Test fun recordLight() = both("Note", record, true)
     @Test fun recordDark() = both("Note", record, false)
@@ -92,8 +96,13 @@ class ThemeTest {
     @Test fun tagPageDark() = both("MAIN LABEL", tagPage, false)
     @Test fun audioLight() = both("Do not keep audio", audio, true)
     @Test fun audioDark() = both("Do not keep audio", audio, false)
-    @Test fun modelLight() = both("Delete the model", model, true)
-    @Test fun modelDark() = both("Delete the model", model, false)
+    @Test fun modelLight() = both("ON THIS PHONE", model, true)
+    @Test fun modelDark() = both("ON THIS PHONE", model, false)
+
+    @Test fun exportOneLight() = both("Export this note", exportOne, true)
+    @Test fun exportOneDark() = both("Export this note", exportOne, false)
+    @Test fun exportAllLight() = both("Date range", exportAll, true)
+    @Test fun exportAllDark() = both("Date range", exportAll, false)
 
     @Test fun systemThemeFollowsTheDayPhone() = render(ThemeMode.SYSTEM, false, "Note", record)
 

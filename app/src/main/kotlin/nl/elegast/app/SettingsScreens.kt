@@ -1,5 +1,6 @@
 package nl.elegast.app
 
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,9 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,10 +57,12 @@ import nl.elegast.app.ui.AppFont
 import nl.elegast.app.ui.Appearance
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ConfirmDialog
+import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.Density
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
+import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LiveTextSize
 import nl.elegast.app.ui.LocalMetrics
@@ -69,6 +76,7 @@ import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.WaveStyle
 import nl.elegast.core.Elegast
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 
 /** The page every setting hangs from. Settings are behind a button on the record screen. */
@@ -89,6 +97,7 @@ fun SettingsHome(
     val settings by elegast.settings.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val context = LocalContext.current
     SettingsPage("Settings", onBack) {
         ThemeButtons(appearance.theme) { choice -> store.update { it.copy(theme = choice) } }
         SettingGroup {
@@ -108,13 +117,27 @@ fun SettingsHome(
                         colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
                     )
                 }
-                NavRow("Transcription model", modelSummary(model), onModel, last = true)
+                NavRow("Transcription models", modelSummary(model), onModel, last = true)
             }
         }
         if (onBench != null) {
             SettingGroup { NavRow("Bench", "Speed and memory on this phone", onBench, last = true) }
         }
+        Text(
+            remember(context) { versionLine(context) },
+            Modifier.fillMaxWidth(),
+            color = LocalPalette.current.muted,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
+}
+
+/** For example `Version 0.2.0 (7)`. The name carries `-bench` in the bench build. */
+fun versionLine(context: Context): String {
+    val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        ?: return "Version unknown"
+    return "Version ${info.versionName} (${info.longVersionCode})"
 }
 
 private fun modelSummary(state: ModelState): String = when (state) {
@@ -275,32 +298,55 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     val stricter = AudioLimits.isStricter(settings.maxAudioBytes, newBytes, settings.maxAudioAgeMonths, newMonths)
     val limitsOff = settings.keepNoAudio
 
-    SettingsPage("Audio storage", onBack) {
-        SettingGroup {
-            SettingRow("Do not keep audio", subtitle = "Only the transcript is saved", last = true) {
-                Switch(
-                    checked = settings.keepNoAudio,
-                    onCheckedChange = { on -> if (on) confirmKeepNone = true else elegast.setKeepNoAudio(false) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
+    val bytesOver = if (limitsOff) null else AudioLimits.overLimit(inUse, newBytes)
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        TopBar("Audio storage", onBack)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.d(16)).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(LocalMetrics.current.d(16)),
+        ) {
+            SettingGroup {
+                SettingRow("Do not keep audio", subtitle = "Only the transcript is saved", last = true) {
+                    Switch(
+                        checked = settings.keepNoAudio,
+                        onCheckedChange = { on -> if (on) confirmKeepNone = true else elegast.setKeepNoAudio(false) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
+                    )
+                }
+            }
+            inUse?.takeIf { !limitsOff }?.let { bytes -> AudioInUse(bytes, settings.maxAudioBytes) }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LimitField("Maximum size", "GB", sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
+                LimitField("Keep for", "months", ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
+                Text(
+                    "An empty field means no limit. When a limit is passed, the oldest audio files are deleted. Notes, text and tags stay. Default: 10 GB and 6 months.",
+                    color = p.muted,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
-        inUse?.takeIf { !limitsOff }?.let { bytes -> AudioInUse(bytes, settings.maxAudioBytes) }
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            LimitField("Maximum size", "GB", sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
-            LimitField("Keep for", "months", ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
-            Text(
-                "An empty field means no limit. When a limit is passed, the oldest audio files are deleted. Notes, text and tags stay. Default: 10 GB and 6 months.",
-                color = p.muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            ElegastButton(
-                "Save",
-                onClick = { if (stricter) confirmLimits = true else elegast.setAudioLimits(newBytes, newMonths) },
-                Modifier.fillMaxWidth(),
-                enabled = !limitsOff && dirty && valid,
-            )
-        }
+        SaveBar(
+            changed = dirty && !limitsOff,
+            valid = valid,
+            message = when {
+                limitsOff -> "Limits are off while audio is not kept"
+                !dirty -> "All changes saved"
+                !valid -> "Fix the fields above"
+                else -> "Unsaved changes"
+            },
+            detail = when {
+                limitsOff || !dirty || !valid -> null
+                bytesOver != null -> "Deletes about ${AudioLimits.formatSize(bytesOver)} of audio"
+                stricter -> "Deletes audio over the new limits"
+                else -> AudioLimits.summary(newBytes, newMonths, false)
+            },
+            warn = dirty && valid && !limitsOff && stricter,
+            onRevert = {
+                sizeText = AudioLimits.formatGb(settings.maxAudioBytes)
+                ageText = settings.maxAudioAgeMonths?.toString().orEmpty()
+            },
+            onSave = { if (stricter) confirmLimits = true else elegast.setAudioLimits(newBytes, newMonths) },
+        )
     }
 
     if (confirmKeepNone) {
@@ -326,6 +372,49 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             },
             onDismiss = { confirmLimits = false },
         )
+    }
+}
+
+/**
+ * The bar at the bottom of a page with settings that are saved by a button. It is always there: "Saved" when nothing
+ * changed, "Revert" and "Save" after a change. A change that deletes something has a text that says so, not only a colour.
+ */
+@Composable
+fun SaveBar(changed: Boolean, valid: Boolean, message: String, detail: String?, warn: Boolean, onRevert: () -> Unit, onSave: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    Column(Modifier.fillMaxWidth().background(p.bg)) {
+        Divider()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!changed) Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(18.dp))
+                    Text(message, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (detail != null) {
+                    Text(
+                        detail,
+                        color = if (warn) p.mark2 else p.muted,
+                        fontWeight = if (warn) FontWeight.Bold else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            if (changed) {
+                ElegastButton("Revert", onRevert, ghost = true)
+                ElegastButton("Save", onSave, enabled = valid)
+            } else {
+                // Nothing to save: a plain outlined label that does nothing, not a faded copy of the Save button.
+                Box(
+                    Modifier.heightIn(min = 44.dp).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Saved", color = p.accentText, fontWeight = FontWeight.Bold) }
+            }
+        }
     }
 }
 
@@ -373,56 +462,171 @@ private fun LimitField(label: String, unit: String, value: String, onChange: (St
     }
 }
 
-/** The speech model: download it, import a file you already have, or delete it. */
+/**
+ * The speech models. "On this phone" lists the ones that are ready: the radio picks the one that reads new notes, the
+ * bin deletes one. "Available" lists the others with their download size, a progress bar while one downloads and a
+ * button to start or cancel. A new model in the core list shows up here without a change.
+ */
 @Composable
 fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
-    val model by elegast.modelState.collectAsStateWithLifecycle()
+    val models by elegast.modelList.collectAsStateWithLifecycle()
     val settings by elegast.settings.collectAsStateWithLifecycle()
+    val active = models.firstOrNull { it.active }
     var url by rememberSaveable { mutableStateOf(settings.modelUrl) }
 
-    // Saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
+    // The address is saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
     fun saveUrl() {
         if (url == settings.modelUrl) return
         elegast.setModelUrl(url)
         url = elegast.settings.value.modelUrl
     }
     DisposableEffect(Unit) { onDispose { saveUrl() } }
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) elegast.importModel(uri.toString())
+        val target = elegast.settings.value.activeModelId
+        if (uri != null) elegast.importModel(target, uri.toString())
     }
-    val busy = model is ModelState.Downloading || model is ModelState.Unpacking
-    SettingsPage("Transcription model", onBack) {
-        Text(
-            when (val state = model) {
-                ModelState.Missing -> "Not on this phone. The download is about 466 MB and needs about 640 MB when unpacked."
-                is ModelState.Downloading -> "Downloading ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
-                is ModelState.Unpacking -> "Unpacking ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
-                is ModelState.Ready -> "Ready, ${AudioLimits.formatSize(state.sizeBytes)} on this phone"
-                is ModelState.Failed -> "Failed: ${state.message}"
-            },
-        )
+    val onPhone = models.filter { it.state is ModelState.Ready }
+    val available = models.filter { it.state !is ModelState.Ready }
+    val activeBusy = active?.state.let { it is ModelState.Downloading || it is ModelState.Unpacking }
+    val activeReady = active?.state is ModelState.Ready
+    SettingsPage("Transcription models", onBack) {
+        Column {
+            SectionLabel("On this phone")
+            if (onPhone.isEmpty()) {
+                Text("No model is on this phone. New notes wait until one is downloaded.", color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                SettingGroup {
+                    onPhone.forEachIndexed { index, model ->
+                        InstalledModelRow(model, last = index == onPhone.lastIndex, onPick = { elegast.setActiveModel(model.id) }, onDelete = { confirmDelete = model.id })
+                    }
+                }
+            }
+        }
+        if (available.isNotEmpty()) {
+            Column {
+                SectionLabel("Available")
+                SettingGroup {
+                    available.forEachIndexed { index, model ->
+                        AvailableModelRow(
+                            model,
+                            last = index == available.lastIndex,
+                            onGet = { if (model.active) saveUrl(); elegast.downloadModel(model.id) },
+                            onCancel = { elegast.cancelModelDownload(model.id) },
+                        )
+                    }
+                }
+            }
+        }
+        if (onPhone.isNotEmpty()) {
+            Text(
+                "Models use ${AudioLimits.formatSize(onPhone.sumOf { (it.state as ModelState.Ready).sizeBytes })} of this phone",
+                color = LocalPalette.current.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Download address")
-            Field(url, { url = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !busy, onDone = ::saveUrl)
+            SectionLabel("Add a model file or address")
+            Text(
+                "For the model that is marked active. A different address replaces its own for the next download.",
+                color = LocalPalette.current.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Field(url, { url = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !activeBusy, onDone = ::saveUrl)
+            ElegastButton("Import a file", { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !activeBusy && !activeReady, ghost = true)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ElegastButton("Download", { saveUrl(); elegast.downloadModel() }, Modifier.weight(1f), enabled = !busy && model !is ModelState.Ready)
-            ElegastButton("Cancel", { elegast.cancelModelDownload() }, Modifier.weight(1f), enabled = busy, ghost = true)
-        }
-        ElegastButton("Import a file", { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !busy && model !is ModelState.Ready, ghost = true)
-        ElegastButton("Delete the model", { confirmDelete = true }, Modifier.fillMaxWidth(), enabled = !busy && model is ModelState.Ready, ghost = true)
     }
-    if (confirmDelete) {
+    confirmDelete?.let { id ->
+        val name = models.firstOrNull { it.id == id }?.name ?: "the model"
         ConfirmDialog(
-            title = "Delete the model?",
+            title = "Delete $name?",
             text = "New notes wait for transcription until a model is on this phone again. Your notes stay. You can download or import the model again.",
             confirm = "Delete",
             onConfirm = {
-                confirmDelete = false
-                elegast.deleteModel()
+                confirmDelete = null
+                elegast.deleteModel(id)
             },
-            onDismiss = { confirmDelete = false },
+            onDismiss = { confirmDelete = null },
         )
+    }
+}
+
+@Composable
+private fun InstalledModelRow(model: ModelInfo, last: Boolean, onPick: () -> Unit, onDelete: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val size = (model.state as? ModelState.Ready)?.sizeBytes ?: 0L
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 14.dp, end = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f).selectable(selected = model.active, role = Role.RadioButton, onClick = onPick).padding(vertical = m.d(10)),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(22.dp).border(BorderStroke(2.dp, if (model.active) p.accent else p.muted), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (model.active) Box(Modifier.size(12.dp).background(p.accent, CircleShape))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(model.name, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        AudioLimits.formatSize(size) + if (model.active) ", active" else "",
+                        color = p.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            IconBtn(Icons.Trash, "Delete ${model.name}", onDelete)
+        }
+        if (!last) Divider()
+    }
+}
+
+@Composable
+private fun AvailableModelRow(model: ModelInfo, last: Boolean, onGet: () -> Unit, onCancel: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val state = model.state
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = m.d(10)),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(model.name, fontWeight = FontWeight.SemiBold)
+                val activeNote = if (model.active) ", active" else ""
+                val line = when (state) {
+                    is ModelState.Downloading -> "Downloading ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
+                    is ModelState.Unpacking -> "Unpacking ${AudioLimits.formatSize(state.bytesDone)}" + if (state.bytesTotal > 0) " of ${AudioLimits.formatSize(state.bytesTotal)}" else ""
+                    is ModelState.Failed -> "Failed: ${state.message}"
+                    else -> AudioLimits.formatSize(model.archiveBytes) + " to download" + activeNote
+                }
+                Text(line, color = if (state is ModelState.Failed) p.mark2 else p.muted, style = MaterialTheme.typography.bodySmall)
+                val fraction = when (state) {
+                    is ModelState.Downloading -> state.bytesTotal.takeIf { it > 0 }?.let { (state.bytesDone.toDouble() / it).toFloat() }
+                    is ModelState.Unpacking -> state.bytesTotal.takeIf { it > 0 }?.let { (state.bytesDone.toDouble() / it).toFloat() }
+                    else -> null
+                }
+                if (state is ModelState.Downloading || state is ModelState.Unpacking) {
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.surface)) {
+                        if (fraction != null) Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent))
+                    }
+                }
+            }
+            when (state) {
+                is ModelState.Downloading -> ElegastButton("Cancel", onCancel, ghost = true)
+                is ModelState.Unpacking -> Unit
+                is ModelState.Failed -> ElegastButton("Try again", onGet)
+                else -> ElegastButton("Get", onGet)
+            }
+        }
+        if (!last) Divider()
     }
 }

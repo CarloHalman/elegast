@@ -60,6 +60,10 @@ object AudioLimits {
         else -> (bytes.toDouble() / maxBytes).toFloat().coerceIn(0f, 1f)
     }
 
+    /** How many bytes of the kept audio a new size limit deletes, or null when it deletes none or there is no limit. */
+    fun overLimit(inUse: Long?, newBytes: Long?): Long? =
+        if (inUse != null && newBytes != null && inUse > newBytes) inUse - newBytes else null
+
     /** For example `10 GB, 6 months`. */
     fun summary(bytes: Long?, months: Int?, keepNoAudio: Boolean): String {
         if (keepNoAudio) return "Audio is not kept"

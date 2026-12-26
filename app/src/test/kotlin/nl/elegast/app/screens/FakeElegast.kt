@@ -185,12 +185,18 @@ class FakeElegast : Elegast {
     override fun importModel(archiveUri: String) { modelCalls += "import:$archiveUri" }
     override fun deleteModel() { modelCalls += "delete" }
 
-    override val modelList: StateFlow<List<ModelInfo>> = MutableStateFlow(emptyList())
+    private val _models = MutableStateFlow<List<ModelInfo>>(emptyList())
+    override val modelList: StateFlow<List<ModelInfo>> = _models
+    fun setModels(vararg models: ModelInfo) { _models.value = models.toList() }
     override fun downloadModel(id: String) { modelCalls += "download:$id" }
     override fun importModel(id: String, archiveUri: String) { modelCalls += "import:$id:$archiveUri" }
     override fun cancelModelDownload(id: String) { modelCalls += "cancel:$id" }
     override fun deleteModel(id: String) { modelCalls += "delete:$id" }
-    override fun setActiveModel(id: String) { _settings.value = _settings.value.copy(activeModelId = id) }
+    override fun setActiveModel(id: String) {
+        modelCalls += "active:$id"
+        _settings.value = _settings.value.copy(activeModelId = id)
+        _models.value = _models.value.map { it.copy(active = it.id == id) }
+    }
 
     override fun setModelUrl(url: String) {
         modelUrls += url

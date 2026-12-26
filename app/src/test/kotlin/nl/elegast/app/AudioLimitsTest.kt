@@ -91,4 +91,13 @@ class AudioLimitsTest {
         assertEquals(1f, AudioLimits.usedFraction(0, 0))
         assertNull(AudioLimits.usedFraction(3 * gb, null))
     }
+
+    @Test
+    fun aLowerSizeLimitDeletesWhatIsOverIt() {
+        val gb = AudioLimits.BYTES_PER_GB
+        assertEquals(gb, AudioLimits.overLimit(3 * gb, 2 * gb))
+        assertEquals(null, AudioLimits.overLimit(3 * gb, 5 * gb))
+        assertEquals(null, AudioLimits.overLimit(3 * gb, null))
+        assertEquals(null, AudioLimits.overLimit(null, gb))
+    }
 }

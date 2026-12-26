@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +30,7 @@ import nl.elegast.app.ui.Density
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.WaveStyle
 import nl.elegast.core.Elegast
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Settings
 import org.junit.Assert.assertEquals
@@ -106,9 +109,17 @@ class SettingsHomeTest {
         rule.onNodeWithText("Appearance").performClick()
         rule.onNodeWithText("Tags").performClick()
         rule.onNodeWithText("Audio storage").performClick()
-        rule.onNodeWithText("Transcription model").performClick()
+        rule.onNodeWithText("Transcription models").performClick()
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("export", "appearance", "tags", "audio", "model", "back"), calls)
+    }
+
+    @Test fun theInstalledVersionIsShownAtTheBottom() {
+        show()
+        rule.onNodeWithText("Version", substring = true).performScrollTo().assertIsDisplayed()
+        val expected = versionLine(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        assertTrue(expected, Regex("""Version \S+ \(\d+\)""").matches(expected))
+        rule.onNodeWithText(expected).assertIsDisplayed()
     }
 
     @Test fun themeButtonsChangeTheTheme() {
@@ -210,7 +221,48 @@ class AudioStorageScreenTest {
         rule.onNodeWithText("of 10 GB").assertIsDisplayed()
         fields()[0].assertFieldText("10")
         fields()[1].assertFieldText("6")
+        rule.onNodeWithText("Saved").assertIsDisplayed()
+        rule.onNodeWithText("All changes saved").assertIsDisplayed()
+        rule.onAllNodesWithText("Save").assertCountEquals(0)
+        rule.onAllNodesWithText("Revert").assertCountEquals(0)
+    }
+
+    @Test fun theBarStaysWhenNoLimitIsChosen() {
+        show()
+        rule.onAllNodesWithText("No limit").onLast().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Save").assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithText("Revert").assertIsDisplayed()
+        rule.onNodeWithText("Unsaved changes").assertIsDisplayed()
+        rule.onAllNodesWithText("Saved").assertCountEquals(0)
+    }
+
+    @Test fun revertPutsTheSavedLimitsBack() {
+        show()
+        fields()[0].performTextReplacement("2")
+        rule.waitForIdle()
+        rule.onNodeWithText("Revert").performClick()
+        rule.waitForIdle()
+        fields()[0].assertFieldText("10")
+        rule.onNodeWithText("Saved").assertIsDisplayed()
+        assertTrue(fake.audioLimitCalls.isEmpty())
+    }
+
+    @Test fun aSizeBelowWhatIsInUseSaysHowMuchIsDeleted() {
+        fake.setKeptBytes(3L * 1024 * 1024 * 1024)
+        show()
+        fields()[0].performTextReplacement("2")
+        rule.waitForIdle()
+        rule.onNodeWithText("Deletes about 1 GB of audio").assertIsDisplayed()
+    }
+
+    @Test fun badInputKeepsTheBarAndDisablesSave() {
+        show()
+        fields()[0].performTextReplacement("abc")
+        rule.waitForIdle()
+        rule.onNodeWithText("Fix the fields above").assertIsDisplayed()
         rule.onNodeWithText("Save").assertIsNotEnabled()
+        rule.onNodeWithText("Revert").assertIsDisplayed()
     }
 
     @Test fun aLooserLimitIsSavedAtOnce() {
@@ -290,7 +342,8 @@ class AudioStorageScreenTest {
         rule.dialogButton("Delete audio").performClick()
         rule.waitForIdle()
         assertEquals(listOf(true), fake.keepNoAudioCalls)
-        rule.onNodeWithText("Save").assertIsNotEnabled()
+        rule.onNodeWithText("Saved").assertIsDisplayed()
+        rule.onNodeWithText("Limits are off while audio is not kept").assertIsDisplayed()
         rule.onNode(isToggleable()).assertIsOn()
     }
 
@@ -314,91 +367,139 @@ class ModelScreenTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
+    private val mb = 1024L * 1024
+
+    private fun info(id: String, name: String, state: ModelState, active: Boolean = false) =
+        ModelInfo(id, name, listOf("en"), 466 * mb, state, active)
 
     private fun show() {
         rule.setScreen { ModelScreen(fake) { backs++ } }
         rule.waitForIdle()
     }
 
-    @Test fun missingModelCanBeDownloaded() {
+    @Test fun aMissingModelIsAvailableAndCanBeDownloaded() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
         show()
-        rule.onNodeWithText("Not on this phone. The download is about 466 MB and needs about 640 MB when unpacked.").assertIsDisplayed()
-        rule.onNodeWithText("Download").assertIsEnabled().performClick()
-        assertEquals(listOf("download"), fake.modelCalls)
-        rule.onNodeWithText("Cancel").assertIsNotEnabled()
-        rule.onNodeWithText("Delete the model").assertIsNotEnabled()
+        rule.onNodeWithText("No model is on this phone. New notes wait until one is downloaded.").assertIsDisplayed()
+        rule.onNodeWithText("AVAILABLE").assertIsDisplayed()
+        rule.onNodeWithText("466 MB to download, active").assertIsDisplayed()
+        rule.onNodeWithText("Get").performClick()
+        assertEquals(listOf("download:a"), fake.modelCalls)
     }
 
-    @Test fun downloadingCanBeCancelled() {
-        fake.setModel(ModelState.Downloading(100L * 1024 * 1024, 466L * 1024 * 1024))
+    @Test fun twoListsHoldTheModelsByState() {
+        fake.setModels(
+            info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
+            info("b", "Beta", ModelState.Ready(300 * mb)),
+            info("c", "Gamma", ModelState.Missing),
+        )
+        show()
+        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
+        rule.onNodeWithText("640 MB, active").assertIsDisplayed()
+        rule.onNodeWithText("300 MB").assertIsDisplayed()
+        rule.onNodeWithText("Models use 940 MB of this phone").assertIsDisplayed()
+        rule.onNodeWithText("AVAILABLE").assertIsDisplayed()
+        rule.onNodeWithText("466 MB to download").assertIsDisplayed()
+        rule.onAllNodes(isSelectable() and isSelected()).assertCountEquals(1)
+    }
+
+    @Test fun theRadioPicksTheActiveModel() {
+        fake.setModels(
+            info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
+            info("b", "Beta", ModelState.Ready(300 * mb)),
+        )
+        show()
+        rule.onNodeWithText("Beta").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("active:b"), fake.modelCalls)
+        assertEquals("b", fake.settings.value.activeModelId)
+        rule.onNodeWithText("300 MB, active").assertIsDisplayed()
+    }
+
+    @Test fun downloadingShowsProgressAndCanBeCancelled() {
+        fake.setModels(
+            info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
+            info("b", "Beta", ModelState.Downloading(100 * mb, 466 * mb)),
+        )
         show()
         rule.onNodeWithText("Downloading 100 MB of 466 MB").assertIsDisplayed()
-        rule.onNodeWithText("Download").assertIsNotEnabled()
-        rule.onNodeWithText("Import a file").assertIsNotEnabled()
-        rule.onNodeWithText("Cancel").assertIsEnabled().performClick()
-        assertEquals(listOf("cancel"), fake.modelCalls)
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("cancel:b"), fake.modelCalls)
     }
 
     @Test fun unknownTotalIsLeftOut() {
-        fake.setModel(ModelState.Downloading(5L * 1024 * 1024, 0))
+        fake.setModels(info("b", "Beta", ModelState.Downloading(5 * mb, 0)))
         show()
         rule.onNodeWithText("Downloading 5 MB").assertIsDisplayed()
-        fake.setModel(ModelState.Unpacking(5L * 1024 * 1024, 10L * 1024 * 1024))
+        fake.setModels(info("b", "Beta", ModelState.Unpacking(5 * mb, 10 * mb)))
         rule.waitForIdle()
         rule.onNodeWithText("Unpacking 5 MB of 10 MB").assertIsDisplayed()
     }
 
     @Test fun failureIsShownAndCanBeRetried() {
-        fake.setModel(ModelState.Failed("no network"))
+        fake.setModels(info("b", "Beta", ModelState.Failed("no network")))
         show()
         rule.onNodeWithText("Failed: no network").assertIsDisplayed()
-        rule.onNodeWithText("Download").assertIsEnabled()
+        rule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("download:b"), fake.modelCalls)
     }
 
-    @Test fun readyModelCanOnlyBeDeletedAfterAsking() {
-        fake.setModel(ModelState.Ready(640L * 1024 * 1024))
+    @Test fun aModelIsDeletedOnlyAfterAsking() {
+        fake.setModels(info("a", "Alpha", ModelState.Ready(640 * mb), active = true))
         show()
-        rule.onNodeWithText("Ready, 640 MB on this phone").assertIsDisplayed()
-        rule.onNodeWithText("Download").assertIsNotEnabled()
-        rule.onNodeWithText("Import a file").assertIsNotEnabled()
-        rule.onNodeWithText("Delete the model").performClick()
+        rule.onNodeWithContentDescription("Delete Alpha").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Delete the model?").assertIsDisplayed()
+        rule.onNodeWithText("Delete Alpha?").assertIsDisplayed()
         rule.dialogButton("Cancel").performClick()
         rule.waitForIdle()
         assertTrue(fake.modelCalls.isEmpty())
-        rule.onNodeWithText("Delete the model").performClick()
+        rule.onNodeWithContentDescription("Delete Alpha").performClick()
         rule.waitForIdle()
         rule.dialogButton("Delete").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("delete"), fake.modelCalls)
+        assertEquals(listOf("delete:a"), fake.modelCalls)
+    }
+
+    @Test fun importIsOnlyOfferedForAModelThatIsNotThereYet() {
+        fake.setModels(info("a", "Alpha", ModelState.Ready(640 * mb), active = true))
+        show()
+        rule.onNodeWithText("Import a file").assertIsNotEnabled()
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
+        rule.waitForIdle()
+        rule.onNodeWithText("Import a file").assertIsEnabled()
+        fake.setModels(info("a", "Alpha", ModelState.Downloading(1, 2), active = true))
+        rule.waitForIdle()
+        rule.onNodeWithText("Import a file").assertIsNotEnabled()
     }
 
     @Test fun theAddressIsSavedBeforeADownload() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
         show()
         rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/model.tar.bz2")
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithText("Get").performClick()
         rule.waitForIdle()
         assertEquals(listOf("https://example.org/model.tar.bz2"), fake.modelUrls)
-        assertEquals(listOf("download"), fake.modelCalls)
+        assertEquals(listOf("download:a"), fake.modelCalls)
     }
 
     @Test fun anEmptyAddressFallsBackToTheDefault() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
         show()
         rule.onNode(hasSetTextAction()).performTextClearance()
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithText("Get").performClick()
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).assertFieldText(Elegast.DEFAULT_MODEL_URL)
     }
 
     @Test fun anAddressWithQuotesAndEmojiIsKeptAsTyped() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
         show()
         val url = "https://example.org/a b\"c'd\uD83D\uDE00?x=1&y=%20"
         rule.onNode(hasSetTextAction()).performTextReplacement(url)
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithText("Get").performClick()
         rule.waitForIdle()
         assertEquals(listOf(url), fake.modelUrls)
     }
