@@ -88,7 +88,7 @@ internal class FakeNoteDao : NoteDao {
 
     /** In recording order, as the rows were inserted. */
     override suspend fun keptAudio(): List<KeptAudio> = notes.values.filter { it.audioPath != null }.map { n ->
-        KeptAudio(n.id, n.createdAt, n.audioPath!!, n.status, segments.any { it.noteId == n.id && it.text.isNotEmpty() })
+        KeptAudio(n.id, n.createdAt, n.audioPath!!, n.status, segments.any { it.noteId == n.id && it.text.isNotEmpty() }, n.textEdited)
     }
 
     override suspend fun markAudioRemoved(id: String) {

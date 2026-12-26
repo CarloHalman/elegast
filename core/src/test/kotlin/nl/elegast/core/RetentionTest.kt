@@ -67,6 +67,26 @@ class RetentionTest {
     }
 
     @Test
+    fun editedFilesAreLeftByTheLimitsButStillCount() {
+        val mixed = listOf(
+            AudioFile("a", 1 * 86_400_000L, 100, deletable = true, edited = true),
+            AudioFile("b", 2 * 86_400_000L, 100, deletable = true),
+            AudioFile("c", 3 * 86_400_000L, 100, deletable = true),
+        )
+        // The age limit would take a and b: a was edited.
+        assertEquals(listOf("b"), Retention.select(mixed, null, 3 * 86_400_000L))
+        // The size limit goes past a to the next oldest, and stops when it has taken everything it may.
+        assertEquals(listOf("b"), Retention.select(mixed, 200, null))
+        assertEquals(listOf("b", "c"), Retention.select(mixed, 0, null))
+    }
+
+    @Test
+    fun keepNoAudioStillRemovesTheAudioOfEditedNotes() {
+        val edited = listOf(AudioFile("a", 86_400_000L, 100, deletable = true, edited = true), AudioFile("b", 2 * 86_400_000L, 100, deletable = true))
+        assertEquals(listOf("a", "b"), Retention.select(edited, null, null, keepNoAudio = true))
+    }
+
+    @Test
     fun keepNoAudioOffChangesNothing() {
         assertEquals(emptyList<String>(), Retention.select(files, null, null, keepNoAudio = false))
     }

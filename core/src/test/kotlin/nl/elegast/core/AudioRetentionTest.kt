@@ -55,6 +55,36 @@ class AudioRetentionTest {
     }
 
     @Test
+    fun theLimitsKeepTheAudioOfANoteEditedByHand() = runBlocking {
+        val old = PipelineFixture.NOW - 400 * PipelineFixture.DAY
+        val edited = f.opus("edited")
+        val plain = f.opus("plain")
+        f.row("edited", NoteStatus.DONE, audio = edited, createdAt = old).also { f.dao.notes["edited"] = it.copy(textEdited = true) }
+        f.row("plain", NoteStatus.DONE, audio = plain, createdAt = old)
+        f.addText("edited")
+        f.addText("plain")
+
+        // The size limit is zero: the audio of the plain note goes, the edited one stays.
+        f.pipeline.cleanupAudio(0, 1, keepNoAudio = false)
+
+        assertTrue(edited.isFile)
+        assertFalse(f.dao.note("edited").audioRemoved)
+        assertFalse(plain.exists())
+        assertTrue(f.dao.note("plain").audioRemoved)
+    }
+
+    @Test
+    fun keepNoAudioStillRemovesTheAudioOfANoteEditedByHand() = runBlocking {
+        val edited = f.opus("edited")
+        f.row("edited", NoteStatus.DONE, audio = edited).also { f.dao.notes["edited"] = it.copy(textEdited = true) }
+        f.addText("edited")
+
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+
+        assertFalse(edited.exists())
+    }
+
+    @Test
     fun theLimitsNeverTouchPendingFailedOrTranscribingNotes() = runBlocking {
         val old = PipelineFixture.NOW - 400 * PipelineFixture.DAY
         for ((id, status) in listOf("p" to NoteStatus.PENDING, "f" to NoteStatus.FAILED, "t" to NoteStatus.TRANSCRIBING)) {

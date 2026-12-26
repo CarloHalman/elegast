@@ -362,6 +362,8 @@ internal class NotePipeline(
     /**
      * Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes
      * keep their text and tags. Only a transcribed note with text loses its audio: without text the audio is the note.
+     * A note rewritten by hand keeps its audio under the age and size limits, as the audio is how its text is checked;
+     * only [keepNoAudio] removes it.
      *
      * The age holds up when the clock was set wrong. In recording order a note is never older than one recorded before
      * it, so a clock set back while it was recorded does not make it old. Age counts up to the newest note at most, so a
@@ -376,7 +378,7 @@ internal class NotePipeline(
         val files = withContext(Dispatchers.IO) {
             notes.values.map {
                 newest = maxOf(newest, it.createdAt)
-                AudioFile(it.id, newest, File(it.audioPath).length(), it.status == finished && it.hasText)
+                AudioFile(it.id, newest, File(it.audioPath).length(), it.status == finished && it.hasText, it.textEdited)
             }
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(now(), newest), it, zone()) }

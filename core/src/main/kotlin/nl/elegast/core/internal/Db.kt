@@ -57,13 +57,14 @@ internal data class SegmentEntity(
     val text: String,
 )
 
-/** A note's kept audio file, and whether the note has text, for the audio limits. Listed in recording order. */
+/** A note's kept audio file, whether the note has text and whether it was rewritten by hand, for the audio limits. Listed in recording order. */
 internal data class KeptAudio(
     val id: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "audio_path") val audioPath: String,
     val status: String,
     @ColumnInfo(name = "has_text") val hasText: Boolean,
+    @ColumnInfo(name = "text_edited") val textEdited: Boolean,
 )
 
 @Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
@@ -171,7 +172,7 @@ internal interface NoteDao {
     suspend fun setAudioPath(id: String, audioPath: String?): Int
 
     @Query(
-        "SELECT id, created_at, audio_path, status, " +
+        "SELECT id, created_at, audio_path, status, text_edited, " +
             "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = notes.id AND segments.text <> '') AS has_text " +
             "FROM notes WHERE audio_path IS NOT NULL ORDER BY rowid",
     )
