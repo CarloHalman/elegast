@@ -39,5 +39,5 @@ internal fun RemoteViews.showTimer(
     }
 }
 
-/** The kinds of note the arrow of the 2 wide widget can start. Meeting joins when the core can record it. */
-internal val WIDGET_PICKABLE_MODES: List<NoteMode> = listOf(NoteMode.NOTE)
+/** The kinds of note the arrow of the 2 wide widget can start: all the ones the record button can start. */
+internal val WIDGET_PICKABLE_MODES: List<NoteMode> = RECORDABLE_MODES

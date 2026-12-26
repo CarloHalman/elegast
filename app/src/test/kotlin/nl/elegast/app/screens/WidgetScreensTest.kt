@@ -118,7 +118,7 @@ class WidgetScreensTest {
 
     @Test fun theChooserListsNoteAndMeetingWithMeetingNotAvailable() {
         val picked = mutableListOf<NoteMode>()
-        rule.setScreen { ModeChooser(anchor = null, onPick = { picked += it }, onDismiss = {}) }
+        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = { picked += it }, onDismiss = {}) }
         rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("Meeting").assertIsDisplayed()
         // No hint line under a mode, and the card is wide and the rows are tall enough to hit.
@@ -133,7 +133,7 @@ class WidgetScreensTest {
 
     @Test fun theChooserDismissesOnATapOutsideTheCardButNotOnTheDisabledRow() {
         var dismissed = 0
-        rule.setScreen { ModeChooser(anchor = null, onPick = {}, onDismiss = { dismissed++ }) }
+        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = {}, onDismiss = { dismissed++ }) }
         rule.onNodeWithText("Meeting").performClick()
         assertEquals(0, dismissed)
         rule.onRoot().performTouchInput { click(Offset(2f, 2f)) }
@@ -171,6 +171,28 @@ class WidgetScreensTest {
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
     }
 
+    @Test fun theChooserOffersTheRecordableKindsAndMeetingLater() {
+        assertEquals(listOf(NoteMode.QUICK, NoteMode.NOTE), WIDGET_PICKABLE_MODES)
+    }
+
+    @Test fun theChooserOffersTheKindsThatAreNotTheDefaultAction() {
+        assertEquals(listOf(NoteMode.NOTE, NoteMode.MEETING), chooserModes(NoteMode.QUICK))
+        assertEquals(listOf(NoteMode.QUICK, NoteMode.MEETING), chooserModes(NoteMode.NOTE))
+    }
+
+    @Test fun theWideWidgetFollowsTheDefaultRecordAction() {
+        ElegastSource.override = fake
+        try {
+            DefaultActionStore(app).write(NoteMode.NOTE)
+            assertEquals("Note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
+            DefaultActionStore(app).write(NoteMode.QUICK)
+            assertEquals("Quick note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
+        } finally {
+            app.getSharedPreferences("record", 0).edit().clear().commit()
+            ElegastSource.override = null
+        }
+    }
+
     @Test fun theAppClosesWhenTheNoteOfTheTileIsStopped() {
         ElegastSource.override = fake
         try {
@@ -196,10 +218,6 @@ class WidgetScreensTest {
         } finally {
             ElegastSource.override = null
         }
-    }
-
-    @Test fun theChooserOffersNoteNowAndMeetingLater() {
-        assertEquals(listOf(NoteMode.NOTE), WIDGET_PICKABLE_MODES)
     }
 
     @Test fun theHerbWatermarkHasNoSeeThroughSettingSoItIsOneShade() {

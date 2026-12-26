@@ -56,11 +56,14 @@ class WidgetChooserActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The launcher says where the widget sits, so the chooser can open right under it.
         val anchor = intent.sourceBounds
+        // The big part of the widget starts the default action, so the chooser offers the other kinds.
+        val modes = chooserModes(defaultRecordAction(this))
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
                 ModeChooser(
                     anchor = anchor,
+                    modes = modes,
                     onPick = { mode ->
                         if (mode in WIDGET_PICKABLE_MODES && ElegastSource.get(this).recordingState.value == RecordingState.Idle) {
                             startActivity(
@@ -80,7 +83,7 @@ class WidgetChooserActivity : ComponentActivity() {
 
 /** The kinds of note a widget can start: the pickable ones live, the others greyed out and without a tap. */
 @Composable
-internal fun ModeChooser(anchor: Rect?, onPick: (NoteMode) -> Unit, onDismiss: () -> Unit) {
+internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(16.dp)
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
@@ -96,7 +99,7 @@ internal fun ModeChooser(anchor: Rect?, onPick: (NoteMode) -> Unit, onDismiss: (
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .padding(vertical = 6.dp),
             ) {
-                listOf(NoteMode.NOTE, NoteMode.MEETING).forEach { mode ->
+                modes.forEach { mode ->
                     ChooserRow(mode, available = mode in WIDGET_PICKABLE_MODES, onClick = { onPick(mode) })
                 }
             }
@@ -138,6 +141,9 @@ private fun ChooserRow(mode: NoteMode, available: Boolean, onClick: () -> Unit) 
     ) {
         // The same markers as the library: a rounded square for a note, a square for a meeting.
         Box(Modifier.size(14.dp).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)))
-        Text(mode.label(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+        Text(mode.buttonLabel(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
     }
 }
+
+/** The kinds of note the chooser lists: every kind except the one the big part of the widget starts. */
+internal fun chooserModes(default: NoteMode): List<NoteMode> = NoteMode.entries.filter { it != default }

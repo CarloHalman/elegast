@@ -28,12 +28,16 @@ fun NoteMode.buttonLabel(): String = when (this) {
 
 /** The setting "Default record action": the kind of note the big part of the record button starts. */
 class DefaultActionStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("record", Context.MODE_PRIVATE)
+    private val context = context.applicationContext
+    private val prefs = context.getSharedPreferences("record", Context.MODE_PRIVATE)
 
     fun read(): NoteMode = prefs.getString("default_action", null)?.let(NoteMode::fromId)?.takeIf { it in RECORDABLE_MODES } ?: DEFAULT_MODE
 
     fun write(mode: NoteMode) {
-        if (mode in RECORDABLE_MODES) prefs.edit().putString("default_action", mode.id).apply()
+        if (mode !in RECORDABLE_MODES) return
+        prefs.edit().putString("default_action", mode.id).apply()
+        // The wide widget shows the default action.
+        HomeWidgets.update(context, ElegastSource.get(context).recordingState.value)
     }
 }
 
