@@ -59,6 +59,26 @@ class RecoveryTest {
     }
 
     @Test
+    fun aRecoveryTriedAgainLeavesTheSharedFileAlone() = runBlocking {
+        File(f.cache, "share").mkdirs()
+        File(f.cache, "share/notes.zip").writeBytes(ByteArray(100))
+        f.pipeline.recover(activeId = null)
+        assertEquals(emptyList<String>(), f.cache.list()!!.toList())
+
+        // An export made after the first recovery is still being read by another app when a failed recovery is retried.
+        File(f.cache, "share").mkdirs()
+        File(f.cache, "share/notes.zip").writeBytes(ByteArray(100))
+        File(f.cache, "decoded-n1.pcm").writeBytes(ByteArray(100))
+        f.pipeline.recover(activeId = null)
+
+        assertTrue(File(f.cache, "share/notes.zip").isFile)
+        assertTrue(File(f.cache, "decoded-n1.pcm").isFile)
+        // A new process clears the cache again.
+        f.restartWith(f.dao).pipeline.recover(activeId = null)
+        assertEquals(emptyList<String>(), f.cache.list()!!.toList())
+    }
+
+    @Test
     fun rowsLeftStuckByAFailedWriteGoBackWithoutCountingAnAttempt() = runBlocking {
         // A full storage made the stop and the failed mark fail in this process; the files are fine.
         f.row("stopped", NoteStatus.RECORDING, pcm = f.pcm("stopped", seconds = 2))

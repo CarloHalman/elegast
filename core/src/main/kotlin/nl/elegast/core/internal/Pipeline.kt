@@ -7,6 +7,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -57,6 +58,8 @@ internal class NotePipeline(
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
+    private val cacheCleared = AtomicBoolean(false)
+
     fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
 
     /**
@@ -123,7 +126,9 @@ internal class NotePipeline(
     suspend fun recover(activeId: String?) {
         withContext(Dispatchers.IO) {
             recordingsDir.listFiles()?.filter { it.name.endsWith(PART_EXTENSION) }?.forEach { it.delete() }
-            clearPrivateCache()
+            // Once per process: a recovery that is tried again after a failure must not delete the shared file
+            // while another app still reads it.
+            if (cacheCleared.compareAndSet(false, true)) clearPrivateCache()
         }
         putBack(activeId, earlierProcess = true)
         recoverFiles(activeId)
