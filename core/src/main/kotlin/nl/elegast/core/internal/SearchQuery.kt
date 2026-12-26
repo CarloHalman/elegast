@@ -47,6 +47,14 @@ internal object SearchQuery {
             where.add("language = ?")
             args.add(it)
         }
+        if (filter.modes.isNotEmpty()) {
+            where.add("mode IN (${filter.modes.joinToString(",") { "?" }})")
+            args.addAll(filter.modes.map { it.id })
+        }
+        if (filter.languages.isNotEmpty()) {
+            where.add("language IN (${filter.languages.joinToString(",") { "?" }})")
+            args.addAll(filter.languages)
+        }
         val clause = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
         return BuiltQuery("SELECT * FROM notes$clause ORDER BY created_at DESC", args)
     }

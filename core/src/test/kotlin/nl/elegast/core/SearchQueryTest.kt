@@ -95,4 +95,23 @@ class SearchQueryTest {
         )
         assertEquals(listOf<Any>("\"plan*\"", "\"week*\"", "t1", "t2", "en"), built.args)
     }
+
+    @Test
+    fun modeSetMatchesNotesOfAnyOfTheModes() {
+        val built = SearchQuery.notes("", NoteFilter(modes = linkedSetOf(NoteMode.NOTE, NoteMode.MEETING)))
+        assertEquals("SELECT * FROM notes WHERE mode IN (?,?) ORDER BY created_at DESC", built.sql)
+        assertEquals(listOf<Any>("note", "meeting"), built.args)
+    }
+
+    @Test
+    fun languageSetMatchesNotesOfAnyOfTheLanguages() {
+        val built = SearchQuery.notes("", NoteFilter(languages = linkedSetOf("en", "nl")))
+        assertEquals("SELECT * FROM notes WHERE language IN (?,?) ORDER BY created_at DESC", built.sql)
+        assertEquals(listOf<Any>("en", "nl"), built.args)
+    }
+
+    @Test
+    fun emptySetsAddNoCondition() {
+        assertEquals("SELECT * FROM notes ORDER BY created_at DESC", SearchQuery.notes("", NoteFilter(modes = emptySet(), languages = emptySet())).sql)
+    }
 }

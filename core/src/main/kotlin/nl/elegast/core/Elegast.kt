@@ -257,6 +257,10 @@ data class NoteFilter(
     val tagIds: Set<String> = emptySet(),
     /** A language code such as `en`. */
     val language: String? = null,
+    /** A note matches when its mode is any of these. Empty means every mode. */
+    val modes: Set<NoteMode> = emptySet(),
+    /** A note matches when its language is any of these codes. Empty means every language. */
+    val languages: Set<String> = emptySet(),
 )
 
 data class NoteSummary(

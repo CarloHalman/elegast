@@ -156,7 +156,46 @@ class ExportScreenTest {
         rule.onNodeWithText("Export 1 note").performClick()
         rule.waitForIdle()
         val (selection, _) = fake.exportCalls.single()
-        assertEquals(ExportSelection.Matching(NoteFilter(mode = NoteMode.NOTE, tagIds = setOf("a"))), selection)
+        assertEquals(ExportSelection.Matching(NoteFilter(modes = setOf(NoteMode.NOTE), tagIds = setOf("a"))), selection)
+    }
+
+    @Test fun modeAndLanguageChipsToggleEachOnItsOwnAndHaveNoAllChip() {
+        fake.setNotes(
+            testNote("n1", "First note"),
+            testNote("n2", "Second note", mode = NoteMode.NOTE),
+            testNote("n3", "Third note", mode = NoteMode.MEETING),
+        )
+        show(null)
+        rule.onAllNodesWithText("All").assertCountEquals(0)
+        rule.onNodeWithText("3 notes match").assertIsDisplayed()
+        rule.onNodeWithText("Note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("1 note matches").assertIsDisplayed()
+        rule.onNodeWithText("Meeting").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2 notes match").assertIsDisplayed()
+        rule.onNodeWithText("Note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("1 note matches").assertIsDisplayed()
+        rule.onNodeWithText("Meeting").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("3 notes match").assertIsDisplayed()
+    }
+
+    @Test fun severalLanguagesCanBeTickedAtOnce() {
+        fake.setNotes(
+            testNote("n1", "First note", language = "en"),
+            testNote("n2", "Second note", language = "nl"),
+            testNote("n3", "Third note", language = "de"),
+        )
+        show(null)
+        rule.onNodeWithText("Nederlands").performClick()
+        rule.onNodeWithText("English").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2 notes match").assertIsDisplayed()
+        rule.onNodeWithText("Export 2 notes").performClick()
+        rule.waitForIdle()
+        assertEquals(ExportSelection.Matching(NoteFilter(languages = setOf("nl", "en"))), fake.exportCalls.single().first)
     }
 
     @Test fun anEmptyMassExportCannotStart() {

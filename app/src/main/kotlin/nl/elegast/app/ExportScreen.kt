@@ -272,16 +272,18 @@ private fun MassScope(
             }
         }
         ChipRow("Mode") {
-            ElegastChip("All", filter.mode == null, { onChange(filter.copy(mode = null)) })
             NoteMode.entries.forEach { mode ->
-                ElegastChip(mode.label(), filter.mode == mode, { onChange(filter.copy(mode = mode)) })
+                ElegastChip(mode.label(), mode in filter.modes, {
+                    onChange(filter.copy(modes = if (mode in filter.modes) filter.modes - mode else filter.modes + mode))
+                })
             }
         }
         if (languages.isNotEmpty()) {
             ChipRow("Language") {
-                ElegastChip("All", filter.language == null, { onChange(filter.copy(language = null)) })
                 languages.forEach { code ->
-                    ElegastChip(languageName(code), filter.language == code, { onChange(filter.copy(language = code)) })
+                    ElegastChip(languageName(code), code in filter.languages, {
+                        onChange(filter.copy(languages = if (code in filter.languages) filter.languages - code else filter.languages + code))
+                    })
                 }
             }
         }

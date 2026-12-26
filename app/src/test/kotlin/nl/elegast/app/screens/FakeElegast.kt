@@ -152,6 +152,8 @@ class FakeElegast : Elegast {
         if (filter.toDate != null && day > filter.toDate) return false
         if (filter.mode != null && s.mode != filter.mode) return false
         if (filter.language != null && s.language != filter.language) return false
+        if (filter.modes.isNotEmpty() && s.mode !in filter.modes) return false
+        if (filter.languages.isNotEmpty() && s.language !in filter.languages) return false
         if (filter.tagIds.isNotEmpty()) {
             val labels = _tags.value.filter { it.id in filter.tagIds }.map { it.label }
             if (s.tags.none { it in labels }) return false
