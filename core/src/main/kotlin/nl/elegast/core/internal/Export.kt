@@ -7,6 +7,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import nl.elegast.core.Note
+import nl.elegast.core.NoteStatus
 import nl.elegast.core.Segment
 
 internal object Export {
@@ -87,18 +88,27 @@ internal object Export {
         out.append("id: ").append(yamlScalar(summary.id)).append('\n')
         out.append("created: ").append(yamlScalar(isoWithOffset(summary.createdAtMillis, summary.utcOffsetSeconds))).append('\n')
         out.append("mode: ").append(yamlScalar(summary.mode.id)).append('\n')
+        out.append("status: ").append(yamlScalar(summary.status.id)).append('\n')
         out.append("language: ").append(yamlScalar(summary.language)).append('\n')
         out.append("duration_seconds: ").append(seconds(summary.durationMs)).append('\n')
         yamlList(out, "speakers", speakers)
         yamlList(out, "tags", summary.tags)
         out.append("---\n")
         out.append('\n')
+        untranscribedLine(summary.status)?.let { out.append(it).append("\n\n") }
         for (segment in note.segments) {
             out.append("##### ").append(clock(segment.startMs, withHours))
             segment.speaker?.let { out.append(" \u00b7 ").append(oneLine(it)) }
             out.append('\n').append(oneLine(segment.text)).append("\n\n")
         }
         return out.toString()
+    }
+
+    /** The line that stands in the body of a note that has no finished transcript, or null for a finished one. */
+    fun untranscribedLine(status: NoteStatus): String? = when (status) {
+        NoteStatus.DONE -> null
+        NoteStatus.FAILED -> "Transcription failed"
+        NoteStatus.RECORDING, NoteStatus.PENDING, NoteStatus.TRANSCRIBING -> "Not transcribed yet"
     }
 
     private fun yamlList(out: StringBuilder, key: String, values: List<String>) {
@@ -149,6 +159,8 @@ internal object Export {
             out.append(",\"file\":").append(jsonString(fileNames[i]))
             out.append(",\"created\":").append(jsonString(isoWithOffset(s.createdAtMillis, s.utcOffsetSeconds)))
             out.append(",\"mode\":").append(jsonString(s.mode.id))
+            out.append(",\"status\":").append(jsonString(s.status.id))
+            out.append(",\"error\":").append(jsonNullable(s.error))
             out.append(",\"language\":").append(jsonNullable(s.language))
             out.append(",\"duration_seconds\":").append(seconds(s.durationMs))
             out.append(",\"title\":").append(jsonString(s.title))

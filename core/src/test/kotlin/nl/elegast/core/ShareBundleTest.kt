@@ -49,10 +49,10 @@ class ShareBundleTest {
     @Test
     fun aNoteWithoutTranscriptIsReported() {
         val one = ShareBundle.build(listOf(waiting("a")), created, 3600)!!
-        assertEquals(listOf("1 note is not transcribed yet and has no text in the export"), one.problems)
+        assertEquals(listOf("1 note is not transcribed yet: the export marks it and has no text for it"), one.problems)
 
         val zip = ShareBundle.build(listOf(note("a", "Done", "Text."), waiting("b"), waiting("c")), created, 3600)!!
-        assertEquals(listOf("2 notes are not transcribed yet and have no text in the export"), zip.problems)
+        assertEquals(listOf("2 notes are not transcribed yet: the export marks them and has no text for them"), zip.problems)
     }
 
     @Test

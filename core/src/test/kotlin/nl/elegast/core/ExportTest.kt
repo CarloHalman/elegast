@@ -10,6 +10,8 @@ class ExportTest {
     private val created = 1_798_204_053_000L
 
     private fun note(
+        status: NoteStatus = NoteStatus.DONE,
+        error: String? = null,
         title: String = "First words of the note",
         id: String = "3f2a9c1e-0000-4000-8000-000000000001",
         language: String? = "en",
@@ -21,7 +23,7 @@ class ExportTest {
         offset: Int = 3600,
         tags: List<String> = emptyList(),
     ) = Note(
-        NoteSummary(id, title, created, offset, durationMs, NoteMode.QUICK, language, NoteStatus.DONE, null, tags = tags),
+        NoteSummary(id, title, created, offset, durationMs, NoteMode.QUICK, language, status, error, tags = tags),
         segments,
     )
 
@@ -67,6 +69,7 @@ class ExportTest {
             id: 3f2a9c1e-0000-4000-8000-000000000001
             created: "2026-12-25T14:07:33+01:00"
             mode: quick
+            status: done
             language: en
             duration_seconds: 63.4
             speakers: []
@@ -87,6 +90,36 @@ class ExportTest {
     @Test
     fun unknownLanguageIsNull() {
         assertTrue(Export.markdown(note(language = null)).contains("\nlanguage: null\n"))
+    }
+
+    @Test
+    fun aNoteThatIsNotTranscribedSaysSoInsteadOfShowingNothing() {
+        for (status in listOf(NoteStatus.RECORDING, NoteStatus.PENDING, NoteStatus.TRANSCRIBING)) {
+            val text = Export.markdown(note(status = status, language = null, segments = emptyList()))
+            assertTrue(text.contains("\nstatus: ${status.name.lowercase()}\nlanguage: null\n"))
+            assertTrue(text.endsWith("---\n\nNot transcribed yet\n\n"))
+        }
+        val failed = Export.markdown(note(status = NoteStatus.FAILED, error = "no model", language = null, segments = emptyList()))
+        assertTrue(failed.contains("\nstatus: failed\n"))
+        assertTrue(failed.endsWith("---\n\nTranscription failed\n\n"))
+    }
+
+    @Test
+    fun aFinishedNoteHasNoMarkerLine() {
+        assertTrue(!Export.markdown(note()).contains("Not transcribed yet"))
+        assertTrue(!Export.markdown(note()).contains("Transcription failed"))
+    }
+
+    @Test
+    fun theJsonHasTheStatusAndTheError() {
+        val json = Export.json(
+            listOf(note(status = NoteStatus.FAILED, error = "no \"model\"", language = null, segments = emptyList()), note()),
+            listOf("a.md", "b.md"),
+            created,
+        )
+        assertTrue(json.contains("\"status\":\"failed\",\"error\":\"no \\\"model\\\"\",\"language\":null"))
+        assertTrue(json.contains("\"status\":\"done\",\"error\":null,\"language\":\"en\""))
+        assertTrue(json.contains("\"segments\":[]}"))
     }
 
     @Test

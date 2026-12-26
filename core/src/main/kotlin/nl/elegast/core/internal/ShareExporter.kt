@@ -26,7 +26,8 @@ internal object ShareBundle {
 
     /**
      * A markdown file for one note, a zip with every markdown file and a JSON index for more. Null for no notes. A note
-     * without a finished transcript is exported without text, and the file says so in its problems.
+     * without a finished transcript is exported without text: its file says so with its status and a line in the body,
+     * and the problems of the export say so too.
      */
     fun build(notes: List<Note>, exportedAtMillis: Long, offsetSeconds: Int): ShareFile? {
         if (notes.isEmpty()) return null
@@ -53,8 +54,8 @@ internal object ShareBundle {
 
     private fun untranscribed(count: Int): String? = when (count) {
         0 -> null
-        1 -> "1 note is not transcribed yet and has no text in the export"
-        else -> "$count notes are not transcribed yet and have no text in the export"
+        1 -> "1 note is not transcribed yet: the export marks it and has no text for it"
+        else -> "$count notes are not transcribed yet: the export marks them and has no text for them"
     }
 }
 
