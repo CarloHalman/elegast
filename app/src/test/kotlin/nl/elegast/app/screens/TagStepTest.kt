@@ -107,15 +107,19 @@ class TagStepTest {
         rule.onNodeWithText("Closes in 3 s").assertIsDisplayed()
     }
 
-    @Test fun theStepClosesByItselfAfterFiveSecondsAndSavesWhatWasTyped() {
+    @Test fun aTypedStepStopsCountingAndWaitsForOk() {
         showStep()
         field().performTextInput("idea")
-        rule.passTime(5_600)
+        rule.passTime(20_000)
         rule.settle()
+        rule.waitForIdle()
+        assertTrue(fake.finishTaggingCalls.isEmpty())
+        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        rule.onAllNodesWithText("Closes in", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "idea", emptyList<String>())), fake.finishTaggingCalls)
         assertEquals(null, fake.tagPrompt.value)
-        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
     }
 
     @Test fun anEmptyStepClosesByItselfToo() {
@@ -127,32 +131,32 @@ class TagStepTest {
         assertEquals(null, fake.tagPrompt.value)
     }
 
-    @Test fun typingKeepsTheStepOpen() {
+    @Test fun typingKeepsTheStepOpenUntilOk() {
         showStep()
         for (i in 1..6) {
             rule.passTime(2_000)
             rule.settle()
             field().performTextReplacement("word$i")
         }
+        rule.passTime(20_000)
         rule.settle()
-        assertTrue("twelve seconds of typing never closed the step", fake.finishTaggingCalls.isEmpty())
+        assertTrue("typing stopped the countdown for good", fake.finishTaggingCalls.isEmpty())
         rule.onNodeWithText("Add tags").assertIsDisplayed()
-        rule.passTime(5_600)
-        rule.settle()
+        rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "word6", emptyList<String>())), fake.finishTaggingCalls)
     }
 
-    @Test fun tickingATagKeepsTheStepOpen() {
+    @Test fun tickingATagStopsTheCountdownForGood() {
         showStep()
         rule.passTime(4_000)
         rule.settle()
         rule.onNodeWithText("work").performClick()
-        rule.passTime(4_000)
+        rule.passTime(20_000)
         rule.settle()
         assertTrue(fake.finishTaggingCalls.isEmpty())
-        rule.passTime(1_800)
-        rule.settle()
+        rule.onAllNodesWithText("Closes in", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "", listOf("b"))), fake.finishTaggingCalls)
     }

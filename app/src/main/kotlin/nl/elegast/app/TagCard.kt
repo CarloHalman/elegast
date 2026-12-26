@@ -41,7 +41,7 @@ import nl.elegast.core.Elegast
 /**
  * The tag step as a card in the middle of a dimmed screen, for a note stopped from a widget or the tile: the home screen
  * stays behind it. The same step as the full screen one: typed and spoken tags, tags to tick, OK, and it closes by itself
- * after 5 seconds without a touch. Nothing is lost when it closes: what was typed or ticked is saved.
+ * after 5 seconds without a touch; the first touch stops the countdown for good. Nothing is lost when it closes: what was typed or ticked is saved.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,8 +77,10 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Add tags", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 note?.let { ModeMark(it.summary.mode) }
-                Text("Closes in ${step.secondsLeft} s", color = p.muted, style = MaterialTheme.typography.bodySmall)
-                Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+                if (!session.interacted) {
+                    Text("Closes in ${step.secondsLeft} s", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                    Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Field(

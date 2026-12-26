@@ -104,7 +104,7 @@ internal class TagStepState(
     fun toggleSpeaking() = toggle()
 }
 
-/** Any touch on the step keeps it open, so a touch restarts the countdown. */
+/** Any touch on the step keeps it open: the first touch stops the countdown for good. */
 internal fun Modifier.keepsTagStepOpen(session: TagStepSession): Modifier = pointerInput(session) {
     awaitPointerEventScope {
         while (true) {
@@ -215,9 +215,11 @@ fun TagStepScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Add tags", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Closes in $secondsLeft s", color = p.muted, style = MaterialTheme.typography.bodySmall)
-                Countdown(secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+            if (!session.interacted) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Closes in $secondsLeft s", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                    Countdown(secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+                }
             }
         }
         Row(

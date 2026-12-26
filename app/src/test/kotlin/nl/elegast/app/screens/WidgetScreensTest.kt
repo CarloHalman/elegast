@@ -84,13 +84,24 @@ class WidgetScreensTest {
         assertNull(fake.tagPrompt.value)
     }
 
-    @Test fun theCardClosesByItselfAndSavesWhatWasTyped() {
+    @Test fun aTouchedCardStopsCountingAndWaitsForOk() {
         showCard()
         rule.onNode(hasSetTextAction()).performTextInput("idea")
+        rule.passTime(20_000)
+        rule.settle()
+        rule.waitForIdle()
+        assertTrue(fake.finishTaggingCalls.isEmpty())
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("note-1", "idea", emptyList<String>())), fake.finishTaggingCalls)
+    }
+
+    @Test fun anUntouchedCardClosesByItself() {
+        showCard()
         rule.passTime(5_600)
         rule.settle()
         rule.waitForIdle()
-        assertEquals(listOf(Triple("note-1", "idea", emptyList<String>())), fake.finishTaggingCalls)
+        assertEquals(1, fake.finishTaggingCalls.size)
     }
 
     @Test fun backSavesTheCard() {

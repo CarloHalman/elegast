@@ -19,32 +19,33 @@ class TagStepSessionTest {
     }
 
     @Test
-    fun aTouchStartsTheFiveSecondsAgain() {
+    fun theFirstTouchStopsTheCountdownForGood() {
         val s = TagStepSession(startMs = 0)
+        assertFalse(s.interacted)
         s.touch(4_000)
-        assertFalse(s.isExpired(8_999))
-        assertTrue(s.isExpired(9_000))
+        assertTrue(s.interacted)
+        assertFalse(s.isExpired(60_000))
+        assertEquals(5, s.secondsLeft(60_000))
     }
 
     @Test
-    fun typingTickingAndSpeakingCountAsATouch() {
-        val s = TagStepSession(startMs = 0)
-        s.type("kit", 4_000)
-        assertEquals(5_000, s.remainingMs(4_000))
-        s.toggle("t1", 8_000)
-        assertEquals(5_000, s.remainingMs(8_000))
-        s.addWords(listOf("garden"), 12_000)
-        assertEquals(5_000, s.remainingMs(12_000))
+    fun typingTickingAndSpeakingStopTheCountdown() {
+        for (act in listOf<(TagStepSession) -> Unit>({ it.type("kit", 1_000) }, { it.toggle("t1", 1_000) }, { it.addWords(listOf("garden"), 1_000) })) {
+            val s = TagStepSession(startMs = 0)
+            act(s)
+            assertTrue(s.interacted)
+            assertFalse(s.isExpired(60_000))
+        }
     }
 
     @Test
-    fun autoCloseKeepsWhatWasTypedAndTicked() {
+    fun whatWasTypedAndTickedIsKept() {
         val s = TagStepSession(startMs = 0)
         s.type("kitchen plumber", 1_000)
         s.toggle("t1", 2_000)
         s.toggle("t2", 2_500)
         s.toggle("t1", 3_000)
-        assertTrue(s.isExpired(8_000))
+        assertFalse(s.isExpired(8_000))
         assertEquals(TagStepResult("kitchen plumber", listOf("t2")), s.take())
     }
 
@@ -84,6 +85,7 @@ class TagStepSessionTest {
         assertEquals("kitch", restored.typed)
         assertEquals(listOf("t2"), restored.picked.toList())
         assertEquals(s.remainingMs(4_000), restored.remainingMs(4_000))
+        assertTrue(restored.interacted)
         assertEquals(TagStepResult("kitch", listOf("t2")), restored.take())
     }
 
