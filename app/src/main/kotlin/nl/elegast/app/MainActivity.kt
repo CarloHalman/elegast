@@ -1,9 +1,14 @@
 package nl.elegast.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -13,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,10 +30,12 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.core.Elegast
+import nl.elegast.core.NoteMode
 
 /** The places of the app. A route is a short text, so the back stack survives a rotation. */
 private object Route {
@@ -45,23 +53,87 @@ private object Route {
     const val TAG = "tag:"
 }
 
+/**
+ * The app. Besides the launcher it opens from the quick settings tile with a record request: the record screen comes up and
+ * a note starts (or the running one stops) at once. A screen that is really on show closes the quick settings panel.
+ */
 class MainActivity : ComponentActivity() {
     private val elegast by lazy { ElegastSource.get(this) }
 
+    /** Counts the record requests that came in, so the screen goes back to the record screen for each. */
+    private var recordRequests by mutableIntStateOf(0)
+
+    /** The kind of note that waits for the permission answer. */
+    private var askingMode: NoteMode? = null
+
+    private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        val mode = askingMode ?: return@registerForActivityResult
+        askingMode = null
+        if (granted[Manifest.permission.RECORD_AUDIO] == true) startNote(this, elegast, mode)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            handleRecordRequest(intent)
+        } else {
+            askingMode = savedInstanceState.getString(KEY_ASKING_MODE)?.let(NoteMode::fromId)
+        }
         setContent {
             val store = remember { AppearanceStore.get(this) }
             val appearance by store.state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
-                Root(elegast, store)
+                Root(elegast, store, recordRequests)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (handleRecordRequest(intent)) recordRequests++
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_ASKING_MODE, askingMode?.id)
+    }
+
+    /** Does what a record request asks, once. False when the intent holds none. A stop leaves the tag step to the record screen. */
+    private fun handleRecordRequest(intent: Intent): Boolean {
+        val modeId = intent.getStringExtra(EXTRA_RECORD_MODE) ?: return false
+        intent.removeExtra(EXTRA_RECORD_MODE)
+        val state = elegast.recordingState.value
+        when (widgetTap(intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false), state)) {
+            WidgetTap.STOP -> elegast.stop(withTagStep = true)
+            WidgetTap.SHOW_IDLE -> HomeWidgets.update(this, state)
+            WidgetTap.START -> startAsked(NoteMode.fromId(modeId))
+        }
+        return true
+    }
+
+    /** Starts a note of [mode], after asking for the permissions it still lacks in one request. */
+    private fun startAsked(mode: NoteMode) {
+        val missing = missingRecordPermissions(Build.VERSION.SDK_INT) {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            askingMode = mode
+            askPermissions.launch(missing.toTypedArray())
+        }
+        if (Manifest.permission.RECORD_AUDIO !in missing) startNote(this, elegast, mode)
+    }
+
+    companion object {
+        /** The id of the [NoteMode] to start when the app opens. Its presence makes the intent a record request. */
+        const val EXTRA_RECORD_MODE = "nl.elegast.app.extra.RECORD_MODE"
+
+        private const val KEY_ASKING_MODE = "askingMode"
     }
 }
 
 @Composable
-private fun Root(elegast: Elegast, store: AppearanceStore) {
+private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) {
     val appearance by store.state.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val stack: SnapshotStateList<String> = rememberSaveable(
@@ -87,13 +159,19 @@ private fun Root(elegast: Elegast, store: AppearanceStore) {
         }
     }
 
+    fun toRecord() {
+        for (index in 1 until stack.size) entryStates.removeState(entryKey(index))
+        stack.clear()
+        stack.add(Route.RECORD)
+    }
+
     // A note that waits for its tags always shows its tag step first.
     LaunchedEffect(prompt) {
-        if (prompt != null && stack.last() != Route.RECORD) {
-            for (index in 1 until stack.size) entryStates.removeState(entryKey(index))
-            stack.clear()
-            stack.add(Route.RECORD)
-        }
+        if (prompt != null && stack.last() != Route.RECORD) toRecord()
+    }
+    // A record request, from the quick settings tile, shows the record screen.
+    LaunchedEffect(recordRequests) {
+        if (recordRequests > 0 && stack.last() != Route.RECORD) toRecord()
     }
     BackHandler(enabled = stack.size > 1) { back() }
 

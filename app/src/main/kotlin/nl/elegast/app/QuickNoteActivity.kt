@@ -19,7 +19,7 @@ import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
 /**
- * A transparent screen the widgets and the quick settings tile open. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the
+ * A transparent screen the widgets open. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the
  * tag step as a card in the middle over the dimmed screen behind. The kind of note comes from [EXTRA_MODE], a quick note when it is missing. Starting from a visible
  * screen is always allowed for a microphone service, and this is where the microphone permission can be asked for.
  */
