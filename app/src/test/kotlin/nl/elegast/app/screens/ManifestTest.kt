@@ -1,0 +1,30 @@
+package nl.elegast.app.screens
+
+import android.app.Application
+import android.content.pm.PackageManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** What the merged manifest of the app asks for: the permissions of the app and of every library in it. */
+@RunWith(AndroidJUnit4::class)
+class ManifestTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+
+    @Test fun theAppAsksForNothingBeyondWhatItUses() {
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
+        val expected = setOf(
+            "android.permission.RECORD_AUDIO",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+            "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.INTERNET",
+            // Added by androidx.core for the receivers it registers itself.
+            app.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        )
+        assertEquals(expected.sorted(), asked.sorted())
+    }
+}
