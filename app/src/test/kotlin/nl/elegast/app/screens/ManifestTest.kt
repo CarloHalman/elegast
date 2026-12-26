@@ -26,4 +26,10 @@ class ManifestTest {
         )
         assertEquals(expected.sorted(), asked.sorted())
     }
+
+    @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
+        val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
+        val exported = activities.filter { it.name.startsWith("nl.elegast.app") && it.exported }.map { it.name }
+        assertEquals(listOf("nl.elegast.app.MainActivity"), exported)
+    }
 }

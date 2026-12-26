@@ -63,11 +63,13 @@ private object Route {
 /**
  * The app. Besides the launcher it opens from the quick settings tile with a record request: the record screen comes up and
  * a note starts (or the running one stops) at once. A screen that is really on show closes the quick settings panel.
+ * The request comes from [TileRequests], never from the intent: this screen is open to every app, and acts on nothing an
+ * intent holds.
  */
 class MainActivity : ComponentActivity() {
     private val elegast by lazy { ElegastSource.get(this) }
 
-    /** Counts the record requests that came in, so the screen goes back to the record screen for each. */
+    /** Counts the record requests of the tile that came in, so the screen goes back to the record screen for each. */
     private var recordRequests by mutableIntStateOf(0)
 
     /** Set when the quick tile asked for the note: the app closes when that note is done, so the user lands where they were. */
@@ -88,7 +90,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            handleRecordRequest(intent)
+            handleTileRequest()
         } else {
             askingMode = savedInstanceState.getString(KEY_ASKING_MODE)?.let(NoteMode::fromId)
             closeWhenDone = savedInstanceState.getBoolean(KEY_CLOSE_WHEN_DONE)
@@ -106,8 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        if (handleRecordRequest(intent)) recordRequests++
+        if (handleTileRequest()) recordRequests++
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -136,20 +137,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Does what a record request asks, once. False when the intent holds none. A stop leaves the tag step to the record screen. */
-    private fun handleRecordRequest(intent: Intent): Boolean {
-        val modeId = intent.getStringExtra(EXTRA_RECORD_MODE) ?: return false
-        intent.removeExtra(EXTRA_RECORD_MODE)
-        if (intent.getBooleanExtra(EXTRA_FROM_TILE, false)) {
-            intent.removeExtra(EXTRA_FROM_TILE)
-            closeWhenDone = true
-            sawBusy = false
-        }
+    /** Does what the tile asked, once. False when it asked nothing. A stop leaves the tag step to the record screen. */
+    private fun handleTileRequest(): Boolean {
+        val request = TileRequests.take() ?: return false
+        closeWhenDone = true
+        sawBusy = false
         val state = elegast.recordingState.value
-        when (widgetTap(intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false), state)) {
+        when (widgetTap(request.shownRecording, state)) {
             WidgetTap.STOP -> elegast.stop(withTagStep = true)
             WidgetTap.SHOW_IDLE -> HomeWidgets.update(this, state)
-            WidgetTap.START -> startAsked(NoteMode.fromId(modeId))
+            WidgetTap.START -> startAsked(NoteMode.QUICK)
         }
         return true
     }
@@ -165,12 +162,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** The id of the [NoteMode] to start when the app opens. Its presence makes the intent a record request. */
-        const val EXTRA_RECORD_MODE = "nl.elegast.app.extra.RECORD_MODE"
-
-        /** Marks a record request from the quick tile: the app closes when the note is done. */
-        const val EXTRA_FROM_TILE = "nl.elegast.app.extra.FROM_TILE"
-
         private const val KEY_ASKING_MODE = "askingMode"
         private const val KEY_CLOSE_WHEN_DONE = "closeWhenDone"
         private const val KEY_SAW_BUSY = "sawBusy"

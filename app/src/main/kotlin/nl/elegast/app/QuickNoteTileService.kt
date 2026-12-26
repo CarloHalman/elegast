@@ -9,7 +9,6 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import nl.elegast.core.Elegast
-import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /**
@@ -18,7 +17,8 @@ import nl.elegast.core.RecordingState
  *
  * A tap that starts a note opens the app on the record screen with a record request, and the note starts there at once: a
  * microphone service may only be started from a visible screen, the screen closes the quick settings panel, and the app also
- * asks for the microphone permission. A tap that stops a quick note stops it right here, as the notification button does.
+ * asks for the microphone permission. The request goes to the screen inside the process ([TileRequests]) and never in the
+ * intent, as the launcher screen is open to every app and must not act on what an intent says. A tap that stops a quick note stops it right here, as the notification button does.
  * A note that asks for tags opens the app, which stops it and shows the tag step.
  */
 class QuickNoteTileService : TileService() {
@@ -37,7 +37,7 @@ class QuickNoteTileService : TileService() {
     }
 
     private fun openScreen(state: RecordingState) {
-        val intent = tileIntent(this, state)
+        val intent = tileLaunch(this, state)
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         } else {
@@ -54,12 +54,42 @@ class QuickNoteTileService : TileService() {
     }
 }
 
-/** The tap that opens the app on the record screen with a request to start a quick note, or to stop the running one. */
-internal fun tileIntent(context: Context, state: RecordingState): Intent = Intent(context, MainActivity::class.java)
-    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    .putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, state != RecordingState.Idle)
-    .putExtra(MainActivity.EXTRA_RECORD_MODE, NoteMode.QUICK.id)
-    .putExtra(MainActivity.EXTRA_FROM_TILE, true)
+/**
+ * The tap that opens the app on the record screen with a request to start a quick note, or to stop the running one. It posts
+ * the request and gives the plain intent that opens the screen: the intent carries nothing.
+ */
+internal fun tileLaunch(context: Context, state: RecordingState): Intent {
+    TileRequests.post(TileRequest(shownRecording = state != RecordingState.Idle))
+    return Intent(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+}
+
+/** What a tap on the tile asks of the app screen: a quick note, or the stop of the note the tile showed as running. */
+internal data class TileRequest(val shownRecording: Boolean)
+
+/**
+ * The request of the tile for the app screen. The launcher screen is exported, so an intent from any app could carry a
+ * request: this hands it over inside the process instead, where no other app reaches it. A request nobody took within
+ * [MAX_AGE_MS], as when the system did not open the screen, is dropped, so it never starts a note much later.
+ */
+internal object TileRequests {
+    const val MAX_AGE_MS = 15_000L
+
+    private var pending: Pair<TileRequest, Long>? = null
+
+    @Synchronized
+    fun post(request: TileRequest) {
+        pending = request to AppClock.now()
+    }
+
+    /** The request that waits, once. Null when there is none, or when it is too old. */
+    @Synchronized
+    fun take(): TileRequest? {
+        val (request, postedAt) = pending ?: return null
+        pending = null
+        return request.takeIf { AppClock.now() - postedAt <= MAX_AGE_MS }
+    }
+}
 
 internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 

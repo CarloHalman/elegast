@@ -48,6 +48,8 @@ class WidgetScreensTest {
         fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = "", mode = NoteMode.NOTE))
         fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
         app.getSharedPreferences("widget", 0).edit().clear().commit()
+        // A request of an earlier test that nobody took must not start a note here.
+        TileRequests.take()
     }
 
     private fun showCard() {
@@ -195,7 +197,7 @@ class WidgetScreensTest {
     @Test fun theAppClosesWhenTheNoteOfTheTileIsStopped() {
         ElegastSource.override = fake
         try {
-            val controller = Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, RecordingState.Idle)).setup()
+            val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
             assertTrue(!controller.get().isFinishing)
             fake.stop(withTagStep = false)
@@ -226,12 +228,99 @@ class WidgetScreensTest {
     }
 
     @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartAQuickNote() {
-        val intent = tileIntent(app, RecordingState.Idle)
+        val intent = tileLaunch(app, RecordingState.Idle)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
-        assertEquals(NoteMode.QUICK.id, intent.getStringExtra(MainActivity.EXTRA_RECORD_MODE))
-        assertEquals(false, intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, true))
-        assertEquals(true, intent.getBooleanExtra(MainActivity.EXTRA_FROM_TILE, false))
-        assertEquals(true, tileIntent(app, RecordingState.Starting).getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false))
+        // The intent carries nothing: the launcher screen is open to every app, so the request goes inside the process.
+        assertNull(intent.extras)
+        assertEquals(TileRequest(shownRecording = false), TileRequests.take())
+        tileLaunch(app, RecordingState.Starting)
+        assertEquals(TileRequest(shownRecording = true), TileRequests.take())
+        assertNull(TileRequests.take())
+    }
+
+    /** The extras the tile used to put in its intent, as another app could send them. */
+    private fun foreignRequest(shownRecording: Boolean) = Intent(app, MainActivity::class.java)
+        .putExtra("nl.elegast.app.extra.RECORD_MODE", NoteMode.QUICK.id)
+        .putExtra("nl.elegast.app.extra.SHOWN_RECORDING", shownRecording)
+        .putExtra("nl.elegast.app.extra.FROM_TILE", true)
+
+    @Test fun anIntentFromAnotherAppCannotStartANote() {
+        ElegastSource.override = fake
+        try {
+            val controller = Robolectric.buildActivity(MainActivity::class.java, foreignRequest(false)).setup()
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            controller.newIntent(foreignRequest(false))
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            assertEquals(emptyList<Boolean>(), fake.stopCalls)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun anIntentFromAnotherAppCannotStopANote() {
+        ElegastSource.override = fake
+        try {
+            fake.start(NoteMode.QUICK)
+            val controller = Robolectric.buildActivity(MainActivity::class.java, foreignRequest(true)).setup()
+            controller.newIntent(foreignRequest(true))
+            assertEquals(emptyList<Boolean>(), fake.stopCalls)
+            assertTrue(fake.recordingState.value is RecordingState.Recording)
+            // The screen does not close the app when this note ends either: it was not the tile that asked.
+            fake.stop(withTagStep = false)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue(!controller.get().isFinishing)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun extrasThatAreMalformedDoNotCrashTheScreen() {
+        ElegastSource.override = fake
+        try {
+            val broken = Intent(app, MainActivity::class.java)
+                .putExtra("nl.elegast.app.extra.RECORD_MODE", intArrayOf(1, 2))
+                .putExtra("nl.elegast.app.extra.SHOWN_RECORDING", "yes")
+                .putExtra("nl.elegast.app.extra.FROM_TILE", android.os.Bundle())
+            val controller = Robolectric.buildActivity(MainActivity::class.java, broken).setup()
+            controller.newIntent(broken)
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun theTileRequestReachesTheScreenThatIsAlreadyOpen() {
+        ElegastSource.override = fake
+        try {
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            controller.newIntent(tileLaunch(app, RecordingState.Idle))
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            // It was taken, so a later start of the screen does not start a second note.
+            assertNull(TileRequests.take())
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun aTileRequestThatNobodyTookIsDroppedWhenItIsOld() {
+        ElegastSource.override = fake
+        var now = 1_000_000L
+        AppClock.source = { now }
+        try {
+            tileLaunch(app, RecordingState.Idle)
+            now += TileRequests.MAX_AGE_MS + 1
+            Robolectric.buildActivity(MainActivity::class.java).setup()
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            // One that is still fresh is taken.
+            tileLaunch(app, RecordingState.Idle)
+            now += TileRequests.MAX_AGE_MS
+            Robolectric.buildActivity(MainActivity::class.java).setup()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        } finally {
+            AppClock.source = System::currentTimeMillis
+            ElegastSource.override = null
+        }
     }
 
     @Test fun theNoteWidgetTapStartsANoteThroughTheTransparentScreen() {
@@ -259,9 +348,8 @@ class WidgetScreensTest {
     @Test fun theAppStartsAQuickNoteAtOnceWhenTheTileAsksForOne() {
         ElegastSource.override = fake
         try {
-            val activity = Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, RecordingState.Idle)).create().get()
+            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).create().get()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
-            assertNull(activity.intent.getStringExtra(MainActivity.EXTRA_RECORD_MODE))
         } finally {
             ElegastSource.override = null
         }
@@ -271,7 +359,7 @@ class WidgetScreensTest {
         ElegastSource.override = fake
         try {
             fake.start(NoteMode.NOTE)
-            Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, fake.recordingState.value)).create().get()
+            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, fake.recordingState.value)).create().get()
             assertEquals(listOf(true), fake.stopCalls)
             assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         } finally {
