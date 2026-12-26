@@ -1,0 +1,109 @@
+package nl.elegast.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nl.elegast.app.ui.ElegastButton
+import nl.elegast.app.ui.ElegastChip
+import nl.elegast.app.ui.Field
+import nl.elegast.app.ui.LocalPalette
+import nl.elegast.core.Elegast
+
+/**
+ * The tag step as a card in the middle of a dimmed screen, for a note stopped from a widget or the tile: the home screen
+ * stays behind it. The same step as the full screen one: typed and spoken tags, tags to tick, OK, and it closes by itself
+ * after 5 seconds without a touch. Nothing is lost when it closes: what was typed or ticked is saved.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TagCardScreen(elegast: Elegast, noteId: String) {
+    val p = LocalPalette.current
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val note by remember(noteId) { elegast.note(noteId) }.collectAsStateWithLifecycle(null)
+    val step = rememberTagStep(elegast, noteId)
+    val session = step.session
+    val shape = RoundedCornerShape(24.dp)
+    // The dim behind the card swallows touches: a stray tap must not lose the tags, only OK, back or the countdown close the card.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(p.scrim)
+            .keepsTagStepOpen(session)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 26.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .shadow(16.dp, shape)
+                .background(p.bg, shape)
+                .border(BorderStroke(1.dp, p.border), shape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Add tags", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                note?.let { ModeMark(it.summary.mode) }
+                Text("Closes in ${step.secondsLeft} s", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Field(
+                    session.typed,
+                    { session.type(it, AppClock.now()) },
+                    Modifier.weight(1f),
+                    placeholder = "Type or speak tags",
+                    onDone = { step.save() },
+                )
+                MicButton(step.speaking, step::toggleSpeaking)
+            }
+            step.message?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+            if (tags.isEmpty()) {
+                Text("No tags yet. A word you type here becomes a tag.", color = p.muted, style = MaterialTheme.typography.bodySmall)
+            } else {
+                // A long list scrolls inside the card, so the card never grows past the screen.
+                Box(Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tags.forEach { tag ->
+                            ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
+                        }
+                    }
+                }
+            }
+            ElegastButton("OK", { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
+        }
+    }
+}

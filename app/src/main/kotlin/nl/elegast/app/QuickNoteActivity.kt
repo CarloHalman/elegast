@@ -4,16 +4,11 @@ import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import nl.elegast.app.ui.LocalPalette
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,11 +19,14 @@ import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
 /**
- * A transparent screen the widget opens. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the tag step. Starting from a visible
+ * A transparent screen the widgets and the quick settings tile open. It starts the recording and closes at once (an open tag step is dropped), or stops it and shows the
+ * tag step as a card in the middle over the dimmed screen behind. The kind of note comes from [EXTRA_MODE], a quick note when it is missing. Starting from a visible
  * screen is always allowed for a microphone service, and this is where the microphone permission can be asked for.
  */
 class QuickNoteActivity : ComponentActivity() {
     private val elegast by lazy { ElegastSource.get(this) }
+
+    private val mode by lazy { NoteMode.fromId(intent.getStringExtra(EXTRA_MODE) ?: "") }
 
     /** The note whose tag step this screen showed last. */
     private var shownNoteId: String? = null
@@ -57,7 +55,7 @@ class QuickNoteActivity : ComponentActivity() {
                 hostTagStep()
             }
             WidgetTap.SHOW_IDLE -> {
-                QuickNoteWidget.update(this, state)
+                HomeWidgets.update(this, state)
                 finish()
             }
             WidgetTap.START -> if (start() == StartResult.NEEDS_MICROPHONE_PERMISSION) {
@@ -69,14 +67,13 @@ class QuickNoteActivity : ComponentActivity() {
         }
     }
 
-    /** Shows the tag step full screen, and closes when the note is saved or there is nothing to tag. */
+    /** Shows the tag step as a card, and closes when the note is saved or there is nothing to tag. */
     private fun hostTagStep() {
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-                val toggle = rememberRecordToggle(elegast, NoteMode.QUICK)
                 var shown by remember { mutableStateOf(false) }
                 // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
                 LaunchedEffect(recording, prompt) {
@@ -86,7 +83,7 @@ class QuickNoteActivity : ComponentActivity() {
                     }
                     if (prompt == null && (shown || recording == RecordingState.Idle)) finish()
                 }
-                prompt?.let { id -> key(id) { Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) { TagStepScreen(elegast, id, recording, toggle) } } }
+                prompt?.let { id -> key(id) { TagCardScreen(elegast, id) } }
             }
         }
     }
@@ -101,11 +98,14 @@ class QuickNoteActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun start(): StartResult = startQuickNote(this, elegast)
+    private fun start(): StartResult = startNote(this, elegast, mode)
 
     companion object {
         /** True when the widget showed a running note at the tap. */
         const val EXTRA_SHOWN_RECORDING = "nl.elegast.app.extra.SHOWN_RECORDING"
+
+        /** The id of the [NoteMode] to start. */
+        const val EXTRA_MODE = "nl.elegast.app.extra.MODE"
 
         private const val KEY_ASKING_PERMISSION = "askingPermission"
     }

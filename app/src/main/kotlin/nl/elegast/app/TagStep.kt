@@ -30,6 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,32 +65,76 @@ import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
 /**
- * The full screen tag step after a note: a two line text input with a mic next to it, a list of the tags with none
- * ticked, the OK button and the record button at the bottom. It closes by itself after 5 seconds without a touch, and
- * then saves whatever was typed or ticked. The record button starts the next note and saves what was entered first.
+ * What one tag step holds and does, for the full screen step and for the card over the home screen: the typed words, the
+ * ticked tags, the spoken clip, the seconds left and the save. It closes by itself after 5 seconds without a touch, and
+ * then saves whatever was typed or ticked.
  */
-@Composable
-fun TagStepScreen(
-    elegast: Elegast,
-    noteId: String,
-    recording: RecordingState,
-    onRecordToggle: (Boolean) -> Boolean,
-    onQuickNote: () -> Boolean = { onRecordToggle(false) },
+@Stable
+internal class TagStepState(
+    val session: TagStepSession,
+    val clip: TagClip,
+    private val elegast: Elegast,
+    private val noteId: String,
+    private val secondsLeftState: State<Int>,
+    private val messageState: MutableState<String?>,
+    private val toggle: () -> Unit,
 ) {
-    val p = LocalPalette.current
-    val m = LocalMetrics.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
-    val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(AppClock.now()) }
-    val activity = LocalContext.current as? Activity
-    var secondsLeft by remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
-    val clip = rememberTagClip(noteId)
-    val speaking = clip.speaking
-    var message by remember { mutableStateOf<String?>(null) }
+    val secondsLeft: Int get() = secondsLeftState.value
+    val speaking: Speaking get() = clip.speaking
+    var message: String? by messageState
 
     /** Saves once. The core finishes the save, so closing the screen cannot cut it short. */
     fun save() {
         val result = session.take() ?: return
         elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+    }
+
+    /**
+     * Starting the next note closes the step. What was entered is saved on the side, so it is never dropped,
+     * and the note starts at once while the step is still visible.
+     */
+    fun saveEntered() {
+        val result = session.take()
+        if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+    }
+
+    fun toggleSpeaking() = toggle()
+}
+
+/** Any touch on the step keeps it open, so a touch restarts the countdown. */
+internal fun Modifier.keepsTagStepOpen(session: TagStepSession): Modifier = pointerInput(session) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            session.touch(AppClock.now())
+        }
+    }
+}
+
+@Composable
+internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
+    val session = rememberSaveable(saver = TagStepSession.Saver) { TagStepSession(AppClock.now()) }
+    val activity = LocalContext.current as? Activity
+    val secondsLeft = remember { mutableIntStateOf(TagStepSession.AUTO_CLOSE_MS.toInt() / 1000) }
+    val clip = rememberTagClip(noteId)
+    val message = remember { mutableStateOf<String?>(null) }
+
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        message.value = if (granted) null else "The microphone permission is missing"
+    }
+    val state = remember(session, clip, elegast, noteId) {
+        TagStepState(session, clip, elegast, noteId, secondsLeft, message) {
+            session.touch(AppClock.now())
+            when (clip.speaking) {
+                Speaking.IDLE -> when (clip.start()) {
+                    StartResult.STARTED -> Unit
+                    StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+                    else -> message.value = "The microphone could not start"
+                }
+                Speaking.RECORDING -> clip.stop()
+                Speaking.READING -> Unit
+            }
+        }
     }
 
     // The screen can be removed from outside, for example when a new note starts. Whatever was entered is still saved.
@@ -105,7 +152,7 @@ fun TagStepScreen(
     LaunchedEffect(clip.result) {
         clip.takeResult()?.let {
             session.addWords(it.words, AppClock.now())
-            message = it.error
+            message.value = it.error
         }
     }
 
@@ -114,33 +161,40 @@ fun TagStepScreen(
             val now = AppClock.now()
             // Speaking keeps the step open.
             if (clip.speaking != Speaking.IDLE) session.touch(now)
-            secondsLeft = session.secondsLeft(now)
+            secondsLeft.intValue = session.secondsLeft(now)
             if (session.isExpired(now)) {
-                save()
+                state.save()
                 break
             }
             delay(100)
         }
     }
 
-    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        message = if (granted) null else "The microphone permission is missing"
-    }
+    BackHandler { state.save() }
+    return state
+}
 
-    fun toggleSpeaking() {
-        session.touch(AppClock.now())
-        when (clip.speaking) {
-            Speaking.IDLE -> when (clip.start()) {
-                StartResult.STARTED -> Unit
-                StartResult.NEEDS_MICROPHONE_PERMISSION -> askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                else -> message = "The microphone could not start"
-            }
-            Speaking.RECORDING -> clip.stop()
-            Speaking.READING -> Unit
-        }
-    }
-
-    BackHandler { save() }
+/**
+ * The full screen tag step after a note: a two line text input with a mic next to it, a list of the tags with none
+ * ticked, the OK button and the record button at the bottom. The record button starts the next note and saves what was
+ * entered first.
+ */
+@Composable
+fun TagStepScreen(
+    elegast: Elegast,
+    noteId: String,
+    recording: RecordingState,
+    onRecordToggle: (Boolean) -> Boolean,
+    onQuickNote: () -> Boolean = { onRecordToggle(false) },
+) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val step = rememberTagStep(elegast, noteId)
+    val session = step.session
+    val speaking = step.speaking
+    val secondsLeft = step.secondsLeft
+    val message = step.message
 
     Column(
         Modifier
@@ -148,14 +202,7 @@ fun TagStepScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial)
-                        session.touch(AppClock.now())
-                    }
-                }
-            },
+            .keepsTagStepOpen(session),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp),
@@ -182,7 +229,7 @@ fun TagStepScreen(
                 minLines = 2,
                 maxLines = 2,
             )
-            MicButton(speaking, ::toggleSpeaking)
+            MicButton(speaking, step::toggleSpeaking)
         }
         message?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2, style = MaterialTheme.typography.bodySmall) }
         Box(
@@ -231,22 +278,16 @@ fun TagStepScreen(
         }
         ElegastButton(
             "OK",
-            { save() },
+            { step.save() },
             Modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = 10.dp),
             enabled = speaking == Speaking.IDLE,
         )
-        // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
-        // and the note starts at once while this screen is still visible.
-        fun saveEntered() {
-            val result = session.take()
-            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
-        }
-        RecordSplitButton(recording, { recording -> if (onRecordToggle(recording)) saveEntered() }, onQuickNote = { if (onQuickNote()) saveEntered() })
+        RecordSplitButton(recording, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, onQuickNote = { if (onQuickNote()) step.saveEntered() })
     }
 }
 
 @Composable
-private fun MicButton(speaking: Speaking, onClick: () -> Unit) {
+internal fun MicButton(speaking: Speaking, onClick: () -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val active = speaking == Speaking.RECORDING
@@ -270,7 +311,7 @@ private fun MicButton(speaking: Speaking, onClick: () -> Unit) {
 
 /** A ring that empties while the step waits. */
 @Composable
-private fun Countdown(fraction: Float) {
+internal fun Countdown(fraction: Float) {
     val p = LocalPalette.current
     Canvas(Modifier.size(26.dp)) {
         val stroke = 3.dp.toPx()

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sprig cropped to its own size, for the quick settings tile, which tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="70"
+    android:viewportHeight="70">
+    <group android:translateX="-19" android:translateY="-13">
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000"
+            android:pathData="M54,82 C54,70 53,52 56,31" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M54,71 C46,71 39,67 36,59 C45,58 52,63 54,71 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M54,63 C62,64 69,60 72,52 C64,51 56,55 54,63 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M54.4,53 C47,52 42,48 40,41 C48,41 53,46 54.4,53 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M55,45 C62,45 67,41 69,34 C62,33 57,37 55,45 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M56,33 C53,28 54,24 57,20 C60,24 59,29 56,33 Z" />
+    </group>
+</vector>

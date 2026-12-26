@@ -14,7 +14,7 @@ class ElegastApp : Application() {
         super.onCreate()
         val elegast = Elegast.get(this)
         scope.launch {
-            elegast.recordingState.collect { QuickNoteWidget.update(this@ElegastApp, it) }
+            elegast.recordingState.collect { HomeWidgets.update(this@ElegastApp, it) }
         }
     }
 }

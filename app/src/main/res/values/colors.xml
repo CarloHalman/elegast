@@ -1,3 +1,9 @@
 <resources>
+    <!-- The launcher icon: white sprig on blue, with an orange tip. The widgets use the same pair. -->
     <color name="launcher_background">#FF2B5C8A</color>
+    <!-- Widgets: blue idle, orange while recording, with dark ink on the orange. -->
+    <color name="widget_blue">#FF2B5C8A</color>
+    <color name="widget_orange">#FFF2A650</color>
+    <color name="widget_ink">#FF111111</color>
+    <color name="widget_white">#FFFFFFFF</color>
 </resources>

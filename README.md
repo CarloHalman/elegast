@@ -29,13 +29,13 @@ The first build downloads the speech engine library (about 58 MB) and checks its
 
 ## Features
 
-- Quick note: tap the widget or the big button to start, tap again to stop. No hold to record.
+- Quick note: tap the widget or the big button to start, tap again to stop. No hold to record. Two widgets: a 1 wide quick note toggle, and a 2 wide one that starts a note (the arrow picks the kind). A quick settings tile toggles a quick note.
 - Transcription on the phone with NVIDIA Parakeet TDT 0.6B v3 (English and Dutch among 25 languages). Each note is one language.
 - Live transcript: while you record, the words appear on the record screen about once a second, read by the same model. Words that may still change are shown lighter and slanted, and a switch in Settings (Live words) turns this off, so words show only after a pause. It is only a preview: the saved note is always read again from the recording.
 - Continuous speech is one paragraph, also across short pauses. A pause over 5 seconds starts a new paragraph. Each paragraph has its start time (and later its speaker) as a header.
 - Language: the speech model gives none, so a small offline check on the transcript picks English or Dutch, or nothing when unsure.
 - Tags: a tag has a label, an about text and aliases. Its label is also an alias. Aliases are unique over all tags, compared case insensitively with accents kept. A word resolves to the tag with that exact label, else to the tag holding it as an alias, else it makes a new tag. Typed, picked and spoken words all resolve the same way.
-- Tag step: starting a new quick note while it is open closes it without tags and records at once. When a quick note is stopped, a sheet offers a text box (words split on spaces and commas), the existing tags and a speak button. It closes and saves without tags after 5 seconds without a touch. After a widget stop the sheet shows over the home screen, hosted by the transparent activity.
+- Tag step: starting a new quick note while it is open closes it without tags and records at once. When a quick note is stopped, a sheet offers a text box (words split on spaces and commas), the existing tags and a speak button. It closes and saves without tags after 5 seconds without a touch. After a widget or tile stop it shows as a card in the middle of a dimmed home screen, hosted by the transparent activity.
 - Tag page (Settings, Tags): new tags, rename, about text, aliases, merging two tags and deleting a tag. Deleting asks first and takes the tag off its notes; the notes and their text stay.
 - Library: full text search, date range, mode and tag filter (a note matches any chosen tag). A failed transcription keeps the raw recording and the audio and can be retried. A note whose transcription stopped the app twice is marked failed, so it cannot block the queue.
 - Audio retention: Settings sets the largest total audio size (default 10 GB) and the longest age in whole months (default 6, at least 1), each can be switched off. A "keep no audio" switch deletes the audio of a note as soon as it is transcribed. After every note and once a day the oldest audio is deleted until both hold. Age counts in recording order and never past the newest note, so a phone clock set wrong does not make fresh audio old. Only audio goes: the note, text and tags stay, and the note says its audio is gone. A note that still waits for transcription, failed or has no text keeps its audio. The page shows how much audio is kept, and how much of the size limit that is.
@@ -53,7 +53,7 @@ It does not do meeting mode with speakers yet. The data already has the mode and
 ## Layout
 
 - `core`: the library with recording, transcription, storage, search, export and model handling. Its public API is the `Elegast` interface.
-- `app`: the screens and the widget. It only uses the `core` API.
+- `app`: the screens, the widgets and the tile. It only uses the `core` API.
 - `docker`: the image `test.sh` runs the unit tests in when the machine has no JDK or Android SDK. It is a top level folder so the image build context stays small.
 - `docs`: longer notes that this README links to.
 

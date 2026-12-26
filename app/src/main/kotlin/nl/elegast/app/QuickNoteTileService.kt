@@ -1,0 +1,74 @@
+package nl.elegast.app
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import nl.elegast.core.Elegast
+import nl.elegast.core.NoteMode
+import nl.elegast.core.RecordingState
+
+/**
+ * The quick settings tile: a toggle for a quick note. It shows the sprig and "Quick note", with the hint "Tap to record" or
+ * "Recording, tap to stop"; the tile colours come from the system.
+ *
+ * A tap that starts a note always opens the transparent [QuickNoteActivity]: a microphone service may only be started from
+ * a visible screen, and the activity also asks for the microphone permission. A tap that stops a quick note stops it
+ * right here, as the notification button does. A note that asks for tags opens the activity, which hosts the tag card.
+ */
+class QuickNoteTileService : TileService() {
+    override fun onStartListening() = refreshTile(this, qsTile, Elegast.get(this).recordingState.value)
+
+    override fun onClick() {
+        val elegast = Elegast.get(this)
+        val state = elegast.recordingState.value
+        when (tileTap(state)) {
+            TileTap.STOP_HERE -> {
+                elegast.stop()
+                refreshTile(this, qsTile, RecordingState.Idle)
+            }
+            TileTap.OPEN_SCREEN -> if (isLocked) unlockAndRun { openScreen(state) } else openScreen(state)
+        }
+    }
+
+    private fun openScreen(state: RecordingState) {
+        val intent = Intent(this, QuickNoteActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, state != RecordingState.Idle)
+            .putExtra(QuickNoteActivity.EXTRA_MODE, NoteMode.QUICK.id)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    companion object {
+        /** Asks the system to show the tile again, for when the recording state changed. */
+        fun refresh(context: Context) {
+            requestListeningState(context, ComponentName(context, QuickNoteTileService::class.java))
+        }
+    }
+}
+
+internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
+
+/** A running quick note stops without a screen. Everything else opens the transparent screen: to start, to ask for the microphone, or to tag a note. */
+internal fun tileTap(state: RecordingState): TileTap =
+    if (state is RecordingState.Recording && !state.mode.asksForTags) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
+
+internal fun refreshTile(context: Context, tile: Tile?, state: RecordingState) {
+    tile ?: return
+    val running = state != RecordingState.Idle
+    tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    tile.label = context.getString(R.string.tile_label)
+    tile.subtitle = context.getString(if (running) R.string.tile_recording else R.string.tile_idle)
+    // A stop square for a running note, so the state does not rest on the tile colour alone.
+    tile.icon = Icon.createWithResource(context, if (running) R.drawable.ic_widget_stop_white else R.drawable.ic_tile_sprig)
+    tile.updateTile()
+}

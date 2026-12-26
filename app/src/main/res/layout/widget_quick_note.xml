@@ -1,26 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The 1 wide widget: a round record button and a label on a blue seal. It turns orange and shows a stop square while recording. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background_idle"
-    android:gravity="center"
-    android:orientation="horizontal"
-    android:padding="12dp">
+    android:background="@drawable/widget_bg_blue"
+    android:padding="6dp">
 
     <ImageView
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:id="@+id/widget_watermark"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="end|top"
+        android:layout_marginTop="-24dp"
+        android:layout_marginEnd="-26dp"
+        android:alpha="0.16"
         android:contentDescription="@null"
-        android:src="@drawable/ic_notification_white" />
+        android:src="@drawable/ic_sprig_mono" />
 
-    <TextView
-        android:id="@+id/widget_label"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:text="@string/widget_idle"
-        android:textColor="#FFFFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
-</LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/widget_button"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/widget_button_white">
+
+            <ImageView
+                android:id="@+id/widget_button_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_mic" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/widget_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/widget_quick_label"
+            android:textColor="@color/widget_white"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Chronometer
+            android:id="@+id/widget_timer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/widget_white"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>
