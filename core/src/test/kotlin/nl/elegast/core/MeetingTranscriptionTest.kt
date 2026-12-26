@@ -124,6 +124,40 @@ class MeetingTranscriptionTest {
     }
 
     @Test
+    fun aMeetingThatWasCutOffBeforeSkipsTheSpeakersSoItsWordsAlwaysArrive() = runBlocking {
+        // The speaker detection killed the process once: the note was queued again with its attempt counted.
+        val note = meeting("m1").also { f.dao.notes["m1"] = it.copy(attempts = 1) }
+        val fake = FakeDiarizer(twoSpeakers)
+
+        run(f.dao.note("m1"), fake)
+
+        assertEquals(0, fake.calls)
+        val saved = f.dao.note("m1")
+        assertEquals("done", saved.status)
+        assertEquals(listOf("Shall we start? Yes please."), f.dao.getSegments(note.id).map { it.text })
+        assertEquals(listOf<String?>(null), f.dao.getSegments("m1").map { it.speaker })
+        assertTrue(saved.error!!.contains("no speaker labels"))
+        assertTrue(saved.error.contains("cut off"))
+    }
+
+    @Test
+    fun aCrashInTheSpeakersCostsOneRestartAndTheWordsStillArrive() = runBlocking {
+        meeting("m1")
+        // The first run began and the process died in the speaker detection: the attempt stays counted.
+        f.dao.startTranscribing("m1")
+        val restarted = f.restartWith(f.dao.copy())
+        restarted.pipeline.recover(null)
+        assertEquals("pending", restarted.status("m1"))
+        val fake = FakeDiarizer(twoSpeakers)
+
+        restarted.pipeline.transcribe(restarted.dao.note("m1"), keepNoAudio = false, speakers = stepOf(fake)) { talk }
+
+        assertEquals(0, fake.calls)
+        assertEquals("done", restarted.status("m1"))
+        assertEquals(listOf("Shall we start? Yes please."), restarted.dao.getSegments("m1").map { it.text })
+    }
+
+    @Test
     fun aQuickNoteAndANoteNeverAskForSpeakers() = runBlocking {
         val fake = FakeDiarizer(twoSpeakers)
         f.row("q1", NoteStatus.PENDING, pcm = f.pcm("q1"))

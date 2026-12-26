@@ -244,7 +244,8 @@ internal class NotePipeline(
      *
      * A meeting also gets [speakers] before it is read: the turns of each speaker, which only decide the speaker and the
      * start of each paragraph, never the words. When the speakers cannot be told apart the note is saved without labels
-     * and its error says why: the text is never held back for it.
+     * and its error says why: the text is never held back for it. A meeting that was cut off before (see
+     * [NoteEntity.attempts]) skips the speakers, so a crash in them cannot stop its words twice.
      */
     suspend fun transcribe(
         note: NoteEntity,
@@ -262,7 +263,13 @@ internal class NotePipeline(
             if (note.durationMs == 0L) dao.setDuration(note.id, AudioFiles.durationMs(withContext(Dispatchers.IO) { source.length() } / 2))
             // The speakers come first, so the speaker models are let go before the speech model is loaded.
             // A note whose text was edited by hand keeps its text whatever a new reading finds, so it is not told apart again.
-            val labelled = if (note.mode == NoteMode.MEETING.id && !note.textEdited) tellSpeakersApart(source, speakers) else SpeakerOutcome(emptyList(), null)
+            // A meeting whose earlier reading was cut off skips them: the speaker detection may be what stopped the app, and
+            // the words of a meeting matter more than its labels, so a retry must not hit the same crash again.
+            val labelled = when {
+                note.mode != NoteMode.MEETING.id || note.textEdited -> SpeakerOutcome(emptyList(), null)
+                note.attempts > 0 -> SpeakerOutcome(emptyList(), "$NO_LABELS: the speakers were skipped because an earlier reading was cut off")
+                else -> tellSpeakersApart(source, speakers)
+            }
             val result = read(source)
             val spoken = SpeakerMerge.paragraphs(result.words, labelled.turns)
             val paragraphs = spoken.map { it.paragraph }
