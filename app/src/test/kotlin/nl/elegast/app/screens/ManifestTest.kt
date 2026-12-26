@@ -20,7 +20,6 @@ class ManifestTest {
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_MICROPHONE",
             "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-            "android.permission.POST_NOTIFICATIONS",
             "android.permission.INTERNET",
             // Added by androidx.core for the receivers it registers itself.
             app.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",

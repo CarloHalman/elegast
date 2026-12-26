@@ -64,10 +64,10 @@ fun ComposeContentTestRule.setScreenWithStore(store: AppearanceStore, content: @
     }
 }
 
-/** The microphone and notification permissions are given, so the record button starts a note at once. */
+/** The microphone permission is given, so the record button starts a note at once. The app asks for no other permission. */
 fun grantRecordPermissions() {
     val app = ApplicationProvider.getApplicationContext<Application>()
-    shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+    shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
 }
 
 /** Sets the default record action, as the setting does. Without it a new install records a quick note. */

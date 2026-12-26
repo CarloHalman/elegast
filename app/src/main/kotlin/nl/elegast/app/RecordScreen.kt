@@ -3,7 +3,6 @@ package nl.elegast.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -118,21 +117,19 @@ private fun startProblem(result: StartResult): Int? = when (result) {
     else -> null
 }
 
-/** The permissions a note still lacks: the microphone, and from Android 13 on the notifications. */
-fun missingRecordPermissions(sdk: Int, granted: (String) -> Boolean): List<String> =
-    listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { sdk >= 33 }).filterNot(granted)
+/** True while the microphone permission is missing. It is the only permission a note asks for at run time. */
+fun microphoneMissing(granted: (String) -> Boolean): Boolean = !granted(Manifest.permission.RECORD_AUDIO)
 
 /**
- * Starts or stops a note of [mode]. It asks for the missing permissions in one request, as Android drops a second request
- * made while the first is shown. Without the microphone the note starts once it is granted. Stopping opens the tag step,
- * except for a quick note.
+ * Starts or stops a note of [mode]. Without the microphone permission it asks for it, and the note starts once it is
+ * granted. Stopping opens the tag step, except for a quick note.
  * A second tap right after the first does nothing, and then the toggle gives false.
  */
 @Composable
 fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boolean) -> Boolean {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) startNote(context, elegast, mode)
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startNote(context, elegast, mode)
     }
     val guard = remember { TapGuard() }
     return remember(elegast, mode) {
@@ -141,11 +138,8 @@ fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boo
             if (recording) {
                 elegast.stop(withTagStep = true)
             } else {
-                val missing = missingRecordPermissions(Build.VERSION.SDK_INT) {
-                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-                }
-                if (missing.isNotEmpty()) ask.launch(missing.toTypedArray())
-                if (Manifest.permission.RECORD_AUDIO !in missing) startNote(context, elegast, mode)
+                val missing = microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+                if (missing) ask.launch(Manifest.permission.RECORD_AUDIO) else startNote(context, elegast, mode)
             }
             true
         }

@@ -3,7 +3,6 @@ package nl.elegast.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -80,10 +79,10 @@ class MainActivity : ComponentActivity() {
     /** The kind of note that waits for the permission answer. */
     private var askingMode: NoteMode? = null
 
-    private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val mode = askingMode ?: return@registerForActivityResult
         askingMode = null
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) startNote(this, elegast, mode)
+        if (granted) startNote(this, elegast, mode)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,16 +154,14 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /** Starts a note of [mode], after asking for the permissions it still lacks in one request. */
+    /** Starts a note of [mode], after asking for the microphone permission when it is still missing. */
     private fun startAsked(mode: NoteMode) {
-        val missing = missingRecordPermissions(Build.VERSION.SDK_INT) {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) {
+        if (microphoneMissing { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }) {
             askingMode = mode
-            askPermissions.launch(missing.toTypedArray())
+            askPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            startNote(this, elegast, mode)
         }
-        if (Manifest.permission.RECORD_AUDIO !in missing) startNote(this, elegast, mode)
     }
 
     companion object {

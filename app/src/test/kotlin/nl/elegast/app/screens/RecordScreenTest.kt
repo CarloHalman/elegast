@@ -281,13 +281,22 @@ class RecordScreenTest {
         assertEquals("Recording could not start", ShadowToast.getTextOfLatestToast())
     }
 
-    @Test fun withoutThePermissionsNoNoteStartsUntilTheyAreGiven() {
+    @Test fun withoutTheMicrophoneNoNoteStartsUntilItIsGiven() {
         org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>())
-            .denyPermissions(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
+            .denyPermissions(android.Manifest.permission.RECORD_AUDIO)
         show()
         record()
         rule.waitForIdle()
         assertTrue(fake.startCalls.isEmpty())
+    }
+
+    @Test fun aNoteStartsAtOnceWithoutTheNotificationPermission() {
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>())
+            .denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        record()
+        rule.waitForIdle()
+        assertEquals(1, fake.startCalls.size)
     }
 
     @Test fun theMeetingEntryOfTheMenuIsEnabled() {

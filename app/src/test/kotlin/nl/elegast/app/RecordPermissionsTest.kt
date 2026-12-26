@@ -2,26 +2,28 @@ package nl.elegast.app
 
 import android.Manifest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordPermissionsTest {
     private val mic = Manifest.permission.RECORD_AUDIO
-    private val notifications = Manifest.permission.POST_NOTIFICATIONS
 
     @Test
-    fun aFreshInstallAsksForBothInOneRequest() {
-        assertEquals(listOf(mic, notifications), missingRecordPermissions(36) { false })
+    fun theMicrophoneIsAskedForWhileItIsMissing() {
+        assertTrue(microphoneMissing { false })
     }
 
     @Test
-    fun onlyTheMissingOnesAreAsked() {
-        assertEquals(listOf(notifications), missingRecordPermissions(36) { it == mic })
-        assertEquals(listOf(mic), missingRecordPermissions(36) { it == notifications })
-        assertEquals(emptyList<String>(), missingRecordPermissions(36) { true })
+    fun nothingIsAskedForOnceTheMicrophoneIsGiven() {
+        assertFalse(microphoneMissing { it == mic })
     }
 
     @Test
-    fun beforeAndroid13NotificationsNeedNoPermission() {
-        assertEquals(listOf(mic), missingRecordPermissions(32) { false })
+    fun onlyTheMicrophoneIsLookedAt() {
+        // A note needs no notification permission: it must not wait for one, not even by looking at it.
+        val looked = mutableListOf<String>()
+        microphoneMissing { looked += it; true }
+        assertEquals(listOf(mic), looked)
     }
 }
