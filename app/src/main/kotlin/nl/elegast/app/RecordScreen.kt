@@ -154,7 +154,7 @@ fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boo
  * While a note waits for its tags the tag step takes the place of the middle part and the button stays where it is.
  */
 @Composable
-fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit) {
+fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit, onOpenNote: (String) -> Unit = {}) {
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val modes = rememberRecordModes(elegast)
@@ -168,13 +168,44 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
             androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, mode, modes::toggle, modes::pick) }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
                     IconBtn(Icons.Sliders, "Settings", onSettings)
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
                 RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)
                 LibraryShelf(onLibrary)
+            }
+        }
+    }
+}
+
+/**
+ * A link to the note made last or opened last, at the left of the top bar. It stays after the transcript has faded. Without a
+ * note it is empty, and the bar keeps its height either way.
+ */
+@Composable
+private fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: Modifier) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val notes by remember(elegast) { elegast.notes() }.collectAsStateWithLifecycle(emptyList())
+    val context = LocalContext.current
+    val opened = remember(context) { LastNoteStore(context) }
+    val note = lastNote(notes, opened.openedId, opened.openedAtMillis)
+    Box(modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
+        if (note != null) {
+            Row(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(m.partShape)
+                    .clickable(role = Role.Button, onClickLabel = "Open the last note") { onOpen(note.id) }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Last note: " + note.title.ifBlank { "Untitled" }, color = p.accentText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.ChevronRight, null, tint = p.accentText, modifier = Modifier.size(18.dp))
             }
         }
     }

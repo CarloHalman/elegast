@@ -30,6 +30,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.AppearanceStore
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
 private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) {
     val appearance by store.state.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val stack: SnapshotStateList<String> = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf(Route.RECORD) }
@@ -152,6 +154,12 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
     /** The key of the saved screen state of one back stack entry. */
     fun entryKey(index: Int) = "$index:${stack[index]}"
     fun go(route: String) { stack.add(route) }
+    // The record screen leads back to the note opened last.
+    val lastNotes = remember(context) { LastNoteStore(context) }
+    fun openNote(id: String) {
+        lastNotes.opened(id)
+        go(Route.NOTE + id)
+    }
     fun back() {
         if (stack.size > 1) {
             entryStates.removeState(entryKey(stack.lastIndex))
@@ -180,8 +188,8 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
         // Each entry keeps its saved state, such as the library search, while a screen above it is open.
         entryStates.SaveableStateProvider(entryKey(stack.lastIndex)) {
             when {
-                route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) })
-                route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = { go(Route.NOTE + it) }, onExport = { go(Route.EXPORT + it.orEmpty().joinToString(",")) })
+                route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) }, onOpenNote = ::openNote)
+                route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = ::openNote, onExport = { go(Route.EXPORT + it.orEmpty().joinToString(",")) })
                 route.startsWith(Route.NOTE) -> NoteScreen(elegast, route.removePrefix(Route.NOTE), onBack = ::back, onExport = { go(Route.EXPORT + it.joinToString(",")) })
                 route == Route.SETTINGS -> SettingsHome(
                     elegast, appearance, store,

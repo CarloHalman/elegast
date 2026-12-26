@@ -48,6 +48,7 @@ class RecordScreenTest {
     private val fake = FakeElegast()
     private var libraries = 0
     private var settings = 0
+    private val opened = mutableListOf<String>()
 
     @Before fun setUp() {
         grantRecordPermissions()
@@ -59,7 +60,7 @@ class RecordScreenTest {
     private fun defaultAction(mode: NoteMode) = setDefaultRecordAction(mode)
 
     private fun show() {
-        rule.setScreen { RecordScreen(fake, onLibrary = { libraries++ }, onSettings = { settings++ }) }
+        rule.setScreen { RecordScreen(fake, onLibrary = { libraries++ }, onSettings = { settings++ }, onOpenNote = { opened += it }) }
         rule.waitForIdle()
     }
 
@@ -76,6 +77,59 @@ class RecordScreenTest {
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
         rule.onNodeWithText("00:00").assertIsDisplayed()
         rule.onNodeWithText("The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.").assertIsDisplayed()
+    }
+
+    @Test fun noNoteMeansNoLinkToIt() {
+        show()
+        rule.onAllNodesWithText("Last note", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun theLastNoteMadeIsOneTapAway() {
+        fake.setNotes(
+            testNote("old", "Budget review", createdAtMillis = 1_000L),
+            testNote("new", "Call the plumber", createdAtMillis = 5_000L),
+        )
+        show()
+        rule.onNodeWithText("Last note: Call the plumber").performClick()
+        assertEquals(listOf("new"), opened)
+    }
+
+    @Test fun theLinkStaysWhenTheTranscriptHasFaded() {
+        fake.setNotes(testNote("new", "Call the plumber", createdAtMillis = 5_000L))
+        show()
+        fake.setLive("Remind me")
+        rule.waitForIdle()
+        rule.passTime(LineFade.HOLD_MS + LineFade.FADE_MS + 500)
+        rule.settle()
+        rule.onAllNodesWithText("Remind me").assertCountEquals(0)
+        rule.onNodeWithText("Last note: Call the plumber").assertIsDisplayed()
+    }
+
+    @Test fun aNoteOpenedAfterTheNewestIsTheLastNote() {
+        fake.setNotes(
+            testNote("old", "Budget review", createdAtMillis = 1_000L),
+            testNote("new", "Call the plumber", createdAtMillis = 5_000L),
+        )
+        LastNoteStore(ApplicationProvider.getApplicationContext<Application>()).opened("old")
+        show()
+        rule.onNodeWithText("Last note: Budget review").assertIsDisplayed()
+    }
+
+    @Test fun aNoteWithoutATitleIsCalledUntitled() {
+        fake.setNotes(testNote("new", "", createdAtMillis = 5_000L))
+        show()
+        rule.onNodeWithText("Last note: Untitled").assertIsDisplayed()
+    }
+
+    @Test fun theLinkDoesNotMoveTheRestOfTheScreen() {
+        show()
+        val before = rule.onNodeWithText("Library").getBoundsInRoot()
+        val wave = rule.onNodeWithTag("waveform").getBoundsInRoot()
+        fake.setNotes(testNote("new", "Call the plumber", createdAtMillis = 5_000L))
+        rule.waitForIdle()
+        rule.onNodeWithText("Last note: Call the plumber").assertIsDisplayed()
+        assertEquals(before, rule.onNodeWithText("Library").getBoundsInRoot())
+        assertEquals(wave, rule.onNodeWithTag("waveform").getBoundsInRoot())
     }
 
     @Test fun theLibraryIsAShelfAlongTheBottomEdgeUnderTheRecordButton() {
