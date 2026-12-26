@@ -277,6 +277,8 @@ data class NoteSummary(
     val audioRemoved: Boolean = false,
     /** Main labels of the tags. */
     val tags: List<String> = emptyList(),
+    /** The absolute path of the kept audio file, or null when there is none (not saved yet, or deleted, see [audioRemoved]). */
+    val audioPath: String? = null,
 )
 
 /**

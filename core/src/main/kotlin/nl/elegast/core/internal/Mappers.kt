@@ -24,6 +24,7 @@ internal fun NoteEntity.toSummary(tags: List<String>?) = NoteSummary(
     error = error,
     audioRemoved = audioRemoved,
     tags = tags.orEmpty(),
+    audioPath = audioPath,
 )
 
 internal fun NoteEntity.toNote(segments: List<SegmentEntity>, tags: List<String>?) = Note(

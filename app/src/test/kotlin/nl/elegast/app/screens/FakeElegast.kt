@@ -329,8 +329,9 @@ fun testNote(
     durationMs: Long = 12_000,
     error: String? = null,
     audioRemoved: Boolean = false,
+    audioPath: String? = null,
 ): Note = Note(
-    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags),
+    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath),
     if (text.isEmpty()) emptyList() else listOf(Segment(0, 0, durationMs, null, text)),
 )
 

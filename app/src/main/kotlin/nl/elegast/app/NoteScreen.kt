@@ -127,6 +127,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             )
         }
         if (addTags) AddTags(elegast, id, onDone = { addTags = false })
+        summary.audioPath?.takeIf { !summary.audioRemoved }?.let { NoteAudioBar(it, Modifier.padding(horizontal = m.d(16)).padding(bottom = m.d(10))) }
         summary.error?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2) }
         if (current.segments.isEmpty()) {
             Text(

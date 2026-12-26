@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -185,5 +186,29 @@ class NoteScreenTest {
         rule.onNodeWithContentDescription("More actions").performClick()
         rule.onNodeWithText("Export").assertIsDisplayed()
         rule.onNodeWithText("Delete").assertIsDisplayed()
+    }
+
+    @Test fun anAudioBarShowsOnlyWhenTheAudioIsKept() {
+        fake.setNotes(
+            testNote("kept", "Kept", audioPath = "/data/none/kept.ogg"),
+            testNote("none", "None"),
+            testNote("gone", "Gone", audioRemoved = true),
+        )
+        show("kept")
+        rule.onNodeWithContentDescription("Play audio").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play audio").assertIsNotEnabled()
+    }
+
+    @Test fun noAudioBarWithoutAudio() {
+        fake.setNotes(testNote("none", "None"), testNote("gone", "Gone", audioRemoved = true))
+        show("none")
+        rule.onAllNodesWithContentDescription("Play audio").assertCountEquals(0)
+    }
+
+    @Test fun noAudioBarWhenTheAudioWasDeleted() {
+        fake.setNotes(testNote("gone", "Gone", audioRemoved = true, audioPath = "/data/none/gone.ogg"))
+        show("gone")
+        rule.onAllNodesWithContentDescription("Play audio").assertCountEquals(0)
+        rule.onNodeWithText("audio deleted").assertIsDisplayed()
     }
 }
