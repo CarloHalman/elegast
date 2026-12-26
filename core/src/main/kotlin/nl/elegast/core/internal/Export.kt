@@ -1,5 +1,6 @@
 package nl.elegast.core.internal
 
+import java.io.File
 import java.text.Normalizer
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -56,6 +57,10 @@ internal object Export {
         }
     }
 
+    /** The name of the audio file of a note in an export: the name of its markdown file with the extension of the audio file. */
+    fun audioName(markdownName: String, audio: File): String =
+        markdownName.removeSuffix(".md") + "." + audio.extension.lowercase().ifEmpty { "audio" }
+
     fun clock(ms: Long, withHours: Boolean): String {
         val total = ms / 1000
         val seconds = total % 60
@@ -79,7 +84,8 @@ internal object Export {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
     }
 
-    fun markdown(note: Note): String {
+    /** The markdown of [note]. [audioFile] is the name of its audio file in the same export, null when there is none. */
+    fun markdown(note: Note, audioFile: String? = null): String {
         val summary = note.summary
         val speakers = note.segments.mapNotNull { it.speaker }.distinct()
         val withHours = summary.durationMs >= 3_600_000L
@@ -91,6 +97,7 @@ internal object Export {
         out.append("status: ").append(yamlScalar(summary.status.id)).append('\n')
         out.append("language: ").append(yamlScalar(summary.language)).append('\n')
         out.append("duration_seconds: ").append(seconds(summary.durationMs)).append('\n')
+        audioFile?.let { out.append("audio: ").append(yamlScalar(it)).append('\n') }
         yamlList(out, "speakers", speakers)
         yamlList(out, "tags", summary.tags)
         out.append("---\n")
@@ -145,9 +152,12 @@ internal object Export {
             "\"speaker\":${jsonNullable(segment.speaker)}," +
             "\"text\":${jsonString(segment.text)}}"
 
-    /** One JSON file for machines: every exported note with its paragraphs as segments and the name of its markdown file. */
-    fun json(notes: List<Note>, fileNames: List<String>, exportedAtMillis: Long): String {
-        require(notes.size == fileNames.size)
+    /**
+     * One JSON file for machines: every exported note with its paragraphs as segments, the name of its markdown file and
+     * the name of its audio file. A name is null when that file is not in the export.
+     */
+    fun json(notes: List<Note>, fileNames: List<String?>, exportedAtMillis: Long, audioNames: List<String?> = notes.map { null }): String {
+        require(notes.size == fileNames.size && notes.size == audioNames.size)
         val out = StringBuilder()
         out.append("{\n  \"format\": \"elegast-export\",\n  \"version\": 2,\n")
         out.append("  \"exported\": ").append(jsonString(isoWithOffset(exportedAtMillis, 0))).append(",\n")
@@ -156,7 +166,8 @@ internal object Export {
             val s = note.summary
             out.append(if (i == 0) "\n" else ",\n")
             out.append("    {\"id\":").append(jsonString(s.id))
-            out.append(",\"file\":").append(jsonString(fileNames[i]))
+            out.append(",\"file\":").append(jsonNullable(fileNames[i]))
+            out.append(",\"audio\":").append(jsonNullable(audioNames[i]))
             out.append(",\"created\":").append(jsonString(isoWithOffset(s.createdAtMillis, s.utcOffsetSeconds)))
             out.append(",\"mode\":").append(jsonString(s.mode.id))
             out.append(",\"status\":").append(jsonString(s.status.id))

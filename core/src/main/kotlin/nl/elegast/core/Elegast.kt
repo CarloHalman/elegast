@@ -50,11 +50,17 @@ interface Elegast {
     fun delete(ids: List<String>)
 
     /**
-     * Writes the notes with these ids, or every note when [ids] is null, into the app cache as one file that can be handed
-     * to the system share sheet: a markdown file for one note, a zip of markdown files and a JSON index for more. The file
-     * is readable through [ShareExport.uri] until the next call.
+     * Writes the notes of [selection] into the app cache as one file that can be handed to the system share sheet. The
+     * [options] say what goes in: markdown, audio or both. Without audio, one note gives a markdown file and more give a
+     * zip of markdown files and a JSON index. With audio the result is a zip: the audio files stand next to the markdown
+     * files, and the front matter and the JSON name each audio file. A note whose audio was deleted has none in the zip,
+     * and [ShareExport.errors] says so. The file is readable through [ShareExport.uri] until the next call.
      */
-    suspend fun exportForShare(ids: List<String>?): ShareExport
+    suspend fun export(selection: ExportSelection, options: ExportOptions = ExportOptions()): ShareExport
+
+    /** Exports the notes with these ids, or every note when [ids] is null, as markdown. See [export]. */
+    suspend fun exportForShare(ids: List<String>?): ShareExport =
+        export(if (ids == null) ExportSelection.Everything else ExportSelection.Notes(ids))
 
     /** Downloads the transcription model from [Settings.modelUrl]. */
     fun downloadModel()
@@ -229,6 +235,24 @@ data class Segment(
 data class Note(
     val summary: NoteSummary,
     val segments: List<Segment>,
+)
+
+/** Which notes an export takes. */
+sealed interface ExportSelection {
+    /** The notes with these ids. One id exports one note. */
+    data class Notes(val ids: List<String>) : ExportSelection
+
+    /** The notes the list would show for this [query] and [filter]: a date range, tags, a mode and a language. */
+    data class Matching(val filter: NoteFilter, val query: String = "") : ExportSelection
+
+    data object Everything : ExportSelection
+}
+
+/** What an export contains. At least one of the two must be on. */
+data class ExportOptions(
+    val markdown: Boolean = true,
+    /** The audio files that are still kept. A note whose audio was deleted has none. */
+    val audio: Boolean = false,
 )
 
 /**

@@ -12,11 +12,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
+import nl.elegast.core.ExportOptions
+import nl.elegast.core.ExportSelection
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
@@ -146,10 +149,21 @@ internal class Engine private constructor(private val context: Context) : Elegas
         }
     }
 
-    override suspend fun exportForShare(ids: List<String>?): ShareExport {
-        val entities = if (ids == null) dao.getAllNotes() else dao.getNotes(ids)
+    override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport {
+        val entities = when (selection) {
+            ExportSelection.Everything -> dao.getAllNotes()
+            is ExportSelection.Notes -> dao.getNotes(selection.ids)
+            is ExportSelection.Matching -> {
+                val built = SearchQuery.notes(selection.query, selection.filter)
+                dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).first()
+            }
+        }
         val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.byNote()
-        return shareExporter.export(entities.map { it.toNote(dao.getSegments(it.id), labels[it.id]) })
+        val items = entities.map { entity ->
+            val audio = if (options.audio) entity.audioPath?.let(::File)?.takeIf { it.isFile } else null
+            ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio)
+        }
+        return shareExporter.export(items, options)
     }
 
     // Tags

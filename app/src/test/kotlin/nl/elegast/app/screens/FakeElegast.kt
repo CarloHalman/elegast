@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import nl.elegast.core.Elegast
+import nl.elegast.core.ExportOptions
+import nl.elegast.core.ExportSelection
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
@@ -75,6 +77,7 @@ class FakeElegast : Elegast {
     val retried = mutableListOf<String>()
     val deleted = mutableListOf<List<String>>()
     val exports = mutableListOf<List<String>?>()
+    val exportCalls = mutableListOf<Pair<ExportSelection, ExportOptions>>()
     var exportResult = ShareExport(null, "text/markdown", "note.md", listOf("Nothing to export"))
     val modelCalls = mutableListOf<String>()
     val modelUrls = mutableListOf<String>()
@@ -165,8 +168,9 @@ class FakeElegast : Elegast {
         _notes.value = _notes.value.filter { it.summary.id !in ids }
     }
 
-    override suspend fun exportForShare(ids: List<String>?): ShareExport {
-        exports += ids
+    override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport {
+        exportCalls += selection to options
+        exports += (selection as? ExportSelection.Notes)?.ids
         return exportResult
     }
 

@@ -4,18 +4,30 @@ import android.content.Context
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.time.format.DateTimeFormatter
 import java.util.TimeZone
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import nl.elegast.core.ExportOptions
 import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.ShareExport
 
-/** One file that is ready to share: its name, type and content, and what the user should know about it. */
-internal class ShareFile(val name: String, val mimeType: String, val bytes: ByteArray, val problems: List<String> = emptyList())
+/** A note to export and its audio file, or null when the export has none for it. */
+internal class ExportItem(val note: Note, val audio: File? = null)
+
+/**
+ * One file that is ready to share: its name, type and what the user should know about it. [write] gives the content,
+ * to a stream, as audio can be large.
+ */
+internal class ShareFile(val name: String, val mimeType: String, val problems: List<String> = emptyList(), val write: (OutputStream) -> Unit) {
+    /** The whole content in memory. For small files and tests. */
+    val bytes: ByteArray get() = ByteArrayOutputStream().also(write).toByteArray()
+}
 
 /** Builds the content for the system share sheet. */
 internal object ShareBundle {
@@ -25,31 +37,56 @@ internal object ShareBundle {
     fun zipName(exportedAtMillis: Long, offsetSeconds: Int): String = "voice-notes-${Export.local(exportedAtMillis, offsetSeconds).format(zipDate)}.zip"
 
     /**
-     * A markdown file for one note, a zip with every markdown file and a JSON index for more. Null for no notes. A note
-     * without a finished transcript is exported without text: its file says so with its status and a line in the body,
-     * and the problems of the export say so too.
+     * Why there is nothing to build for [items] and [options], or null when there is something. A message for the user.
      */
-    fun build(notes: List<Note>, exportedAtMillis: Long, offsetSeconds: Int): ShareFile? {
-        if (notes.isEmpty()) return null
-        val problems = listOfNotNull(untranscribed(notes.count { it.summary.status != NoteStatus.DONE }))
-        if (notes.size == 1) {
+    fun nothingToExport(items: List<ExportItem>, options: ExportOptions): String? = when {
+        items.isEmpty() -> "There are no notes to export"
+        !options.markdown && !options.audio -> "Choose markdown, audio or both"
+        !options.markdown && items.none { it.audio != null } -> "None of these notes has an audio file left"
+        else -> null
+    }
+
+    /**
+     * Markdown only: a markdown file for one note, a zip with every markdown file and a JSON index for more. With audio
+     * the result is always a zip with the audio files next to the markdown files. Null when [nothingToExport] says so.
+     * A note without a finished transcript is exported with its status and a line in the body, and the problems of the
+     * file say so too. Audio is taken from [ExportItem.audio], so the caller gives it only when [ExportOptions.audio] is on.
+     */
+    fun build(items: List<ExportItem>, options: ExportOptions, exportedAtMillis: Long, offsetSeconds: Int): ShareFile? {
+        if (nothingToExport(items, options) != null) return null
+        val notes = items.map { it.note }
+        val problems = listOfNotNull(
+            untranscribed(notes.count { it.summary.status != NoteStatus.DONE }),
+            missingAudio(if (options.audio) items.count { it.audio == null } else 0),
+        )
+        val withAudio = items.any { it.audio != null }
+        if (notes.size == 1 && options.markdown && !withAudio) {
             val note = notes.single()
-            return ShareFile(Export.fileName(note), "text/markdown", Export.markdown(note).toByteArray(Charsets.UTF_8), problems)
+            return ShareFile(Export.fileName(note), "text/markdown", problems) { it.write(Export.markdown(note).toByteArray(Charsets.UTF_8)) }
         }
         val names = Export.fileNames(notes)
-        val buffer = ByteArrayOutputStream()
-        ZipOutputStream(buffer).use { zip ->
-            fun add(name: String, text: String) {
-                val entry = ZipEntry(name)
-                entry.time = exportedAtMillis
-                zip.putNextEntry(entry)
-                zip.write(text.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
+        val audioNames = items.mapIndexed { i, item -> item.audio?.let { Export.audioName(names[i], it) } }
+        return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", problems) { out ->
+            ZipOutputStream(out).use { zip ->
+                fun add(name: String, level: Int, content: (OutputStream) -> Unit) {
+                    val entry = ZipEntry(name)
+                    entry.time = exportedAtMillis
+                    zip.setLevel(level)
+                    zip.putNextEntry(entry)
+                    content(zip)
+                    zip.closeEntry()
+                }
+                if (options.markdown) {
+                    notes.forEachIndexed { i, note -> add(names[i], Deflater.DEFAULT_COMPRESSION) { it.write(Export.markdown(note, audioNames[i]).toByteArray(Charsets.UTF_8)) } }
+                }
+                // Audio is compressed already: it is stored as it is.
+                items.forEachIndexed { i, item -> item.audio?.let { file -> add(audioNames[i]!!, Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } } }
+                val fileNames = names.map { if (options.markdown) it else null }
+                add(Export.jsonFileName(exportedAtMillis, offsetSeconds), Deflater.DEFAULT_COMPRESSION) {
+                    it.write(Export.json(notes, fileNames, exportedAtMillis, audioNames).toByteArray(Charsets.UTF_8))
+                }
             }
-            notes.forEachIndexed { i, note -> add(names[i], Export.markdown(note)) }
-            add(Export.jsonFileName(exportedAtMillis, offsetSeconds), Export.json(notes, names, exportedAtMillis))
         }
-        return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", buffer.toByteArray(), problems)
     }
 
     private fun untranscribed(count: Int): String? = when (count) {
@@ -57,23 +94,31 @@ internal object ShareBundle {
         1 -> "1 note is not transcribed yet: the export marks it and has no text for it"
         else -> "$count notes are not transcribed yet: the export marks them and has no text for them"
     }
+
+    private fun missingAudio(count: Int): String? = when (count) {
+        0 -> null
+        1 -> "1 note has no audio file left, so it has none in the export"
+        else -> "$count notes have no audio file left, so they have none in the export"
+    }
 }
 
 /** Writes the share file into the app cache and gives out a content URI for it. Only the newest file is kept. */
 internal class ShareExporter(private val context: Context) {
-    suspend fun export(notes: List<Note>): ShareExport = withContext(Dispatchers.IO) {
+    suspend fun export(items: List<ExportItem>, options: ExportOptions): ShareExport = withContext(Dispatchers.IO) {
+        ShareBundle.nothingToExport(items, options)?.let { return@withContext ShareExport(null, "text/markdown", "", listOf(it)) }
         val now = System.currentTimeMillis()
-        val file = ShareBundle.build(notes, now, TimeZone.getDefault().getOffset(now) / 1000)
+        val file = ShareBundle.build(items, options, now, TimeZone.getDefault().getOffset(now) / 1000)
             ?: return@withContext ShareExport(null, "text/markdown", "", listOf("There are no notes to export"))
         try {
             val folder = File(context.cacheDir, FOLDER)
             folder.deleteRecursively()
             folder.mkdirs()
             val target = File(folder, file.name)
-            target.writeBytes(file.bytes)
+            target.outputStream().buffered().use(file.write)
             val uri = FileProvider.getUriForFile(context, authority(context), target)
             ShareExport(uri.toString(), file.mimeType, file.name, file.problems)
         } catch (e: Exception) {
+            File(context.cacheDir, FOLDER).deleteRecursively()
             ShareExport(null, file.mimeType, file.name, listOf(e.message ?: e.javaClass.simpleName))
         }
     }

@@ -220,4 +220,20 @@ class ExportTest {
         assertEquals("notes-2026-12-25_1307.json", Export.jsonFileName(created, 0))
         assertEquals("notes-2026-12-25_1309.json", Export.jsonFileName(created + 120_000, 0))
     }
+
+    @Test
+    fun theAudioFileIsNamedInTheFrontMatterAndTheJson() {
+        val withAudio = Export.markdown(note(), "a.ogg")
+        assertTrue(withAudio.contains("duration_seconds: 63.4\naudio: a.ogg\nspeakers: []\n"))
+        assertTrue(!Export.markdown(note()).contains("audio:"))
+        val json = Export.json(listOf(note(), note()), listOf("a.md", null), created, listOf("a.ogg", null))
+        assertTrue(json.contains("\"file\":\"a.md\",\"audio\":\"a.ogg\""))
+        assertTrue(json.contains("\"file\":null,\"audio\":null"))
+    }
+
+    @Test
+    fun theAudioNameFollowsTheMarkdownNameWithTheAudioExtension() {
+        assertEquals("a-2.ogg", Export.audioName("a-2.md", java.io.File("/x/y/zz.OGG")))
+        assertEquals("a.audio", Export.audioName("a.md", java.io.File("/x/y/zz")))
+    }
 }
