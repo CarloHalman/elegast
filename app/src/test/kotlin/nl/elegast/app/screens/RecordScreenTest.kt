@@ -78,6 +78,24 @@ class RecordScreenTest {
         rule.onNodeWithText("The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.").assertIsDisplayed()
     }
 
+    @Test fun theLibraryIsAShelfAlongTheBottomEdgeUnderTheRecordButton() {
+        show()
+        val root = rule.onRoot().getBoundsInRoot()
+        val shelf = rule.onNodeWithTag("library-shelf").getBoundsInRoot()
+        near(root.width, shelf.width)
+        near(0.dp, shelf.left)
+        near(root.bottom, shelf.bottom)
+        near(56.dp, shelf.height)
+        val button = rule.onNodeWithText("Note").getBoundsInRoot()
+        assertTrue("the record button is above the shelf", button.bottom <= shelf.top - 16.dp + 1.dp)
+    }
+
+    @Test fun theShelfOpensTheLibraryFromAnywhereOnTheBar() {
+        show()
+        rule.onNodeWithTag("library-shelf").performClick()
+        assertEquals(1, libraries)
+    }
+
     @Test fun theLibraryButtonSitsBelowTheRecordButton() {
         show()
         val record = rule.onNodeWithText("Note").getBoundsInRoot()

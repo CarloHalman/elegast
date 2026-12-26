@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -82,6 +81,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.HerbFog
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.IconBtn
@@ -167,37 +167,39 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
             // The note id keys the step, so every new note starts with an empty step.
             androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, mode, modes::toggle, modes::pick) }
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                     IconBtn(Icons.Sliders, "Settings", onSettings)
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
                 RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)
-                Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = LocalMetrics.current.d(22) + (LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
-                    LibraryButton(onLibrary, Modifier.recordWidth())
-                }
+                LibraryShelf(onLibrary)
             }
         }
     }
 }
 
+/**
+ * The library button as the shelf at the bottom of the screen: a bar over the full width and down to the bottom edge, with the
+ * navigation bar below it, drawn as part of the bottom section. The record button sits above it.
+ */
 @Composable
-private fun LibraryButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LibraryShelf(onClick: () -> Unit) {
     val p = LocalPalette.current
-    val m = LocalMetrics.current
-    Row(
-        modifier
-            .height(56.dp)
-            .clip(m.partShape)
-            .background(p.surface)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(Icons.Library, null, tint = p.text, modifier = Modifier.size(20.dp))
-        Text("Library", fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().background(p.surface).navigationBarsPadding().testTag("library-shelf")) {
+        Divider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(SHELF_HEIGHT - 1.dp)
+                .clickable(role = Role.Button, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Icon(Icons.Library, null, tint = p.text, modifier = Modifier.size(20.dp))
+            Text("Library", fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -301,6 +303,9 @@ private fun Modifier.recordWidth(): Modifier =
 /** The space left and right of the record button and the voice bar. */
 private val RECORD_SIDE_MARGIN = 24.dp
 
+/** The height of the library shelf, its top line included. */
+private val SHELF_HEIGHT = 56.dp
+
 /** The space between the record button and what is below it. */
 private val RECORD_BOTTOM_MARGIN = 16.dp
 
@@ -363,10 +368,11 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
 }
 
 /**
- * The record button, 396 by 77 dp with 24 dp at the sides, as wide as the screen allows, and a tenth of the screen height higher than the bottom
- * edge. The big part starts a note of [mode], the default action of the settings, and stops it again. The arrow part opens
- * a menu with the other modes: a mode chosen there is passed to [onPick], which starts it. The button has the same size in
- * every state. A mode that is not built yet is listed but cannot be chosen.
+ * The record button, 396 by 77 dp with 24 dp at the sides, as wide as the screen allows. With [lifted] it is as high above the
+ * bottom edge as on the record screen, where the library shelf is below it. The big part starts a note of [mode], the default
+ * action of the settings, and stops it again. The arrow part opens a menu with the other modes: a mode chosen there is passed
+ * to [onPick], which starts it. The button has the same size in every state. A mode that is not built yet is listed but cannot
+ * be chosen.
  */
 @Composable
 fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean) -> Unit, onPick: (NoteMode) -> Unit, modifier: Modifier = Modifier, lifted: Boolean = true) {
@@ -377,8 +383,7 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
     val on = if (recording) p.onRec else p.onAccent
     val soft = min(m.button, 20.dp)
     var menu by remember { mutableStateOf(false) }
-    val lift = (LocalConfiguration.current.screenHeightDp * 0.10f).dp
-    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (lifted) m.d(22) + lift else RECORD_BOTTOM_MARGIN)) {
+    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (lifted) RECORD_BOTTOM_MARGIN + SHELF_HEIGHT else RECORD_BOTTOM_MARGIN)) {
         Row(Modifier.recordWidth().height(77.dp)) {
             Row(
                 Modifier
