@@ -2,7 +2,21 @@ package nl.elegast.app.screens
 
 import nl.elegast.app.*
 
+import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.core.app.ApplicationProvider
+import nl.elegast.core.NoteMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -23,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +59,7 @@ class RecordScreenTest {
     /** The big part of the record button, whatever its state says. */
     private fun record() {
         pauseBetweenTaps()
-        rule.onNode(hasText("Note") or hasText("Stop")).performClick()
+        rule.onNode(hasText("Note") or hasText("Quick note") or hasText("Stop")).performClick()
     }
 
     @Test fun idleScreenShowsTheButtonsAndTheMissingModelHint() {
@@ -262,6 +277,101 @@ class RecordScreenTest {
         rule.waitForIdle()
         assertEquals(listOf(true), fake.stopCalls)
         assertEquals(null, fake.tagPrompt.value)
-        rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+    }
+
+    private fun rememberMode(mode: NoteMode) = LastModeStore(ApplicationProvider.getApplicationContext<Application>()).write(mode)
+
+    @Test fun theMenuListsTheThreeModesAndTheLastUsedOneIsChecked() {
+        show()
+        rule.onNodeWithContentDescription("More note types").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Quick note").assertIsDisplayed().assertIsEnabled()
+        rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
+        rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
+        rule.onNodeWithText("Saves and closes").assertIsDisplayed()
+        rule.onNodeWithText("Asks for tags").assertIsDisplayed()
+        rule.onNodeWithText("Not available yet").assertIsDisplayed()
+        rule.onAllNodesWithContentDescription("Last used").assertCountEquals(1)
+        rule.menuItem("Note").assert(hasContentDescription("Last used"))
+        rule.menuItem("Quick note").assert(!hasContentDescription("Last used"))
+    }
+
+    @Test fun theBigPartStartsTheLastUsedMode() {
+        rememberMode(NoteMode.QUICK)
+        show()
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        record()
+        assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals("a quick note has no tag step", null, fake.tagPrompt.value)
+    }
+
+    @Test fun aModeChosenInTheMenuStartsAtOnceAndBecomesTheLastUsedOne() {
+        rememberMode(NoteMode.QUICK)
+        show()
+        rule.onNodeWithContentDescription("More note types").performClick()
+        rule.menuItem("Note").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
+        assertEquals(NoteMode.NOTE, LastModeStore(ApplicationProvider.getApplicationContext<Application>()).read())
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals("a note gets the tag step", "note-1", fake.tagPrompt.value)
+    }
+
+    @Test fun theMeetingEntryStartsNothing() {
+        show()
+        rule.onNodeWithContentDescription("More note types").performClick()
+        rule.menuItem("Meeting").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.startCalls.isEmpty())
+    }
+
+    @Test fun theMenuIsClosedWhileRecording() {
+        show()
+        record()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("More note types").assertIsNotEnabled()
+    }
+
+    private fun near(expected: Dp, actual: Dp) = assertEquals(expected.value, actual.value, 0.6f)
+
+    /** The record button as one box: the big part and the arrow part. */
+    private fun buttonWidth(): Dp = rule.onNodeWithText("Note").getBoundsInRoot().width + rule.onNodeWithContentDescription("More note types").getBoundsInRoot().width
+
+    @Test fun theButtonFillsTheScreenWidthMinusTheMargins() {
+        show()
+        near(rule.onRoot().getBoundsInRoot().width - 16.dp, buttonWidth())
+        near(77.dp, rule.onNodeWithText("Note").getBoundsInRoot().height)
+    }
+
+    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonIs396By77AndAboveTheBottom() {
+        show()
+        near(396.dp, buttonWidth())
+        near(8.dp, rule.onNodeWithText("Note").getBoundsInRoot().left)
+        val root = rule.onRoot().getBoundsInRoot()
+        // 22 dp below the button as before, and a tenth of the screen height on top of that.
+        assertTrue("the button is a tenth of the screen higher", root.bottom - rule.onNodeWithText("Note").getBoundsInRoot().bottom >= 22.dp + root.height * 0.1f - 1.dp)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h900dp") fun onAWideScreenTheButtonStopsAt396() {
+        show()
+        near(396.dp, buttonWidth())
+    }
+
+    @Test fun theWaveformSpansTheButtonAndTheTimerIsCentredAboveIt() {
+        show()
+        val wave = rule.onNodeWithTag("waveform").getBoundsInRoot()
+        val timer = rule.onNodeWithText("00:00").getBoundsInRoot()
+        val button = rule.onNodeWithContentDescription("More note types").getBoundsInRoot()
+        val root = rule.onRoot().getBoundsInRoot()
+        near(root.width - 16.dp, wave.width)
+        near(root.width / 2, (timer.left + timer.right) / 2)
+        assertTrue("the waveform is above the timer", wave.bottom <= timer.top)
+        assertTrue("the timer is above the button", timer.bottom <= button.top)
     }
 }

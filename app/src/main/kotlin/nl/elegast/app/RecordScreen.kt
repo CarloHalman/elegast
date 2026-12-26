@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -59,7 +61,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -152,15 +156,15 @@ fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boo
 fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit) {
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-    val toggle = rememberRecordToggle(elegast)
-    val quickToggle = rememberRecordToggle(elegast, NoteMode.QUICK)
+    val modes = rememberRecordModes(elegast)
+    val mode = modes.mode
     val step = prompt
 
     Box(Modifier.fillMaxSize()) {
         HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else if (step != null) 0.7f else 1f)
         if (step != null) {
             // The note id keys the step, so every new note starts with an empty step.
-            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, toggle, onQuickNote = { quickToggle(false) }) }
+            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, mode, modes::toggle, modes::pick) }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -169,7 +173,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
-                RecordSplitButton(recording, { val _ = toggle(it) }, onQuickNote = { val _ = quickToggle(false) })
+                RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) })
             }
         }
     }
@@ -259,7 +263,7 @@ internal fun withTentative(paragraph: String, tentative: String, style: SpanStyl
 }
 
 /**
- * The waveform and the timer. It keeps its height whether or not a note is recorded, so nothing moves. The sound level
+ * The waveform with the timer under it, centred. It keeps its height whether or not a note is recorded, so nothing moves. The sound level
  * is read 20 times a second, and the newest levels make the bars.
  */
 @Composable
@@ -279,22 +283,17 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
         }
     }
     val elapsed = if (state is RecordingState.Recording) (now - state.startedAtMillis).coerceAtLeast(0) else 0L
-    Row(
-        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = m.d(16)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.weight(1f).height(36.dp))
-        Text(
-            clock(elapsed),
-            Modifier.width(76.dp),
-            textAlign = TextAlign.End,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
+    Column(Modifier.recordWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.fillMaxWidth().height(36.dp).testTag("waveform"))
+        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+            Text(clock(elapsed), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
+
+/** The record button and the meter above it are 396 dp wide with 8 dp at the sides, or as wide as the screen allows. */
+private fun Modifier.recordWidth(): Modifier =
+    fillMaxWidth().padding(horizontal = 8.dp).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 396.dp).fillMaxWidth()
 
 /** More than the widest row of bars needs. */
 private const val MAX_LEVELS = 120
@@ -355,12 +354,13 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
 }
 
 /**
- * The record button: the big part starts a note and stops it again, the small part opens a menu with the quick note.
- * It has the same size in every state. Meeting mode is not built yet, so its entry stays disabled. [onQuickNote] starts
- * a quick note, one that is saved without a tag step.
+ * The record button, 396 by 77 dp, as wide as the screen allows, and a tenth of the screen height higher than the bottom
+ * edge. The big part starts a note of [mode], the one last used, and stops it again. The arrow part opens a menu with all
+ * the modes: a mode chosen there is passed to [onPick], which starts it. The button has the same size in every state.
+ * The meeting is listed but cannot be chosen, it is not built yet.
  */
 @Composable
-fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, onQuickNote: () -> Unit = { onToggle(false) }) {
+fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean) -> Unit, onPick: (NoteMode) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val recording = state != RecordingState.Idle
@@ -368,46 +368,52 @@ fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifi
     val on = if (recording) p.onRec else p.onAccent
     val soft = min(m.button, 20.dp)
     var menu by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = m.d(10), bottom = m.d(22)).height(64.dp)) {
-        Row(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(topStart = soft, bottomStart = soft))
-                .background(fill)
-                .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a note") { onToggle(recording) },
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
-            Text(if (recording) "Stop" else "Note", color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
-        }
-        Box(
-            Modifier
-                .width(58.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(topEnd = soft, bottomEnd = soft))
-                .background(fill)
-                .clickable(enabled = !recording, role = Role.Button, onClickLabel = "More note types") { menu = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
-            Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Quick note", fontWeight = FontWeight.SemiBold) },
-                    leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
-                    onClick = {
-                        menu = false
-                        onQuickNote()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(NoteMode.MEETING.label(), fontWeight = FontWeight.SemiBold) },
-                    leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
-                    enabled = false,
-                    onClick = { },
-                )
+    val lift = (LocalConfiguration.current.screenHeightDp * 0.10f).dp
+    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = m.d(22) + lift)) {
+        Row(Modifier.recordWidth().height(77.dp)) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topStart = soft, bottomStart = soft))
+                    .background(fill)
+                    .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a note") { onToggle(recording) },
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
+                Text(if (recording) "Stop" else mode.buttonLabel(), color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+            }
+            Box(
+                Modifier
+                    .width(58.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topEnd = soft, bottomEnd = soft))
+                    .background(fill)
+                    .clickable(enabled = !recording, role = Role.Button, onClickLabel = "More note types") { menu = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
+                Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.width(250.dp)) {
+                    NoteMode.entries.forEach { entry ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(entry.buttonLabel(), fontWeight = FontWeight.SemiBold)
+                                    Text(entry.menuHint(), color = p.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            },
+                            leadingIcon = { ModeDot(entry, 12.dp) },
+                            trailingIcon = { if (entry == mode) Icon(Icons.Check, "Last used", Modifier.size(20.dp)) },
+                            enabled = entry in RECORDABLE_MODES,
+                            onClick = {
+                                menu = false
+                                onPick(entry)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

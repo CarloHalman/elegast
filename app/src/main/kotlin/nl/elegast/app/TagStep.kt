@@ -61,6 +61,7 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
+import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
@@ -184,8 +185,9 @@ fun TagStepScreen(
     elegast: Elegast,
     noteId: String,
     recording: RecordingState,
+    mode: NoteMode,
     onRecordToggle: (Boolean) -> Boolean,
-    onQuickNote: () -> Boolean = { onRecordToggle(false) },
+    onPick: (NoteMode) -> Boolean,
 ) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
@@ -282,7 +284,7 @@ fun TagStepScreen(
             Modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = 10.dp),
             enabled = speaking == Speaking.IDLE,
         )
-        RecordSplitButton(recording, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, onQuickNote = { if (onQuickNote()) step.saveEntered() })
+        RecordSplitButton(recording, mode, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, { picked -> if (onPick(picked)) step.saveEntered() })
     }
 }
 
