@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.ElegastButton
@@ -103,7 +104,14 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         if (changes.isEmpty()) return leaveEdit()
         saving = true
         scope.launch {
-            val saved = elegast.editText(id, changes)
+            // A save that fails keeps the edit open with the typed text, and says so. An error is the same as a false answer.
+            val saved = try {
+                elegast.editText(id, changes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
             saving = false
             if (saved) leaveEdit() else saveFailed = true
         }

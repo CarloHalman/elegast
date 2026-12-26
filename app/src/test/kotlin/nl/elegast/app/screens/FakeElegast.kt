@@ -164,12 +164,14 @@ class FakeElegast : Elegast {
 
     override fun note(id: String): Flow<Note?> = _notes.map { all -> all.firstOrNull { it.summary.id == id } }
 
-    /** The calls of [editText], and what it answers: false stands for a note that cannot be saved. */
+    /** The calls of [editText], and what it answers: false stands for a note that cannot be saved, [editThrows] for an error. */
     val edits = mutableListOf<Pair<String, Map<Int, String>>>()
     var editResult = true
+    var editThrows = false
 
     override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean {
         edits += noteId to paragraphs
+        if (editThrows) throw java.io.IOException("No space left on device")
         if (!editResult) return false
         _notes.value = _notes.value.map { n ->
             if (n.summary.id != noteId) n else n.copy(segments = n.segments.mapNotNull { seg -> if (seg.index !in paragraphs) seg else paragraphs.getValue(seg.index).trim().takeIf { it.isNotEmpty() }?.let { seg.copy(text = it) } })

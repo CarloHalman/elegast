@@ -3,6 +3,7 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -309,6 +310,38 @@ class NoteScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("The text could not be saved. The note is unchanged.").assertIsDisplayed()
         rule.onNodeWithText("Typed text").assertIsDisplayed()
+    }
+
+    @Test fun aSaveThatThrowsAnErrorKeepsTheEditOpenAndSaysSo() {
+        fake.setNotes(twoParagraphs())
+        fake.editThrows = true
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Typed text")
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("The text could not be saved. The note is unchanged.").assertIsDisplayed()
+        rule.onNodeWithText("Typed text").assertIsDisplayed()
+        // The save button works again.
+        rule.onNodeWithContentDescription("Save text").assertIsEnabled()
+    }
+
+    @Test fun aFailedSaveCanBeTriedAgainAndThenClosesTheEdit() {
+        fake.setNotes(twoParagraphs())
+        fake.editResult = false
+        show()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Typed text")
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("The text could not be saved. The note is unchanged.").assertIsDisplayed()
+        fake.editResult = true
+        rule.onNodeWithContentDescription("Save text").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("The text could not be saved. The note is unchanged.").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Edit text").assertIsDisplayed()
+        rule.onNodeWithText("Typed text").assertIsDisplayed()
+        assertEquals(2, fake.edits.size)
     }
 
     private fun noEditFor(note: Note) {
