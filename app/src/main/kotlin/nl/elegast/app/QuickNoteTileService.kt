@@ -59,6 +59,7 @@ internal fun tileIntent(context: Context, state: RecordingState): Intent = Inten
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     .putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, state != RecordingState.Idle)
     .putExtra(MainActivity.EXTRA_RECORD_MODE, NoteMode.QUICK.id)
+    .putExtra(MainActivity.EXTRA_FROM_TILE, true)
 
 internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 

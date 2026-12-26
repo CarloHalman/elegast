@@ -32,11 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
+import nl.elegast.core.RecordingState
 
 /** The places of the app. A route is a short text, so the back stack survives a rotation. */
 private object Route {
@@ -64,6 +70,12 @@ class MainActivity : ComponentActivity() {
     /** Counts the record requests that came in, so the screen goes back to the record screen for each. */
     private var recordRequests by mutableIntStateOf(0)
 
+    /** Set when the quick tile asked for the note: the app closes when that note is done, so the user lands where they were. */
+    private var closeWhenDone = false
+
+    /** Whether the note of the tile has been seen running or waiting for its tags. */
+    private var sawBusy = false
+
     /** The kind of note that waits for the permission answer. */
     private var askingMode: NoteMode? = null
 
@@ -79,7 +91,10 @@ class MainActivity : ComponentActivity() {
             handleRecordRequest(intent)
         } else {
             askingMode = savedInstanceState.getString(KEY_ASKING_MODE)?.let(NoteMode::fromId)
+            closeWhenDone = savedInstanceState.getBoolean(KEY_CLOSE_WHEN_DONE)
+            sawBusy = savedInstanceState.getBoolean(KEY_SAW_BUSY)
         }
+        watchTileNote()
         setContent {
             val store = remember { AppearanceStore.get(this) }
             val appearance by store.state.collectAsStateWithLifecycle()
@@ -98,12 +113,38 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_ASKING_MODE, askingMode?.id)
+        outState.putBoolean(KEY_CLOSE_WHEN_DONE, closeWhenDone)
+        outState.putBoolean(KEY_SAW_BUSY, sawBusy)
+    }
+
+    /** Closes the app, back to the previous screen, once the note of the tile has ended, tag step included. */
+    private fun watchTileNote() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(elegast.recordingState, elegast.tagPrompt) { state, prompt ->
+                    state != RecordingState.Idle || prompt != null
+                }.collect { busy ->
+                    if (!closeWhenDone) return@collect
+                    if (busy) sawBusy = true
+                    else if (sawBusy) {
+                        closeWhenDone = false
+                        sawBusy = false
+                        finishAndRemoveTask()
+                    }
+                }
+            }
+        }
     }
 
     /** Does what a record request asks, once. False when the intent holds none. A stop leaves the tag step to the record screen. */
     private fun handleRecordRequest(intent: Intent): Boolean {
         val modeId = intent.getStringExtra(EXTRA_RECORD_MODE) ?: return false
         intent.removeExtra(EXTRA_RECORD_MODE)
+        if (intent.getBooleanExtra(EXTRA_FROM_TILE, false)) {
+            intent.removeExtra(EXTRA_FROM_TILE)
+            closeWhenDone = true
+            sawBusy = false
+        }
         val state = elegast.recordingState.value
         when (widgetTap(intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false), state)) {
             WidgetTap.STOP -> elegast.stop(withTagStep = true)
@@ -129,7 +170,12 @@ class MainActivity : ComponentActivity() {
         /** The id of the [NoteMode] to start when the app opens. Its presence makes the intent a record request. */
         const val EXTRA_RECORD_MODE = "nl.elegast.app.extra.RECORD_MODE"
 
+        /** Marks a record request from the quick tile: the app closes when the note is done. */
+        const val EXTRA_FROM_TILE = "nl.elegast.app.extra.FROM_TILE"
+
         private const val KEY_ASKING_MODE = "askingMode"
+        private const val KEY_CLOSE_WHEN_DONE = "closeWhenDone"
+        private const val KEY_SAW_BUSY = "sawBusy"
     }
 }
 

@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 
 /** The tag card over the home screen, the mode chooser, and the two widgets as the launcher draws them. */
 @RunWith(AndroidJUnit4::class)
@@ -170,6 +171,33 @@ class WidgetScreensTest {
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
     }
 
+    @Test fun theAppClosesWhenTheNoteOfTheTileIsStopped() {
+        ElegastSource.override = fake
+        try {
+            val controller = Robolectric.buildActivity(MainActivity::class.java, tileIntent(app, RecordingState.Idle)).setup()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertTrue(!controller.get().isFinishing)
+            fake.stop(withTagStep = false)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue(controller.get().isFinishing)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun theAppStaysOpenWhenItWasNotOpenedByTheTile() {
+        ElegastSource.override = fake
+        try {
+            fake.start(NoteMode.QUICK)
+            val controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
+            fake.stop(withTagStep = false)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue(!controller.get().isFinishing)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
     @Test fun theChooserOffersNoteNowAndMeetingLater() {
         assertEquals(listOf(NoteMode.NOTE), WIDGET_PICKABLE_MODES)
     }
@@ -185,6 +213,7 @@ class WidgetScreensTest {
         assertEquals(MainActivity::class.java.name, intent.component?.className)
         assertEquals(NoteMode.QUICK.id, intent.getStringExtra(MainActivity.EXTRA_RECORD_MODE))
         assertEquals(false, intent.getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, true))
+        assertEquals(true, intent.getBooleanExtra(MainActivity.EXTRA_FROM_TILE, false))
         assertEquals(true, tileIntent(app, RecordingState.Starting).getBooleanExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false))
     }
 
