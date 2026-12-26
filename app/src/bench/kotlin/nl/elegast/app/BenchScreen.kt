@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import nl.elegast.core.bench.Bench
 import nl.elegast.core.bench.BenchRecord
 import nl.elegast.core.bench.BenchTuning
+import nl.elegast.core.bench.Reread
 import nl.elegast.core.bench.RereadReport
 
 /**
@@ -83,6 +84,18 @@ fun BenchScreen(onBack: () -> Unit) {
                 OutlinedButton(onClick = { bench.clear(); report = null }) { Text("Clear") }
             }
             message?.let { Text(it) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Live words in real recordings")
+            val live = remember(records) { Reread.summarizeLive(records) }
+            if (live == null) {
+                Text("No re-read yet. Record a note with Live words on.")
+            } else {
+                Text(
+                    "${live.points} re-reads of about ${live.windowSeconds} s: median ${live.medianMs.roundToInt()} ms, p95 ${live.p95Ms.roundToInt()} ms, " +
+                        "max ${live.maxMs.roundToInt()} ms, ${if (live.keepsUp) "keeps up every second" else "falls behind"}",
+                )
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Readings since the app started: ${records.size}")

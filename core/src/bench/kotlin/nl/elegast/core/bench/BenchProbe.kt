@@ -10,7 +10,7 @@ import nl.elegast.core.internal.Tuning
 
 /** Records every reading of the speech engine in the bench build, and keeps the tuning the owner chose. */
 internal object BenchProbe : SpeechProbe {
-    private const val MAX_RECORDS = 500
+    private const val MAX_RECORDS = 2000
     private const val PREFS = "elegast_bench"
 
     private val mutableRecords = MutableStateFlow<List<BenchRecord>>(emptyList())

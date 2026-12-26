@@ -60,4 +60,18 @@ class BenchReportTest {
         assertEquals(100000L, SystemStats.statusKb(status, "VmRSS"))
         assertEquals(null, SystemStats.statusKb(status, "VmSwap"))
     }
+
+    @Test
+    fun theLiveRereadsOfRealRecordingsAreSummarisedInTheExport() {
+        fun live(wallMs: Long) = BenchRecord(1L, "live", "m", 4.0, 0, wallMs - 50, wallMs, 0.2, 4, null, null, null, null, tuning.label)
+        val records = listOf(live(400), live(500), live(600), BenchRecord(1L, "piece", "m", 2.0, 0, 100, 120, 0.1, 4, null, null, null, null, tuning.label))
+        val stat = Reread.summarizeLive(records)!!
+        assertEquals(3, stat.points)
+        assertEquals(4, stat.windowSeconds)
+        assertTrue(stat.keepsUp)
+        assertEquals(null, Reread.summarizeLive(records.takeLast(1)))
+        val json = BenchReport.toJson(5L, emptyMap(), tuning, records, emptyList())
+        assertTrue(json, json.contains("\"liveWords\": {"))
+        assertTrue(json.contains("\"points\": 3"))
+    }
 }

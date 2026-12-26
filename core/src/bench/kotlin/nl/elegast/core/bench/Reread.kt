@@ -39,6 +39,19 @@ object Reread {
         return (0 until maxPoints).map { all[(it * (all.size - 1).toDouble() / (maxPoints - 1)).roundToInt()] }.distinct()
     }
 
+    /** The kind of the records that hold the re-reads of a real recording, see `ReadStats.LIVE`. */
+    const val LIVE_KIND = "live"
+
+    /**
+     * The numbers of the live re-reads that real recordings made, from the records: the wall time of each one (waiting for
+     * the engine included) against the one second step. The window is the mean audio of a re-read. Null when none was made.
+     */
+    fun summarizeLive(records: List<BenchRecord>): RereadStat? {
+        val live = records.filter { it.kind == LIVE_KIND }
+        if (live.isEmpty()) return null
+        return summarize(live.map { it.audioSeconds }.average().roundToInt().coerceAtLeast(1), live.map { it.wallMs })
+    }
+
     /** The numbers of one window size from the time of each reading. [timesMs] must not be empty. */
     fun summarize(windowSeconds: Int, timesMs: List<Long>): RereadStat {
         require(timesMs.isNotEmpty()) { "No readings" }

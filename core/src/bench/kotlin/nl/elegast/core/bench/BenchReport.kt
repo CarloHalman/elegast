@@ -20,6 +20,7 @@ internal object BenchReport {
                 "gainOn" to tuning.gainOn,
             ),
             "records" to records.map(::record),
+            "liveWords" to Reread.summarizeLive(records)?.let(::stat),
             "rereads" to rereads.map(::reread),
         ),
     ) + "\n"
@@ -53,18 +54,18 @@ internal object BenchReport {
         "batteryTempAfterC" to r.batteryTempAfterC,
         "tuning" to r.tuning,
         "error" to r.error,
-        "windows" to r.stats.map {
-            mapOf(
-                "windowSeconds" to it.windowSeconds,
-                "points" to it.points,
-                "meanMs" to it.meanMs,
-                "medianMs" to it.medianMs,
-                "p95Ms" to it.p95Ms,
-                "maxMs" to it.maxMs,
-                "realTimeFactor" to it.realTimeFactor,
-                "dutyCycle" to it.dutyCycle,
-                "keepsUp" to it.keepsUp,
-            )
-        },
+        "windows" to r.stats.map(::stat),
+    )
+
+    private fun stat(s: RereadStat) = mapOf(
+        "windowSeconds" to s.windowSeconds,
+        "points" to s.points,
+        "meanMs" to s.meanMs,
+        "medianMs" to s.medianMs,
+        "p95Ms" to s.p95Ms,
+        "maxMs" to s.maxMs,
+        "realTimeFactor" to s.realTimeFactor,
+        "dutyCycle" to s.dutyCycle,
+        "keepsUp" to s.keepsUp,
     )
 }
