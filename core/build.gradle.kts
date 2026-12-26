@@ -107,6 +107,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions.unitTests.isReturnDefaultValues = true
+    // The bench code that needs no phone is compiled into the unit tests of the debug build as well, so it is tested there
+    // (AGP builds unit tests for debug only). It is not part of the debug app.
+    sourceSets.getByName("test").kotlin.directories.add("src/bench/kotlin/nl/elegast/core/bench")
     buildTypes {
         // The bench build is the debug build plus the measuring code in src/bench. It never ships in debug or release.
         create("bench") {

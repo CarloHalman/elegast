@@ -1,6 +1,7 @@
 package nl.elegast.core.internal
 
 import android.content.Context
+import nl.elegast.core.bench.BenchProbe
 
-/** The normal build measures nothing. The bench build has its own copy of this file with a recording probe. */
-internal fun createSpeechProbe(context: Context): SpeechProbe = SpeechProbe.None
+/** The bench build records every reading and applies the tuning the owner chose. */
+internal fun createSpeechProbe(context: Context): SpeechProbe = BenchProbe.install(context)
