@@ -32,6 +32,7 @@ import nl.elegast.app.ui.WaveStyle
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
+import nl.elegast.core.NoteMode
 import nl.elegast.core.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -101,6 +102,19 @@ class SettingsHomeTest {
         rule.waitForIdle()
         assertEquals(listOf(false), fake.liveWordsCalls)
         rule.onNode(isToggleable()).assertIsOff()
+    }
+
+    @Test fun theDefaultRecordActionStartsAsQuickNoteAndCanBeChanged() {
+        show()
+        rule.onNodeWithText("Default record action").assertIsDisplayed()
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Default record action").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Meeting (not built yet)").assertIsDisplayed().assertIsNotEnabled()
+        rule.menuItem("Note").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Note").assertIsDisplayed()
+        assertEquals(NoteMode.NOTE, defaultRecordAction(ApplicationProvider.getApplicationContext()))
     }
 
     @Test fun rowsOpenTheirPages() {

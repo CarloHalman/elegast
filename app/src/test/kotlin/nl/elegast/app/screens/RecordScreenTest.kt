@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,7 +51,12 @@ class RecordScreenTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
+        // Most tests are about a note that asks for tags. The default of a new install is tried on its own.
+        defaultAction(NoteMode.NOTE)
+        LiveLines.shared.clear()
     }
+
+    private fun defaultAction(mode: NoteMode) = setDefaultRecordAction(mode)
 
     private fun show() {
         rule.setScreen { RecordScreen(fake, onLibrary = { libraries++ }, onSettings = { settings++ }) }
@@ -284,25 +291,32 @@ class RecordScreenTest {
         rule.waitForIdle()
         assertEquals(listOf(true), fake.stopCalls)
         assertEquals(null, fake.tagPrompt.value)
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
-    private fun rememberMode(mode: NoteMode) = LastModeStore(ApplicationProvider.getApplicationContext<Application>()).write(mode)
+    @Test fun aNewInstallHasQuickNoteOnTheBigButtonAndTheMenuOffersTheOtherTwo() {
+        ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("record", 0).edit().clear().commit()
+        show()
+        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithContentDescription("More note types").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
+        rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
+        rule.onAllNodesWithText("Quick note").assertCountEquals(1)
+    }
 
-    @Test fun theMenuListsTheThreeModesAndTheLastUsedOneIsChecked() {
+    @Test fun theMenuOffersTheOtherModesAndNotTheDefaultOne() {
         show()
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.waitForIdle()
         rule.menuItem("Quick note").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
         rule.menuItem("Meeting").assertIsDisplayed().assertIsNotEnabled()
-        rule.onAllNodesWithContentDescription("Last used").assertCountEquals(1)
-        rule.menuItem("Note").assert(hasContentDescription("Last used"))
-        rule.menuItem("Quick note").assert(!hasContentDescription("Last used"))
+        rule.onAllNodesWithContentDescription("Last used").assertCountEquals(0)
+        assertEquals("the default action is on the big button, not in the menu", 0, rule.onAllNodes(hasText("Note") and hasAnyAncestor(isPopup())).fetchSemanticsNodes().size)
     }
 
-    @Test fun theBigPartStartsTheLastUsedMode() {
-        rememberMode(NoteMode.QUICK)
+    @Test fun theBigPartStartsTheDefaultAction() {
+        defaultAction(NoteMode.QUICK)
         show()
         rule.onNodeWithText("Quick note").assertIsDisplayed()
         record()
@@ -313,18 +327,27 @@ class RecordScreenTest {
         assertEquals("a quick note has no tag step", null, fake.tagPrompt.value)
     }
 
-    @Test fun aModeChosenInTheMenuStartsAtOnceAndBecomesTheLastUsedOne() {
-        rememberMode(NoteMode.QUICK)
+    @Test fun aModeChosenInTheMenuStartsAtOnceAndTheButtonKeepsItsDefault() {
+        defaultAction(NoteMode.QUICK)
         show()
         rule.onNodeWithContentDescription("More note types").performClick()
         rule.menuItem("Note").performClick()
         rule.waitForIdle()
         assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
-        assertEquals(NoteMode.NOTE, LastModeStore(ApplicationProvider.getApplicationContext<Application>()).read())
+        assertEquals(NoteMode.QUICK, DefaultActionStore(ApplicationProvider.getApplicationContext<Application>()).read())
         pauseBetweenTaps()
         record()
         rule.waitForIdle()
         assertEquals("a note gets the tag step", "note-1", fake.tagPrompt.value)
+    }
+
+    @Test fun theDefaultActionIsReadForTheWidgets() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        defaultAction(NoteMode.NOTE)
+        assertEquals(NoteMode.NOTE, defaultRecordAction(context))
+        // A mode that is not built is not kept.
+        DefaultActionStore(context).write(NoteMode.MEETING)
+        assertEquals(NoteMode.NOTE, defaultRecordAction(context))
     }
 
     @Test fun theMeetingEntryStartsNothing() {

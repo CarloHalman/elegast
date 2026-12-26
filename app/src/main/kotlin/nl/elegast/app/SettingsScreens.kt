@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -78,6 +81,7 @@ import nl.elegast.app.ui.WaveStyle
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
+import nl.elegast.core.NoteMode
 
 /** The page every setting hangs from. Settings are behind a button on the record screen. */
 @Composable
@@ -120,6 +124,10 @@ fun SettingsHome(
                 NavRow("Transcription models", modelSummary(model), onModel, last = true)
             }
         }
+        Column {
+            SectionLabel("Preferences")
+            SettingGroup { DefaultActionRow() }
+        }
         if (onBench != null) {
             SettingGroup { NavRow("Bench", "Speed and memory on this phone", onBench, last = true) }
         }
@@ -130,6 +138,33 @@ fun SettingsHome(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** The setting that decides what the big record button does. The mode that is not built yet is listed and cannot be picked. */
+@Composable
+fun DefaultActionRow() {
+    val action = rememberDefaultAction()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SettingRow("Default record action", subtitle = action.mode.buttonLabel(), onClick = { open = true }, last = true) {
+            Icon(Icons.ChevronRight, null, tint = LocalPalette.current.muted, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(260.dp)) {
+            NoteMode.entries.forEach { entry ->
+                val available = entry in RECORDABLE_MODES
+                DropdownMenuItem(
+                    text = { Text(if (available) entry.buttonLabel() else "${entry.buttonLabel()} (not built yet)", fontWeight = FontWeight.SemiBold) },
+                    modifier = Modifier.heightIn(min = 56.dp),
+                    trailingIcon = { if (entry == action.mode) Icon(Icons.Check, "Selected", Modifier.size(20.dp)) },
+                    enabled = available,
+                    onClick = {
+                        open = false
+                        action.choose(entry)
+                    },
+                )
+            }
+        }
     }
 }
 

@@ -33,6 +33,7 @@ class TagStepTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
+        setDefaultRecordAction(nl.elegast.core.NoteMode.NOTE)
         fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = ""))
         fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
     }

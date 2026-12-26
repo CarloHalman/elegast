@@ -40,6 +40,7 @@ class ThemeTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
+        setDefaultRecordAction(nl.elegast.core.NoteMode.NOTE)
         store.state
         fake.setNotes(
             testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home")),

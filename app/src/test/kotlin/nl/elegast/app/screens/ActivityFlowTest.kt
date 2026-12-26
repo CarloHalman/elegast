@@ -46,6 +46,7 @@ class ActivityFlowTest {
     private val setup = object : ExternalResource() {
         override fun before() {
             grantRecordPermissions()
+            setDefaultRecordAction(nl.elegast.core.NoteMode.NOTE)
             ElegastSource.override = fake
             AppClock.source = { TEST_CLOCK_START + compose.mainClock.currentTime }
             freshAppearanceStore()

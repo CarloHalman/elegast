@@ -358,9 +358,9 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
 
 /**
  * The record button, 396 by 77 dp, as wide as the screen allows, and a tenth of the screen height higher than the bottom
- * edge. The big part starts a note of [mode], the one last used, and stops it again. The arrow part opens a menu with all
- * the modes: a mode chosen there is passed to [onPick], which starts it. The button has the same size in every state.
- * The meeting is listed but cannot be chosen, it is not built yet.
+ * edge. The big part starts a note of [mode], the default action of the settings, and stops it again. The arrow part opens
+ * a menu with the other modes: a mode chosen there is passed to [onPick], which starts it. The button has the same size in
+ * every state. A mode that is not built yet is listed but cannot be chosen.
  */
 @Composable
 fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean) -> Unit, onPick: (NoteMode) -> Unit, modifier: Modifier = Modifier, lifted: Boolean = true) {
@@ -399,14 +399,13 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 16.dp).fillMaxHeight().width(1.5.dp).background(on.copy(alpha = 0.5f)))
                 Icon(Icons.ChevronUp, "More note types", tint = on.copy(alpha = if (recording) 0.45f else 1f), modifier = Modifier.size(22.dp))
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.width(260.dp)) {
-                    NoteMode.entries.forEach { entry ->
+                    NoteMode.entries.filter { it != mode }.forEach { entry ->
                         DropdownMenuItem(
                             text = {
                                 Text(entry.buttonLabel(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             },
                             modifier = Modifier.heightIn(min = 56.dp),
                             leadingIcon = { ModeDot(entry, 12.dp) },
-                            trailingIcon = { if (entry == mode) Icon(Icons.Check, "Last used", Modifier.size(20.dp)) },
                             enabled = entry in RECORDABLE_MODES,
                             onClick = {
                                 menu = false
