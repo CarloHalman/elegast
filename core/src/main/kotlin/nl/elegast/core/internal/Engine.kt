@@ -54,7 +54,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagService = TagService(RoomTagStore(db))
     private val store = SettingsStore(context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE))
     private val models = ModelManager(context, scope, store.value.activeModelId)
-    private val speech: SpeechEngine = SherpaEngine(context, models)
+    private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context))
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
@@ -62,6 +62,11 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val recordLock = RecordLock()
     private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live)
     private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
+
+    /** For the bench build, which measures the reading on the phone. */
+    internal val benchSpeech: SpeechEngine get() = speech
+    internal val benchNotes: NoteDao get() = dao
+    internal val benchModels: ModelManager get() = models
 
     override val tagPrompt: StateFlow<String?> = tagStep.prompt
     override val liveTranscript: StateFlow<String> = live.text

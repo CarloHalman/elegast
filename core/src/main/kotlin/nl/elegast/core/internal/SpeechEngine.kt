@@ -63,9 +63,14 @@ internal class ModelFiles(val dir: File, val names: Set<String> = REQUIRED_NAMES
  * The speech model on the phone through sherpa-onnx, built from the description of the active model. A recorded file is
  * cut into pieces of speech by the Silero voice detector. [recognizerLock] guards the one loaded model and is held for one
  * piece of speech at a time, so a spoken tag or the live preview waits for one piece and not for a whole note. When the
- * active model changes, the next piece loads the new one.
+ * active model changes, the next piece loads the new one. Each reading is timed and handed to [probe], which does
+ * nothing outside the bench build.
  */
-internal class SherpaEngine(private val context: Context, private val models: ModelManager) : SpeechEngine {
+internal class SherpaEngine(
+    private val context: Context,
+    private val models: ModelManager,
+    private val probe: SpeechProbe = SpeechProbe.None,
+) : SpeechEngine {
     private val recognizerLock = Mutex()
 
     /** Guarded by [recognizerLock]. */
@@ -76,29 +81,54 @@ internal class SherpaEngine(private val context: Context, private val models: Mo
 
     override fun ready() = models.state.value is ModelState.Ready
 
-    override suspend fun transcribe(speech: Speech): TranscriptResult = recognizerLock.withLock {
+    /** One piece read, with the time the model took to load for it (0 when it was loaded already) and the time it took to decode. */
+    private class Timed(val result: TranscriptResult, val modelId: String, val loadMs: Long, val decodeMs: Long)
+
+    private suspend fun timed(speech: Speech): Timed = recognizerLock.withLock {
         val spec = models.spec
+        var loadMs = 0L
         val loaded = recognizer?.takeIf { loadedId == spec.id } ?: run {
             recognizer?.release()
             recognizer = null
             loadedId = null
             // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
             if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
+            val started = System.nanoTime()
             createRecognizer(spec, models.filesOf(spec.id)).also {
                 recognizer = it
                 loadedId = spec.id
+                loadMs = millisSince(started)
             }
         }
-        read(loaded, speech)
+        val started = System.nanoTime()
+        val result = read(loaded, speech)
+        Timed(result, spec.id, loadMs, millisSince(started))
+    }
+
+    override suspend fun transcribe(speech: Speech): TranscriptResult {
+        val started = System.nanoTime()
+        val piece = timed(speech)
+        probe.read(ReadStats(ReadStats.PIECE, piece.modelId, speech.endMs - speech.startMs, millisSince(started), piece.decodeMs, piece.loadMs, THREADS))
+        return piece.result
     }
 
     override suspend fun transcribe(pcm: File, beforeEachPiece: () -> Unit): TranscriptResult = withContext(Dispatchers.Default) {
-        newSpeechCutter(context).use { cutter ->
+        val started = System.nanoTime()
+        var decodeMs = 0L
+        var loadMs = 0L
+        var modelId = models.activeId
+        val result = newSpeechCutter(context).use { cutter ->
             transcribeSpeech(pcm, cutter) { speech ->
                 beforeEachPiece()
-                transcribe(speech)
+                val piece = timed(speech)
+                decodeMs += piece.decodeMs
+                loadMs += piece.loadMs
+                modelId = piece.modelId
+                piece.result
             }
         }
+        probe.read(ReadStats(ReadStats.NOTE, modelId, AudioFiles.durationMs(pcm.length() / 2), millisSince(started), decodeMs, loadMs, THREADS))
+        result
     }
 
     override suspend fun release(whileReleased: () -> Unit) = recognizerLock.withLock {
@@ -142,6 +172,8 @@ internal class SherpaEngine(private val context: Context, private val models: Mo
         }
         return OfflineRecognizer(null, config)
     }
+
+    private fun millisSince(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
 
     private companion object {
         const val THREADS = 4

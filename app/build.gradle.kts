@@ -15,6 +15,15 @@ android {
         // Same property as in :core. The default is the phone type only.
         ndk { abiFilters += (providers.gradleProperty("elegastAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() } }
     }
+    buildTypes {
+        // Same application id and signing as debug, so it installs over the normal app and keeps its notes and model.
+        // The bench code lives in src/bench and is in no other build.
+        create("bench") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+            versionNameSuffix = "-bench"
+        }
+    }
     buildFeatures {
         compose = true
     }

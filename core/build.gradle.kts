@@ -107,6 +107,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions.unitTests.isReturnDefaultValues = true
+    buildTypes {
+        // The bench build is the debug build plus the measuring code in src/bench. It never ships in debug or release.
+        create("bench") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+        }
+    }
 }
 
 kotlin {
