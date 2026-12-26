@@ -218,7 +218,17 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val size = LocalAppearance.current.liveTextSize.sp.sp
-    val paragraphs = remember(live) { live.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() } }
+    // Each paragraph fades by the time since it last changed, also after the note has ended.
+    val lines = remember(live) { LiveLines.shared.update(live.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }, AppClock.now()) }
+    var now by remember { mutableLongStateOf(AppClock.now()) }
+    val fading = lines.any { LineFade.alpha(now - it.changedAtMillis) > 0f }
+    LaunchedEffect(lines, fading) {
+        while (fading) {
+            now = AppClock.now()
+            delay(LineFade.TICK_MS)
+        }
+    }
+    val shown = lines.filter { LineFade.alpha(now - it.changedAtMillis) > 0f }
     Box(
         modifier
             .fillMaxWidth()
@@ -235,18 +245,18 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
                     val hint = modelHint(model)
-                    if (paragraphs.isEmpty() && recording == RecordingState.Idle && hint != null) {
+                    if (shown.isEmpty() && recording == RecordingState.Idle && hint != null) {
                         Text(
                             hint,
                             color = p.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    paragraphs.forEachIndexed { i, text ->
+                    shown.forEach { line ->
                         Text(
                             // Words the next reading may still change are lighter and slanted: not by colour alone.
-                            withTentative(text, if (i == paragraphs.lastIndex) tentative else "", SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)),
-                            Modifier.alpha(if (i == paragraphs.lastIndex) 1f else 0.6f),
+                            withTentative(line.text, if (line === lines.last()) tentative else "", SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)),
+                            Modifier.alpha(LineFade.alpha(now - line.changedAtMillis)),
                             fontSize = size,
                             lineHeight = size * 1.5f,
                         )

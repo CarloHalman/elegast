@@ -140,6 +140,43 @@ class RecordScreenTest {
         rule.onNodeWithText("00:03").assertIsDisplayed()
     }
 
+    @Test fun everyLineFadesByItsOwnAge() {
+        show()
+        record()
+        fake.setLive("Old line")
+        rule.waitForIdle()
+        rule.passTime(5_000)
+        rule.settle()
+        fake.setLive("Old line\n\nNew line")
+        rule.settle()
+        rule.onNodeWithText("Old line").assertIsDisplayed()
+        rule.onNodeWithText("New line").assertIsDisplayed()
+        // The old line is 13 s old and gone, the new one is 8 s old and still there.
+        rule.passTime(8_000)
+        rule.settle()
+        rule.onAllNodesWithText("Old line").assertCountEquals(0)
+        rule.onNodeWithText("New line").assertIsDisplayed()
+        rule.passTime(5_000)
+        rule.settle()
+        rule.onAllNodesWithText("New line").assertCountEquals(0)
+    }
+
+    @Test fun theLinesKeepFadingAfterTheNoteEnds() {
+        defaultAction(NoteMode.QUICK)
+        show()
+        record()
+        fake.setLive("Remind me to call")
+        rule.waitForIdle()
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals(RecordingState.Idle, fake.recordingState.value)
+        rule.onNodeWithText("Remind me to call").assertIsDisplayed()
+        rule.passTime(LineFade.HOLD_MS + LineFade.FADE_MS + 500)
+        rule.settle()
+        rule.onAllNodesWithText("Remind me to call").assertCountEquals(0)
+    }
+
     @Test fun wordsThatMayStillChangeShowAtTheEndOfTheText() {
         show()
         record()
