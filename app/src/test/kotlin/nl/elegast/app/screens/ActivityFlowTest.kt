@@ -101,7 +101,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("Do not keep audio").assertIsDisplayed()
         back()
         click("Transcription models")
-        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
+        rule.onNodeWithText("Test model").assertIsDisplayed()
         back()
         click("Appearance")
         rule.onNodeWithText("ACCENT COLOUR").assertIsDisplayed()
@@ -371,7 +371,7 @@ class ActivityFlowTest {
         click("Transcription models")
         field().performTextReplacement("https://example.org/m.tar.bz2")
         rotate()
-        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
+        rule.onNodeWithText("Test model").assertIsDisplayed()
         field().assertFieldText("https://example.org/m.tar.bz2")
     }
 

@@ -1,0 +1,206 @@
+package nl.elegast.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nl.elegast.app.ui.ConfirmDialog
+import nl.elegast.app.ui.ElegastButton
+import nl.elegast.app.ui.Field
+import nl.elegast.app.ui.IconBtn
+import nl.elegast.app.ui.Icons
+import nl.elegast.app.ui.LocalMetrics
+import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.SectionLabel
+import nl.elegast.core.Elegast
+import nl.elegast.core.ModelInfo
+import nl.elegast.core.ModelState
+
+/**
+ * The speech models on this phone, one list of cards like the library. The card of the model that reads new notes has a
+ * heavy border, a check mark and the word Active, so it does not rely on colour. One tap on another model that is on the
+ * phone makes it the active one. A model that is not active has a bin; the active one cannot be deleted before another is
+ * picked. A model that is downloading shows its progress and a cancel button. The button at the bottom opens the page
+ * where more models are found.
+ */
+@Composable
+fun ModelScreen(elegast: Elegast, onBack: () -> Unit) {
+    val models by elegast.modelList.collectAsStateWithLifecycle()
+    val settings by elegast.settings.collectAsStateWithLifecycle()
+    var url by rememberSaveable { mutableStateOf(settings.modelUrl) }
+
+    // The address is saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
+    fun saveUrl() {
+        if (url == settings.modelUrl) return
+        elegast.setModelUrl(url)
+        url = elegast.settings.value.modelUrl
+    }
+    DisposableEffect(Unit) { onDispose { saveUrl() } }
+    var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    // The active model stays in the list even when it is not on the phone, so there is always one to see and get.
+    val shown = models.filter { it.active || it.state !is ModelState.Missing }
+    val ready = models.filter { it.state is ModelState.Ready }
+    SettingsPage("Transcription models", onBack) {
+        if (ready.isEmpty()) {
+            Text("No model is on this phone. New notes wait until one is downloaded.", color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            shown.forEach { model ->
+                ModelCard(
+                    model,
+                    onPick = { elegast.setActiveModel(model.id) },
+                    onGet = { if (model.active) saveUrl(); elegast.downloadModel(model.id) },
+                    onCancel = { elegast.cancelModelDownload(model.id) },
+                    onDelete = { confirmDelete = model.id },
+                )
+            }
+        }
+        if (ready.any { it.active } && ready.size > 1) {
+            Text("Pick another model to be able to delete the active one.", color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (ready.isNotEmpty()) {
+            Text(
+                "Models use ${AudioLimits.formatSize(ready.sumOf { (it.state as ModelState.Ready).sizeBytes })} of this phone",
+                color = LocalPalette.current.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        CustomModelBlock(elegast, url, { url = it }, { saveUrl() })
+    }
+    confirmDelete?.let { id ->
+        val name = models.firstOrNull { it.id == id }?.name ?: "the model"
+        ConfirmDialog(
+            title = "Delete $name?",
+            text = "New notes wait for transcription until a model is on this phone again. Your notes stay. You can download or import the model again.",
+            confirm = "Delete",
+            onConfirm = {
+                confirmDelete = null
+                elegast.deleteModel(id)
+            },
+            onDismiss = { confirmDelete = null },
+        )
+    }
+}
+
+/** The line under a model's name: its size and languages, or where a download is. */
+private fun statusLine(model: ModelInfo): String {
+    val state = model.state
+    fun progress(word: String, done: Long, total: Long) = "$word ${AudioLimits.formatSize(done)}" + if (total > 0) " of ${AudioLimits.formatSize(total)}" else ""
+    return when (state) {
+        is ModelState.Downloading -> progress("Downloading", state.bytesDone, state.bytesTotal)
+        is ModelState.Unpacking -> progress("Unpacking", state.bytesDone, state.bytesTotal)
+        is ModelState.Failed -> "Failed: ${state.message}"
+        is ModelState.Ready -> AudioLimits.formatSize(state.sizeBytes)
+        ModelState.Missing -> "Not on this phone, ${AudioLimits.formatSize(model.archiveBytes)} to download"
+    }
+}
+
+/** Language codes as one short line: the first few, then how many more. */
+internal fun languageLine(languages: List<String>): String {
+    val shown = languages.take(6).joinToString(" ") { it.uppercase() }
+    return if (languages.size > 6) "$shown +${languages.size - 6}" else shown
+}
+
+@Composable
+private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    val state = model.state
+    val ready = state is ModelState.Ready
+    val shape = m.boxShape
+    val tap = if (ready) Modifier.selectable(selected = model.active, role = Role.RadioButton, onClick = onPick) else Modifier
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (model.active) p.surface else p.bg)
+            .border(BorderStroke(if (model.active) 2.dp else 1.dp, if (model.active) p.accent else p.border), shape)
+            .then(tap)
+            .heightIn(min = 64.dp)
+            .padding(start = 14.dp, end = 6.dp, top = m.d(10), bottom = m.d(10)),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(model.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+                if (model.active) {
+                    Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(16.dp))
+                    Text("Active", color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(statusLine(model), color = if (state is ModelState.Failed) p.mark2 else p.muted, style = MaterialTheme.typography.bodySmall)
+            if (ready) Text(languageLine(model.languages), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            val fraction = when (state) {
+                is ModelState.Downloading -> state.bytesTotal.takeIf { it > 0 }?.let { (state.bytesDone.toDouble() / it).toFloat() }
+                is ModelState.Unpacking -> state.bytesTotal.takeIf { it > 0 }?.let { (state.bytesDone.toDouble() / it).toFloat() }
+                else -> null
+            }
+            if (state is ModelState.Downloading || state is ModelState.Unpacking) {
+                Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.bg)) {
+                    if (fraction != null) Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent))
+                }
+            }
+        }
+        when (state) {
+            is ModelState.Downloading -> ElegastButton("Cancel", onCancel, ghost = true)
+            is ModelState.Unpacking -> Unit
+            is ModelState.Failed -> ElegastButton("Try again", onGet)
+            ModelState.Missing -> ElegastButton("Get", onGet)
+            is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, "Delete ${model.name}", onDelete)
+        }
+    }
+}
+
+/** The field for the address of a model archive and the import of a file, both for the model that is active. */
+@Composable
+private fun CustomModelBlock(elegast: Elegast, url: String, onUrl: (String) -> Unit, saveUrl: () -> Unit) {
+    val models by elegast.modelList.collectAsStateWithLifecycle()
+    val active = models.firstOrNull { it.active }
+    val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = elegast.settings.value.activeModelId
+        if (uri != null) elegast.importModel(target, uri.toString())
+    }
+    val activeBusy = active?.state.let { it is ModelState.Downloading || it is ModelState.Unpacking }
+    val activeReady = active?.state is ModelState.Ready
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionLabel("Add a model file or address")
+        Text(
+            "For the model that is marked active. A different address replaces its own for the next download.",
+            color = LocalPalette.current.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Field(url, onUrl, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !activeBusy, onDone = saveUrl)
+        ElegastButton("Import a file", { importArchive.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !activeBusy && !activeReady, ghost = true)
+    }
+}

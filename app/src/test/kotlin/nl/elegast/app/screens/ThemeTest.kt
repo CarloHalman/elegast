@@ -97,8 +97,8 @@ class ThemeTest {
     @Test fun tagPageDark() = both("MAIN LABEL", tagPage, false)
     @Test fun audioLight() = both("Do not keep audio", audio, true)
     @Test fun audioDark() = both("Do not keep audio", audio, false)
-    @Test fun modelLight() = both("ON THIS PHONE", model, true)
-    @Test fun modelDark() = both("ON THIS PHONE", model, false)
+    @Test fun modelLight() = both("Test model", model, true)
+    @Test fun modelDark() = both("Test model", model, false)
 
     @Test fun exportOneLight() = both("Export this note", exportOne, true)
     @Test fun exportOneDark() = both("Export this note", exportOne, false)

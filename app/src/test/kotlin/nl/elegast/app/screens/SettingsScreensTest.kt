@@ -391,33 +391,33 @@ class ModelScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun aMissingModelIsAvailableAndCanBeDownloaded() {
-        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
+    @Test fun aMissingActiveModelIsShownAndCanBeDownloaded() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true), info("z", "Zeta", ModelState.Missing))
         show()
         rule.onNodeWithText("No model is on this phone. New notes wait until one is downloaded.").assertIsDisplayed()
-        rule.onNodeWithText("AVAILABLE").assertIsDisplayed()
-        rule.onNodeWithText("466 MB to download, active").assertIsDisplayed()
+        rule.onNodeWithText("Not on this phone, 466 MB to download").assertIsDisplayed()
+        rule.onNodeWithText("Zeta").assertDoesNotExist()
         rule.onNodeWithText("Get").performClick()
         assertEquals(listOf("download:a"), fake.modelCalls)
     }
 
-    @Test fun twoListsHoldTheModelsByState() {
+    @Test fun oneListHoldsTheModelsOnThePhoneAndTheActiveOneIsMarked() {
         fake.setModels(
             info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
             info("b", "Beta", ModelState.Ready(300 * mb)),
             info("c", "Gamma", ModelState.Missing),
         )
         show()
-        rule.onNodeWithText("ON THIS PHONE").assertIsDisplayed()
-        rule.onNodeWithText("640 MB, active").assertIsDisplayed()
+        rule.onNodeWithText("640 MB").assertIsDisplayed()
         rule.onNodeWithText("300 MB").assertIsDisplayed()
+        rule.onNodeWithText("Gamma").assertDoesNotExist()
         rule.onNodeWithText("Models use 940 MB of this phone").assertIsDisplayed()
-        rule.onNodeWithText("AVAILABLE").assertIsDisplayed()
-        rule.onNodeWithText("466 MB to download").assertIsDisplayed()
+        // The mark is a word and a check, not only a colour.
+        rule.onNodeWithText("Active").assertIsDisplayed()
         rule.onAllNodes(isSelectable() and isSelected()).assertCountEquals(1)
     }
 
-    @Test fun theRadioPicksTheActiveModel() {
+    @Test fun oneTapOnAnotherCardMakesItActive() {
         fake.setModels(
             info("a", "Alpha", ModelState.Ready(640 * mb), active = true),
             info("b", "Beta", ModelState.Ready(300 * mb)),
@@ -427,7 +427,9 @@ class ModelScreenTest {
         rule.waitForIdle()
         assertEquals(listOf("active:b"), fake.modelCalls)
         assertEquals("b", fake.settings.value.activeModelId)
-        rule.onNodeWithText("300 MB, active").assertIsDisplayed()
+        rule.onNodeWithText("Active").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Delete Alpha").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Delete Beta").assertDoesNotExist()
     }
 
     @Test fun downloadingShowsProgressAndCanBeCancelled() {
@@ -459,8 +461,9 @@ class ModelScreenTest {
     }
 
     @Test fun aModelIsDeletedOnlyAfterAsking() {
-        fake.setModels(info("a", "Alpha", ModelState.Ready(640 * mb), active = true))
+        fake.setModels(info("b", "Beta", ModelState.Ready(300 * mb), active = true), info("a", "Alpha", ModelState.Ready(640 * mb)))
         show()
+        rule.onNodeWithContentDescription("Delete Beta").assertDoesNotExist()
         rule.onNodeWithContentDescription("Delete Alpha").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Delete Alpha?").assertIsDisplayed()
