@@ -58,6 +58,20 @@ class HandEditTest {
     }
 
     @Test
+    fun aFailedStorageWriteGivesFalseAndKeepsTheOldText() = runBlocking {
+        doneNote("One", "Two")
+        f.dao.failTextWrites = IllegalStateException("database or disk is full")
+
+        assertFalse(f.pipeline.editText("n1", mapOf(0 to "Changed", 1 to "Also changed")))
+
+        assertEquals(listOf("One", "Two"), texts())
+        assertFalse(f.dao.note("n1").textEdited)
+        f.dao.failTextWrites = null
+        assertTrue(f.pipeline.editText("n1", mapOf(0 to "Changed")))
+        assertEquals(listOf("Changed", "Two"), texts())
+    }
+
+    @Test
     fun aNoteThatIsGoneOrNotDoneIsNotEdited() = runBlocking {
         f.row("n1", NoteStatus.TRANSCRIBING)
         f.addText("n1")

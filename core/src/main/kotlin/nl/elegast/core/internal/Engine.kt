@@ -155,7 +155,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
     override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean =
-        scope.async { dao.saveEdit(noteId, paragraphs) }.await()
+        scope.async { pipeline.editText(noteId, paragraphs) }.await()
 
     override fun languages(): Flow<List<String>> = dao.observeLanguages()
 

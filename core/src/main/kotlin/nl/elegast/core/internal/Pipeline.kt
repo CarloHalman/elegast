@@ -341,6 +341,19 @@ internal class NotePipeline(
         }
     }
 
+    /**
+     * Stores a hand edit, see [NoteDao.saveEdit]. A storage failure, such as a full storage, gives false with the old
+     * text kept: the screen keeps the draft and says the save failed, instead of ending the app.
+     */
+    suspend fun editText(id: String, texts: Map<Int, String>): Boolean = try {
+        dao.saveEdit(id, texts)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(LOG_TAG, "A hand edit could not be saved", e)
+        false
+    }
+
     suspend fun markFailed(id: String, error: String) = dao.setStatus(id, NoteStatus.FAILED.id, error)
 
     /** Puts a failed note back in the queue. True when it was failed. */

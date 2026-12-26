@@ -105,7 +105,11 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun markDoneKeepingText(id: String): Int =
         update(id) { it.copy(status = "done", error = null, attempts = 0) }
 
+    /** When set, writing the text of a paragraph fails with it, as a full storage does. */
+    var failTextWrites: Throwable? = null
+
     override suspend fun setSegmentText(noteId: String, idx: Int, text: String): Int {
+        failTextWrites?.let { throw it }
         val at = segments.indexOfFirst { it.noteId == noteId && it.index == idx }
         if (at < 0) return 0
         segments[at] = segments[at].copy(text = text)
@@ -134,6 +138,21 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun needingEncoding(): List<NoteEntity> =
         notes.values.filter { it.pcmPath != null && it.audioPath == null && it.status != "recording" }
+
+    /** Like the Room transaction: nothing of it stays when a step fails. */
+    override suspend fun saveEdit(id: String, texts: Map<Int, String>): Boolean {
+        val notesBefore = LinkedHashMap(notes)
+        val segmentsBefore = ArrayList(this.segments)
+        try {
+            return super.saveEdit(id, texts)
+        } catch (e: Throwable) {
+            notes.clear()
+            notes.putAll(notesBefore)
+            this.segments.clear()
+            this.segments.addAll(segmentsBefore)
+            throw e
+        }
+    }
 
     /** Like the Room transaction: nothing of it stays when a step fails. */
     override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
