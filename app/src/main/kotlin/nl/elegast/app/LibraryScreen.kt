@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -208,6 +211,22 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top,
         ) {
+            Column(Modifier.weight(1f)) {
+                Text(listTitle(note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ModeMark(note.mode)
+                    Meta(clock(note.durationMs))
+                    Meta(dayLabel(note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
+                    note.language?.let { LanguageChip(it) }
+                    if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
+                    if (note.audioRemoved) Meta("audio deleted")
+                }
+                if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
+                note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (note.status == NoteStatus.FAILED) {
+                ElegastButton("Retry", onRetry, ghost = true, icon = Icons.Retry)
+            }
             if (selecting) {
                 Box(
                     Modifier
@@ -219,32 +238,20 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                     contentAlignment = Alignment.Center,
                 ) { if (selected) Icon(Icons.Check, "Selected", tint = p.onAccent, modifier = Modifier.size(14.dp)) }
             }
-            Column(Modifier.weight(1f)) {
-                Text(listTitle(note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ModeMark(note.mode)
-                    Meta(clock(note.durationMs))
-                    Meta(dayLabel(note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
-                    note.language?.let { code ->
-                        Text(
-                            code.uppercase(),
-                            Modifier.border(BorderStroke(1.dp, p.border), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
-                            color = p.muted,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
-                    if (note.audioRemoved) Meta("audio deleted")
-                }
-                if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
-                note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
-            }
-            if (note.status == NoteStatus.FAILED) {
-                ElegastButton("Retry", onRetry, ghost = true, icon = Icons.Retry)
-            }
         }
         Divider()
+    }
+}
+
+/** The language of a note as a small outlined chip, 16 dp tall like the other parts of the meta line, so every row is as high. */
+@Composable
+private fun LanguageChip(code: String) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.testTag("language chip").height(16.dp).border(BorderStroke(1.dp, p.border), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(code.uppercase(), color = p.muted, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -268,13 +275,16 @@ fun NoteMode.label(): String = when (this) {
 fun ModeMark(mode: NoteMode) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)),
-        )
+        ModeDot(mode)
         Text(mode.label(), color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** The marker of a mode without its name. */
+@Composable
+fun ModeDot(mode: NoteMode, size: Dp = 8.dp) {
+    val p = LocalPalette.current
+    Box(Modifier.size(size).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)))
 }
 
 @Composable

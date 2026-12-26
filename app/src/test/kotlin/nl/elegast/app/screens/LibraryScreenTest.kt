@@ -3,6 +3,11 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -270,6 +275,33 @@ class LibraryScreenTest {
         rule.waitForIdle()
         assertEquals(listOf(listOf("n1", "n2")), fake.deleted)
         rule.onNodeWithText("No notes yet.").assertIsDisplayed()
+    }
+
+    @Test fun theLanguageIsASmallChipSoRowsAreAsHighWithOrWithoutIt() {
+        val withLanguage = testNote("a", "First", createdAtMillis = 1_700_000_300_000L)
+        val without = testNote("b", "Second", language = null, createdAtMillis = 1_700_000_200_000L)
+        val withLanguageAgain = testNote("c", "Third", createdAtMillis = 1_700_000_100_000L)
+        fake.setNotes(withLanguage, without, withLanguageAgain)
+        show()
+        rule.onAllNodesWithTag("language chip", useUnmergedTree = true).assertCountEquals(2)
+        rule.onAllNodesWithTag("language chip", useUnmergedTree = true)[0].assertHeightIsEqualTo(16.dp)
+        val first = rule.onNodeWithText("First", useUnmergedTree = true).getBoundsInRoot().top
+        val second = rule.onNodeWithText("Second", useUnmergedTree = true).getBoundsInRoot().top
+        val third = rule.onNodeWithText("Third", useUnmergedTree = true).getBoundsInRoot().top
+        assertEquals("a row with a label is as high as one without", (second - first).value, (third - second).value, 0.6f)
+    }
+
+    @Test fun theCheckMarkOfASelectedNoteIsOnTheRight() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        val check = rule.onNodeWithContentDescription("Selected", useUnmergedTree = true).getBoundsInRoot()
+        val title = rule.onNodeWithText("Call the plumber", useUnmergedTree = true).getBoundsInRoot()
+        val screen = rule.onRoot().getBoundsInRoot()
+        assertTrue("the check mark is right of the title", check.left > title.right)
+        assertTrue("the check mark is at the right edge", screen.right - check.right < 40.dp)
+        assertTrue("the title keeps its place at the left", title.left < 24.dp)
     }
 
     @Test fun deleteCanBeCancelledAndSelectionCanBeDropped() {
