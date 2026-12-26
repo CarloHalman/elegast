@@ -1,12 +1,14 @@
 #!/bin/sh
 # Runs inside the test container as user builder. The repository files come in on stdin as a tar. The pull request CI
-# machine may have only about 3 GB, so the build runs as separate Gradle runs one after another: first all compiling,
-# then the core tests, then the app tests. Each run ends its Gradle process, so the compiler's memory is free again
-# before a test process starts. It sums the test results and fails when a run fails or when no test ran.
+# machine has about 3 GB, so the build runs as separate Gradle runs one after another: first all compiling, then the
+# core tests, then the app tests. Each run ends its Gradle process, so the compiler's memory is free again before a
+# test process starts. It sums the test results and fails when a run fails or when no test ran.
 mkdir src && tar -x -C src && cd src || exit 1
+# Every Java process here, the test processes too, gets the small garbage collector and only the quick compiler.
+export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m"
 status=0
 step() {
-  gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseSerialGC" \
+  gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g" \
     -Pkotlin.compiler.execution.strategy=in-process "$@" || status=$?
 }
 step :core:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin
@@ -14,10 +16,16 @@ if [ "$status" -eq 0 ]; then
   step :core:testDebugUnitTest
   step :app:testDebugUnitTest
 fi
-runs=$(find . -path "*/build/test-results/*" -name "TEST-*.xml" -exec cat {} + \
-  | grep -o "<testsuite [^>]*" | sed 's/.* tests="\([0-9]*\)".*/\1/' \
+results=$(find . -path "*/build/test-results/*" -name "TEST-*.xml")
+runs=$(echo "$results" | xargs -r cat | grep -o "<testsuite [^>]*" | sed 's/.* tests="\([0-9]*\)".*/\1/' \
   | awk '{n += $1} END {print n+0}')
 echo "test.sh: $runs test runs"
+# The log shows only the test names, so the start of the first failure tells why.
+first=$(echo "$results" | xargs -r grep -l "<failure" | head -1)
+if [ -n "$first" ]; then
+  echo "test.sh: first failure, in $(basename "$first"):"
+  sed -n '/<failure/,/<\/failure>/p' "$first" | head -25
+fi
 if [ "$status" -eq 0 ] && [ "$runs" -eq 0 ]; then
   echo "test.sh: Gradle ran no tests" >&2
   status=1
