@@ -23,6 +23,10 @@ internal class FakeCodec : AudioCodec {
 
     override fun writeWav(pcm: File, target: File) = wav(pcm, target)
 
+    var opusMillis: (File) -> Long? = { (it.length() - OGG_MARK.size) / 32 }
+
+    override fun opusMillis(audio: File): Long? = opusMillis.invoke(audio)
+
     override fun toPcm(audio: File, target: File) {
         decoded.add(audio)
         val bytes = audio.readBytes()

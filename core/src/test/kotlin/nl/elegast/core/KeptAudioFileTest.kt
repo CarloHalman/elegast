@@ -52,6 +52,52 @@ class KeptAudioFileTest {
     }
 
     @Test
+    fun anOpusFileShorterThanTheRecordingIsNotKeptAndTheWavIsMadeFromTheRawRecording() = runBlocking {
+        // The encoder stopped early and the muxer still wrote a whole file: one second of five.
+        val pcm = f.pcm("n1", seconds = 5)
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+        f.codec.opus = { raw, target -> target.writeBytes(FakeCodec.OGG_MARK + raw.readBytes().copyOf(32_000)) }
+
+        f.pipeline.encode(f.dao.note("n1"))
+
+        assertEquals(f.file("n1.wav").path, f.dao.note("n1").audioPath)
+        assertEquals(44L + 5 * 32_000, f.file("n1.wav").length())
+        assertFalse(f.file("n1.ogg").exists())
+        assertTrue(pcm.isFile)
+    }
+
+    @Test
+    fun anOpusFileThatIsLongerThanTheRecordingIsNotKept() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1", seconds = 5))
+        f.codec.opus = { raw, target -> target.writeBytes(FakeCodec.OGG_MARK + raw.readBytes() + ByteArray(5 * 32_000)) }
+
+        f.pipeline.encode(f.dao.note("n1"))
+
+        assertEquals(f.file("n1.wav").path, f.dao.note("n1").audioPath)
+    }
+
+    @Test
+    fun anOpusFileWithinTheSlackOfTheRecordingIsKept() = runBlocking {
+        // The encoder pads the last frame, so a file a little longer or shorter is whole.
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1", seconds = 5))
+        f.codec.opus = { raw, target -> target.writeBytes(FakeCodec.OGG_MARK + raw.readBytes().copyOf(5 * 32_000 - 640)) }
+
+        f.pipeline.encode(f.dao.note("n1"))
+
+        assertEquals(f.file("n1.ogg").path, f.dao.note("n1").audioPath)
+    }
+
+    @Test
+    fun anOpusFileWhoseLengthCannotBeReadIsNotKept() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+        f.codec.opusMillis = { null }
+
+        f.pipeline.encode(f.dao.note("n1"))
+
+        assertEquals(f.file("n1.wav").path, f.dao.note("n1").audioPath)
+    }
+
+    @Test
     fun aFailedOpusEncodeFallsBackToWav() = runBlocking {
         f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
         f.codec.opus = { _, target ->

@@ -11,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 
@@ -24,6 +25,9 @@ internal interface AudioCodec {
 
     /** Turns a kept audio file back into a 16 kHz mono PCM file. */
     fun toPcm(audio: File, target: File)
+
+    /** The playing time of an Opus file in milliseconds, or null when it is not a whole file. */
+    fun opusMillis(audio: File): Long?
 }
 
 internal object SystemAudioCodec : AudioCodec {
@@ -32,6 +36,8 @@ internal object SystemAudioCodec : AudioCodec {
     override fun writeWav(pcm: File, target: File) = AudioFiles.writeWav(pcm, target)
 
     override fun toPcm(audio: File, target: File) = AudioFiles.toPcm(audio, target)
+
+    override fun opusMillis(audio: File): Long? = OggDuration.millis(audio)
 }
 
 /** Thrown by a reader when the note must wait, such as when the model went away: the note goes back to the queue. */
@@ -200,12 +206,14 @@ internal class NotePipeline(
     /**
      * Writes the kept audio file of a note: Opus, or WAV when Opus fails. It is written under a temporary name and only
      * gets its final name once it is complete, checked and on the storage, so a kill never leaves a half file that looks
-     * finished. A note deleted meanwhile gets no file. A note already transcribed then loses its raw recording.
+     * finished. The Opus file must be as long as the raw recording, give or take [DURATION_SLACK_MS], or it is dropped
+     * and the WAV is made from the raw recording, which then stays whole until the note has its text. A note deleted
+     * meanwhile gets no file. A note already transcribed then loses its raw recording.
      */
     suspend fun encode(note: NoteEntity) = withContext(Dispatchers.IO) {
         val pcm = File(note.pcmPath ?: return@withContext)
         if (!pcm.isFile) return@withContext
-        val audio = writeChecked(File(recordingsDir, "${note.id}.ogg"), { codec.encodeOpus(pcm, it) }, ::isOgg)
+        val audio = writeChecked(File(recordingsDir, "${note.id}.ogg"), { codec.encodeOpus(pcm, it) }) { isOgg(it) && sameLength(it, pcm) }
             ?: writeChecked(File(recordingsDir, "${note.id}.wav"), { codec.writeWav(pcm, it) }) {
                 it.length() == AudioFiles.WAV_HEADER_BYTES + pcm.length()
             }
@@ -227,6 +235,17 @@ internal class NotePipeline(
             part.delete()
         }
         return null
+    }
+
+    /** True when the Opus file [opus] plays as long as the raw recording [pcm]. */
+    private fun sameLength(opus: File, pcm: File): Boolean {
+        val rawMillis = pcm.length() * 1000 / (AudioConfig.SAMPLE_RATE * 2)
+        val opusMillis = codec.opusMillis(opus)
+        if (opusMillis == null || abs(opusMillis - rawMillis) > DURATION_SLACK_MS) {
+            Log.w(LOG_TAG, "The Opus file does not match the recording ($opusMillis ms of $rawMillis ms): the raw recording is kept")
+            return false
+        }
+        return true
     }
 
     private fun isOgg(file: File): Boolean {
@@ -435,6 +454,9 @@ internal class NotePipeline(
 
     private companion object {
         const val MAX_CUT_OFF_ATTEMPTS = 2
+
+        /** What the encoded Opus file may differ from the raw recording in length: the encoder pads to whole frames. */
+        const val DURATION_SLACK_MS = 1_000L
         const val PART_EXTENSION = ".part"
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")
