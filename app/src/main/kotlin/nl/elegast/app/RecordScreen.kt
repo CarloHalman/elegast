@@ -294,9 +294,15 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
     }
 }
 
-/** The record button and the meter above it are 396 dp wide with 8 dp at the sides, or as wide as the screen allows. */
+/** The record button and the meter above it are 396 dp wide with 24 dp at the sides, or as wide as the screen allows. */
 private fun Modifier.recordWidth(): Modifier =
-    fillMaxWidth().padding(horizontal = 8.dp).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 396.dp).fillMaxWidth()
+    fillMaxWidth().padding(horizontal = RECORD_SIDE_MARGIN).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 396.dp).fillMaxWidth()
+
+/** The space left and right of the record button and the voice bar. */
+private val RECORD_SIDE_MARGIN = 24.dp
+
+/** The space between the record button and what is below it. */
+private val RECORD_BOTTOM_MARGIN = 16.dp
 
 /** More than the widest row of bars needs. */
 private const val MAX_LEVELS = 120
@@ -357,7 +363,7 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
 }
 
 /**
- * The record button, 396 by 77 dp, as wide as the screen allows, and a tenth of the screen height higher than the bottom
+ * The record button, 396 by 77 dp with 24 dp at the sides, as wide as the screen allows, and a tenth of the screen height higher than the bottom
  * edge. The big part starts a note of [mode], the default action of the settings, and stops it again. The arrow part opens
  * a menu with the other modes: a mode chosen there is passed to [onPick], which starts it. The button has the same size in
  * every state. A mode that is not built yet is listed but cannot be chosen.
@@ -372,7 +378,7 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
     val soft = min(m.button, 20.dp)
     var menu by remember { mutableStateOf(false) }
     val lift = (LocalConfiguration.current.screenHeightDp * 0.10f).dp
-    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (lifted) m.d(22) + lift else 0.dp)) {
+    Box(modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (lifted) m.d(22) + lift else RECORD_BOTTOM_MARGIN)) {
         Row(Modifier.recordWidth().height(77.dp)) {
             Row(
                 Modifier

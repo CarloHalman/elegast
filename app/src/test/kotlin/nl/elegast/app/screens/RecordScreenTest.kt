@@ -372,17 +372,18 @@ class RecordScreenTest {
 
     @Test fun theButtonFillsTheScreenWidthMinusTheMargins() {
         show()
-        near(rule.onRoot().getBoundsInRoot().width - 16.dp, buttonWidth())
+        near(rule.onRoot().getBoundsInRoot().width - 48.dp, buttonWidth())
         near(77.dp, rule.onNodeWithText("Note").getBoundsInRoot().height)
     }
 
-    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonIs396By77AndAboveTheBottom() {
+    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonHas24DpAtTheSidesAndAMarginBelow() {
         show()
-        near(396.dp, buttonWidth())
-        near(8.dp, rule.onNodeWithText("Note").getBoundsInRoot().left)
-        val root = rule.onRoot().getBoundsInRoot()
-        // 22 dp below the button as before, and a tenth of the screen height on top of that.
-        assertTrue("the button is a tenth of the screen higher", root.bottom - rule.onNodeWithText("Note").getBoundsInRoot().bottom >= 22.dp + root.height * 0.1f - 1.dp)
+        near(364.dp, buttonWidth())
+        near(24.dp, rule.onNodeWithText("Note").getBoundsInRoot().left)
+        near(24.dp, rule.onRoot().getBoundsInRoot().width - rule.onNodeWithContentDescription("More note types").getBoundsInRoot().right)
+        val button = rule.onNodeWithText("Note").getBoundsInRoot()
+        val library = rule.onNodeWithText("Library").getBoundsInRoot()
+        assertTrue("there is room between the button and the library", library.top - button.bottom >= 16.dp - 1.dp)
     }
 
     @Test @Config(qualifiers = "w600dp-h900dp") fun onAWideScreenTheButtonStopsAt396() {
@@ -396,7 +397,9 @@ class RecordScreenTest {
         val timer = rule.onNodeWithText("00:00").getBoundsInRoot()
         val button = rule.onNodeWithContentDescription("More note types").getBoundsInRoot()
         val root = rule.onRoot().getBoundsInRoot()
-        near(root.width - 16.dp, wave.width)
+        near(root.width - 48.dp, wave.width)
+        near(rule.onNodeWithText("Note").getBoundsInRoot().left, wave.left)
+        near(buttonWidth(), wave.width)
         near(root.width / 2, (timer.left + timer.right) / 2)
         assertTrue("the waveform is above the timer", wave.bottom <= timer.top)
         assertTrue("the timer is above the button", timer.bottom <= button.top)
