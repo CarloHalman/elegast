@@ -2,6 +2,7 @@ package nl.elegast.app.screens
 
 import nl.elegast.app.*
 
+import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.core.ModelState
@@ -30,6 +32,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** The whole app in its activity: back in every step and a rotation (the activity is made again) in every screen. */
 @RunWith(AndroidJUnit4::class)
@@ -276,6 +279,90 @@ class ActivityFlowTest {
         rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
         back()
         rule.onNodeWithText("Budget review").assertIsDisplayed()
+    }
+
+    // A record request of the tile or a tag step never drops text typed by hand.
+
+    /** A tap on the tile reaches the screen that is open, as the system delivers it. */
+    private fun tapTile() {
+        rule.runOnUiThread {
+            TileRequests.post(TileRequest(shownRecording = false))
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(rule.activity, Intent(rule.activity, MainActivity::class.java))
+        }
+        rule.waitForIdle()
+    }
+
+    private fun typeAnEdit() {
+        openLibrary()
+        click("Call the plumber")
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        field(0).performTextReplacement("Typed by hand")
+        rule.waitForIdle()
+    }
+
+    @Test fun aTapOnTheTileKeepsAnUnsavedHandEdit() {
+        typeAnEdit()
+        tapTile()
+        assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        // The record screen is on top, and the edit is below it.
+        rule.onAllNodesWithText("Typed by hand").assertCountEquals(0)
+        back()
+        field(0).assertFieldText("Typed by hand")
+        back()
+        rule.dialogButton("Discard").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
+    }
+
+    @Test fun aTapOnTheTileStillClearsTheScreensWhenNothingIsUnsaved() {
+        openLibrary()
+        click("Call the plumber")
+        tapTile()
+        back()
+        assertTrue(rule.activity.isFinishing)
+    }
+
+    @Test fun theTileNoteEndsWithoutRemovingTheTaskOverAnUnsavedHandEdit() {
+        typeAnEdit()
+        tapTile()
+        fake.stop(withTagStep = false)
+        rule.waitForIdle()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertFalse(rule.activity.isFinishing)
+        assertTrue(shadowOf(rule.activity).isTaskMovedToBack)
+        back()
+        field(0).assertFieldText("Typed by hand")
+    }
+
+    @Test fun theTileNoteStillClosesTheAppWhenNothingIsUnsaved() {
+        openLibrary()
+        click("Call the plumber")
+        tapTile()
+        fake.stop(withTagStep = false)
+        rule.waitForIdle()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue(rule.activity.isFinishing)
+    }
+
+    @Test fun aTagStepKeepsAnUnsavedHandEdit() {
+        typeAnEdit()
+        fake.setPrompt("n2")
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Typed by hand").assertCountEquals(0)
+        fake.setPrompt(null)
+        rule.waitForIdle()
+        back()
+        field(0).assertFieldText("Typed by hand")
+    }
+
+    @Test fun anEditThatIsSavedOrDiscardedDoesNotHoldTheScreensBack() {
+        typeAnEdit()
+        rule.onNodeWithContentDescription("Cancel editing").performClick()
+        rule.dialogButton("Discard").performClick()
+        rule.waitForIdle()
+        tapTile()
+        back()
+        assertTrue(rule.activity.isFinishing)
     }
 
     @Test fun rotationInSettingsKeepsTheScreenAndTheTheme() {

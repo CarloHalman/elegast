@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,9 +62,12 @@ import nl.elegast.core.Segment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 
-/** One note: its facts, its tags and its paragraphs. Each paragraph has a small header with the time above the text. */
+/**
+ * One note: its facts, its tags and its paragraphs. Each paragraph has a small header with the time above the text.
+ * [onDraft] tells whether text typed by hand is not saved yet, so the app never drops this screen under a draft.
+ */
 @Composable
-fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List<String>) -> Unit) {
+fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List<String>) -> Unit, onDraft: (Boolean) -> Unit = {}) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val note: Note? by remember(id) { elegast.note(id) }.collectAsStateWithLifecycle(null)
@@ -81,6 +85,9 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val canEdit = current != null && current.summary.status == NoteStatus.DONE && current.segments.isNotEmpty()
     // Only the paragraphs whose text really differs from the saved one.
     val changes = current?.segments.orEmpty().filter { drafts[it.index].let { draft -> draft != null && draft != it.text } }.associate { it.index to drafts.getValue(it.index) }
+    // Until the note has loaded, any typed text counts as a draft.
+    val hasDraft = if (current == null) drafts.isNotEmpty() else changes.isNotEmpty()
+    LaunchedEffect(hasDraft) { onDraft(hasDraft) }
 
     fun leaveEdit() {
         editing = false

@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
     /** Whether the note of the tile has been seen running or waiting for its tags. */
     private var sawBusy = false
 
+    /** True while a screen holds text typed by hand that is not saved yet: the app is never closed under it. */
+    private var holdsDraft = false
+
     /** The kind of note that waits for the permission answer. */
     private var askingMode: NoteMode? = null
 
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
             val store = remember { AppearanceStore.get(this) }
             val appearance by store.state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
-                Root(elegast, store, recordRequests)
+                Root(elegast, store, recordRequests, onDrafts = { holdsDraft = it })
             }
         }
     }
@@ -118,7 +121,10 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_SAW_BUSY, sawBusy)
     }
 
-    /** Closes the app, back to the previous screen, once the note of the tile has ended, tag step included. */
+    /**
+     * Closes the app, back to the previous screen, once the note of the tile has ended, tag step included. With a draft
+     * that is not saved yet the task only goes to the back, so the draft is still there when the app is opened again.
+     */
     private fun watchTileNote() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -130,7 +136,7 @@ class MainActivity : ComponentActivity() {
                     else if (sawBusy) {
                         closeWhenDone = false
                         sawBusy = false
-                        finishAndRemoveTask()
+                        if (holdsDraft) moveTaskToBack(true) else finishAndRemoveTask()
                     }
                 }
             }
@@ -169,7 +175,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) {
+private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, onDrafts: (Boolean) -> Unit) {
     val appearance by store.state.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -189,6 +195,9 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
     /** The key of the saved screen state of one back stack entry. */
     fun entryKey(index: Int) = "$index:${stack[index]}"
     fun go(route: String) { stack.add(route) }
+    // The keys of the entries that hold text typed by hand and not saved yet. Nothing clears such an entry from the stack.
+    var drafts by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(drafts.isNotEmpty()) { onDrafts(drafts.isNotEmpty()) }
     // The record screen leads back to the note opened last.
     val lastNotes = remember(context) { LastNoteStore(context) }
     fun openNote(id: String) {
@@ -197,12 +206,16 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
     }
     fun back() {
         if (stack.size > 1) {
-            entryStates.removeState(entryKey(stack.lastIndex))
+            val key = entryKey(stack.lastIndex)
+            entryStates.removeState(key)
+            drafts = drafts - key
             stack.removeAt(stack.lastIndex)
         }
     }
 
+    /** Shows the record screen: it replaces the stack, but with a draft below it opens above the stack, and back leads to the draft. */
     fun toRecord() {
+        if (drafts.isNotEmpty()) return go(Route.RECORD)
         for (index in 1 until stack.size) entryStates.removeState(entryKey(index))
         stack.clear()
         stack.add(Route.RECORD)
@@ -225,7 +238,12 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int) 
             when {
                 route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) }, onOpenNote = ::openNote)
                 route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = ::openNote, onExport = { go(Route.EXPORT + it.orEmpty().joinToString(",")) })
-                route.startsWith(Route.NOTE) -> NoteScreen(elegast, route.removePrefix(Route.NOTE), onBack = ::back, onExport = { go(Route.EXPORT + it.joinToString(",")) })
+                route.startsWith(Route.NOTE) -> NoteScreen(
+                    elegast, route.removePrefix(Route.NOTE),
+                    onBack = ::back,
+                    onExport = { go(Route.EXPORT + it.joinToString(",")) },
+                    onDraft = { has -> drafts = entryKey(stack.lastIndex).let { key -> if (has) (drafts + key).distinct() else drafts - key } },
+                )
                 route == Route.SETTINGS -> SettingsHome(
                     elegast, appearance, store,
                     onBack = ::back,
