@@ -74,8 +74,8 @@ class ThemeTest {
     private val audio: @Composable () -> Unit = { AudioStorageScreen(fake) {} }
     private val model: @Composable () -> Unit = { ModelScreen(fake) {} }
 
-    @Test fun recordLight() = both("Quick note", record, true)
-    @Test fun recordDark() = both("Quick note", record, false)
+    @Test fun recordLight() = both("Note", record, true)
+    @Test fun recordDark() = both("Note", record, false)
     @Test fun tagStepLight() { fake.setPrompt("n1"); both("Add tags", record, true) }
     @Test fun tagStepDark() { fake.setPrompt("n1"); both("Add tags", record, false) }
     @Test fun libraryLight() = both("Call the plumber", library, true)
@@ -95,11 +95,11 @@ class ThemeTest {
     @Test fun modelLight() = both("Delete the model", model, true)
     @Test fun modelDark() = both("Delete the model", model, false)
 
-    @Test fun systemThemeFollowsTheDayPhone() = render(ThemeMode.SYSTEM, false, "Quick note", record)
+    @Test fun systemThemeFollowsTheDayPhone() = render(ThemeMode.SYSTEM, false, "Note", record)
 
-    @Test @Config(qualifiers = "+night") fun systemThemeFollowsTheNightPhone() = render(ThemeMode.SYSTEM, true, "Quick note", record)
+    @Test @Config(qualifiers = "+night") fun systemThemeFollowsTheNightPhone() = render(ThemeMode.SYSTEM, true, "Note", record)
 
-    @Test @Config(qualifiers = "+night") fun aFixedLightThemeIgnoresTheNightPhone() = render(ThemeMode.LIGHT, false, "Quick note", record)
+    @Test @Config(qualifiers = "+night") fun aFixedLightThemeIgnoresTheNightPhone() = render(ThemeMode.LIGHT, false, "Note", record)
 
     @Test fun everyLookSettingRendersTheRecordScreenAndTheTagStep() {
         var look by mutableStateOf(Appearance())
@@ -107,7 +107,7 @@ class ThemeTest {
         rule.setContent { ElegastTheme(look) { RecordScreen(fake, {}, {}) } }
         fun check() {
             rule.waitForIdle()
-            rule.onNodeWithText("Quick note").assertIsDisplayed()
+            rule.onNodeWithText("Note").assertIsDisplayed()
         }
         for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) for (accent in Accent.entries) {
             look = Appearance(theme = theme, accent = accent)

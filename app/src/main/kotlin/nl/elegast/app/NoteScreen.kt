@@ -1,6 +1,9 @@
 package nl.elegast.app
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
 import nl.elegast.app.ui.ConfirmDialog
+import nl.elegast.app.ui.ElegastButton
+import nl.elegast.app.ui.ElegastChip
+import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
@@ -52,6 +59,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val m = LocalMetrics.current
     val note: Note? by remember(id) { elegast.note(id) }.collectAsStateWithLifecycle(null)
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var addTags by rememberSaveable { mutableStateOf(false) }
     val current = note
     val summary = current?.summary
 
@@ -75,17 +83,27 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status))
             if (summary.audioRemoved) Meta("audio deleted")
         }
-        if (summary.tags.isNotEmpty()) {
-            FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                summary.tags.forEach { tag ->
-                    Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            summary.tags.forEach { tag ->
+                Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
             }
+            Text(
+                "Add tags",
+                Modifier
+                    .clip(CircleShape)
+                    .border(BorderStroke(1.dp, p.border), CircleShape)
+                    .clickable(role = Role.Button) { addTags = !addTags }
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                color = p.accentText,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
+        if (addTags) AddTags(elegast, id, onDone = { addTags = false })
         summary.error?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2) }
         if (current.segments.isEmpty()) {
             Text(
@@ -115,6 +133,37 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/**
+ * Adds tags to a note that is already saved, with the same words as the tag step: typed words and ticked tags. The core
+ * keeps the tags the note has and makes a tag of a word that matches none. It sits inline under the tags of the note.
+ */
+@Composable
+private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
+    val m = LocalMetrics.current
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    var typed by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field(typed, { typed = it }, Modifier.fillMaxWidth(), placeholder = "Type tags")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tags.forEach { tag ->
+                ElegastChip(tag.label, tag.id in picked, { picked = if (tag.id in picked) picked - tag.id else picked + tag.id })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ElegastButton(
+                "Add",
+                {
+                    elegast.finishTagging(noteId, typed, picked)
+                    onDone()
+                },
+                enabled = typed.isNotBlank() || picked.isNotEmpty(),
+            )
+            ElegastButton("Cancel", onDone, ghost = true)
+        }
     }
 }
 

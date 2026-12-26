@@ -67,7 +67,13 @@ import nl.elegast.core.StartResult
  * then saves whatever was typed or ticked. The record button starts the next note and saves what was entered first.
  */
 @Composable
-fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, onRecordToggle: (Boolean) -> Boolean) {
+fun TagStepScreen(
+    elegast: Elegast,
+    noteId: String,
+    recording: RecordingState,
+    onRecordToggle: (Boolean) -> Boolean,
+    onQuickNote: () -> Boolean = { onRecordToggle(false) },
+) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
@@ -229,14 +235,13 @@ fun TagStepScreen(elegast: Elegast, noteId: String, recording: RecordingState, o
             Modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = 10.dp),
             enabled = speaking == Speaking.IDLE,
         )
-        RecordSplitButton(recording, { recording ->
-            // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
-            // and the note starts at once while this screen is still visible.
-            if (onRecordToggle(recording)) {
-                val result = session.take()
-                if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
-            }
-        })
+        // Starting the next note closes this step. What was entered is saved on the side, so it is never dropped,
+        // and the note starts at once while this screen is still visible.
+        fun saveEntered() {
+            val result = session.take()
+            if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+        }
+        RecordSplitButton(recording, { recording -> if (onRecordToggle(recording)) saveEntered() }, onQuickNote = { if (onQuickNote()) saveEntered() })
     }
 }
 

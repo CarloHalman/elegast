@@ -42,12 +42,12 @@ class RecordScreenTest {
     /** The big part of the record button, whatever its state says. */
     private fun record() {
         pauseBetweenTaps()
-        rule.onNode(hasText("Quick note") or hasText("Stop")).performClick()
+        rule.onNode(hasText("Note") or hasText("Stop")).performClick()
     }
 
     @Test fun idleScreenShowsTheButtonsAndTheMissingModelHint() {
         show()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("Library").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
         rule.onNodeWithText("00:00").assertIsDisplayed()
@@ -115,7 +115,7 @@ class RecordScreenTest {
         record()
         rule.waitForIdle()
         assertEquals("The phone storage is almost full. Delete or export notes, or free space, to record.", ShadowToast.getTextOfLatestToast())
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         assertEquals(RecordingState.Idle, fake.recordingState.value)
     }
 
@@ -155,7 +155,7 @@ class RecordScreenTest {
     /** Every tap sees the screen as it was before the first one, as when the finger is faster than a frame. */
     private fun tapFast(times: Int) {
         show()
-        val button = rule.onNodeWithText("Quick note")
+        val button = rule.onNodeWithText("Note")
         rule.tapAtOnce(*Array(times) { button })
         assertEquals("one note is recorded", 1, fake.recordingsStarted)
         assertEquals("the other taps of the burst do nothing", listOf(StartResult.STARTED), fake.startResults)
@@ -198,13 +198,13 @@ class RecordScreenTest {
         rule.waitForIdle()
         record()
         rule.waitForIdle()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onAllNodesWithText("Add tags").assertCountEquals(0)
     }
 
     @Test fun startAndStopInOneFrameStartsOnceAndStopsOnce() {
         show()
-        val start = rule.onNodeWithText("Quick note")
+        val start = rule.onNodeWithText("Note")
         // The second tap comes before the screen shows the recording, and does nothing.
         rule.tapAtOnce(start, start)
         assertEquals(listOf(StartResult.STARTED), fake.startResults)
@@ -220,8 +220,32 @@ class RecordScreenTest {
 
     @Test fun theNoteStartedElsewhereShowsAtOnce() {
         show()
-        fake.start(nl.elegast.core.NoteMode.QUICK)
+        fake.start(nl.elegast.core.NoteMode.NOTE)
         rule.waitForIdle()
         rule.onNodeWithText("Stop").assertIsDisplayed()
+    }
+
+    @Test fun theBigButtonStartsANoteThatGetsTheTagStep() {
+        show()
+        record()
+        assertEquals(listOf(nl.elegast.core.NoteMode.NOTE), fake.startCalls)
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals("note-1", fake.tagPrompt.value)
+    }
+
+    @Test fun theMenuEntryStartsAQuickNoteWithoutATagStep() {
+        show()
+        rule.onNodeWithContentDescription("More note types").performClick()
+        rule.onNodeWithText("Quick note").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(nl.elegast.core.NoteMode.QUICK), fake.startCalls)
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals(listOf(true), fake.stopCalls)
+        assertEquals(null, fake.tagPrompt.value)
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 }

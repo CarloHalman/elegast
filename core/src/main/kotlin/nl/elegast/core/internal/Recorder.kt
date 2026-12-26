@@ -79,8 +79,8 @@ internal class Recorder(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun start(mode: NoteMode): StartResult {
-        // Only quick notes are built. Meeting mode needs speakers, see Diarizer.
-        if (mode != NoteMode.QUICK) return StartResult.NOT_SUPPORTED
+        // Meeting mode needs speakers, see Diarizer.
+        if (mode == NoteMode.MEETING) return StartResult.NOT_SUPPORTED
         if (!hasMicrophone()) return StartResult.NEEDS_MICROPHONE_PERMISSION
         // Below this the recording, its kept audio and the database writes may not fit.
         if (context.filesDir.usableSpace < MIN_FREE_BYTES) return StartResult.STORAGE_FULL
@@ -181,7 +181,7 @@ internal class Recorder(
             if (onlyId != null && onlyId != id) return
             recorder = null
             recordLock.activeId = null
-            val withTags = tagAfterStop
+            val withTags = tagAfterStop && startingMode.asksForTags
             tagAfterStop = false
             try {
                 withContext(Dispatchers.IO) { active.stop() }

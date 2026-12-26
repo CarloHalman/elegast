@@ -85,7 +85,7 @@ class ActivityFlowTest {
     // Back in every step.
 
     @Test fun backWalksTheWholeStackDown() {
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         openSettings()
         click("Tags")
         click("home")
@@ -105,7 +105,7 @@ class ActivityFlowTest {
         back()
         rule.onNodeWithText("Export notes").assertIsDisplayed()
         back()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         openLibrary()
         click("Call the plumber")
         rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
@@ -113,14 +113,14 @@ class ActivityFlowTest {
         rule.onNodeWithText("Library").assertIsDisplayed()
         rule.onNodeWithText("Budget review").assertIsDisplayed()
         back()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun theBackArrowsDoTheSameAsTheBackGesture() {
         openLibrary()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         openSettings()
         click("Tags")
         rule.onNodeWithContentDescription("Back").performClick()
@@ -134,25 +134,25 @@ class ActivityFlowTest {
     }
 
     @Test fun backOnTheTagStepSavesAndStaysInTheApp() {
-        fake.start(NoteMode.QUICK)
+        fake.start(NoteMode.NOTE)
         fake.stop(withTagStep = true)
         rule.waitForIdle()
         field().performTextInput("by back")
         back()
         assertEquals(listOf("note-1" to "by back"), fake.finishTaggingCalls.map { it.first to it.second })
         assertFalse(rule.activity.isFinishing)
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun aFinishedNoteTakesYouToItsTagStepFromAnyScreen() {
         openSettings()
         click("Tags")
-        fake.start(NoteMode.QUICK)
+        fake.start(NoteMode.NOTE)
         fake.stop(withTagStep = true)
         rule.waitForIdle()
         rule.onNodeWithText("Add tags").assertIsDisplayed()
         back()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun backFromADeleteDialogKeepsTheNote() {
@@ -169,11 +169,11 @@ class ActivityFlowTest {
 
     @Test fun rotationOnTheRecordScreenKeepsTheIdleScreen() {
         rotate()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun rotationWhileRecordingKeepsRecording() {
-        rule.onNodeWithText("Quick note").performClick()
+        rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
         rotate()
         rule.onNodeWithText("Stop").assertIsDisplayed()
@@ -183,7 +183,7 @@ class ActivityFlowTest {
     }
 
     @Test fun rotationWhileRecordingKeepsTheLiveWords() {
-        rule.onNodeWithText("Quick note").performClick()
+        rule.onNodeWithText("Note").performClick()
         fake.setLive("Remind me to call the plumber")
         rule.waitForIdle()
         rotate()
@@ -191,7 +191,7 @@ class ActivityFlowTest {
     }
 
     @Test fun rotationInTheTagStepKeepsTheTypedWordsAndSavesThemOnce() {
-        fake.start(NoteMode.QUICK)
+        fake.start(NoteMode.NOTE)
         fake.stop(withTagStep = true)
         rule.waitForIdle()
         field().performTextInput("kept")
@@ -204,7 +204,7 @@ class ActivityFlowTest {
     }
 
     @Test fun rotationInAnEmptyTagStepKeepsTheStepOpen() {
-        fake.start(NoteMode.QUICK)
+        fake.start(NoteMode.NOTE)
         fake.stop(withTagStep = true)
         rule.waitForIdle()
         rotate()
@@ -214,7 +214,7 @@ class ActivityFlowTest {
     }
 
     @Test fun rotationInTheTagStepKeepsTheTickedTags() {
-        fake.start(NoteMode.QUICK)
+        fake.start(NoteMode.NOTE)
         fake.stop(withTagStep = true)
         rule.waitForIdle()
         rule.onNodeWithText("work").performClick()
@@ -230,7 +230,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("Budget review").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun rotationInTheLibraryKeepsTheSearchText() {

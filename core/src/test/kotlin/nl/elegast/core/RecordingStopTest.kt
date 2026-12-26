@@ -49,4 +49,13 @@ class RecordingStopTest {
 
         assertEquals("meeting", f.dao.note("m1").mode)
     }
+
+    @Test
+    fun aNoteKeepsItsOwnMode() = runBlocking {
+        f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.NOTE).writeBytes(ByteArray(3200))
+
+        f.pipeline.finishRecording("n1", null)
+
+        assertEquals("note", f.dao.note("n1").mode)
+    }
 }

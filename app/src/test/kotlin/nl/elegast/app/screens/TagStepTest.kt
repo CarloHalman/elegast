@@ -60,7 +60,7 @@ class TagStepTest {
         rule.onNodeWithText("2 notes").assertIsDisplayed()
         rule.onNodeWithText("work").assertIsDisplayed()
         rule.onNodeWithText("OK").assertIsDisplayed()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun withoutTagsTheStepSaysWordsBecomeTags() {
@@ -80,7 +80,7 @@ class TagStepTest {
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "plumber, urgent", listOf("b"))), fake.finishTaggingCalls)
         assertEquals(null, fake.tagPrompt.value)
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onAllNodesWithText("Add tags").assertCountEquals(0)
     }
 
@@ -171,7 +171,7 @@ class TagStepTest {
     @Test fun recordAndOkTappedTogetherSaveOnceAndStartOneNote() {
         showStep()
         field().performTextInput("together")
-        rule.tapAtOnce(rule.onNodeWithText("OK"), rule.onNodeWithText("Quick note"))
+        rule.tapAtOnce(rule.onNodeWithText("OK"), rule.onNodeWithText("Note"))
         assertEquals(listOf(Triple("note-1", "together", emptyList<String>())), fake.finishTaggingCalls)
         assertEquals(1, fake.recordingsStarted)
         assertTrue(fake.recordingState.value is RecordingState.Recording)
@@ -182,7 +182,7 @@ class TagStepTest {
     @Test fun recordThenOkTappedTogetherSaveOnceAndStartOneNote() {
         showStep()
         field().performTextInput("together")
-        rule.tapAtOnce(rule.onNodeWithText("Quick note"), rule.onNodeWithText("OK"))
+        rule.tapAtOnce(rule.onNodeWithText("Note"), rule.onNodeWithText("OK"))
         assertEquals(listOf(Triple("note-1", "together", emptyList<String>())), fake.finishTaggingCalls)
         assertEquals(1, fake.recordingsStarted)
         rule.onNodeWithText("Stop").assertIsDisplayed()
@@ -190,7 +190,7 @@ class TagStepTest {
 
     @Test fun recordOnAnEmptyStepStartsTheNextNoteWithoutSavingTags() {
         showStep()
-        rule.onNodeWithText("Quick note").performClick()
+        rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
         assertTrue(fake.finishTaggingCalls.isEmpty())
         assertEquals(1, fake.recordingsStarted)
@@ -200,7 +200,7 @@ class TagStepTest {
 
     @Test fun recordTappedTwiceFastInTheStepStartsOneNote() {
         showStep()
-        val record = rule.onNodeWithText("Quick note")
+        val record = rule.onNodeWithText("Note")
         rule.tapAtOnce(record, record)
         assertEquals(1, fake.recordingsStarted)
         assertEquals(listOf(StartResult.STARTED), fake.startResults)
@@ -225,7 +225,7 @@ class TagStepTest {
     @Test fun aStepRemovedFromOutsideSavesWhatWasTypedOnce() {
         showStep()
         field().performTextInput("late")
-        fake.start(nl.elegast.core.NoteMode.QUICK)
+        fake.start(nl.elegast.core.NoteMode.NOTE)
         rule.waitForIdle()
         assertEquals(listOf(Triple("note-1", "late", emptyList<String>())), fake.finishTaggingCalls)
         assertEquals("no dictation ran, so none is cancelled", 0, fake.tagClipCancels)
@@ -235,7 +235,7 @@ class TagStepTest {
         showStep()
         rule.onNodeWithContentDescription("Dictate tags").performClick()
         rule.waitForIdle()
-        fake.start(nl.elegast.core.NoteMode.QUICK)
+        fake.start(nl.elegast.core.NoteMode.NOTE)
         rule.waitForIdle()
         assertEquals(1, fake.tagClipCancels)
         rule.onAllNodesWithText("Add tags").assertCountEquals(0)
@@ -245,7 +245,7 @@ class TagStepTest {
         showStep()
         field().performTextInput("first")
         fake.stop(withTagStep = false)
-        fake.start(nl.elegast.core.NoteMode.QUICK)
+        fake.start(nl.elegast.core.NoteMode.NOTE)
         rule.waitForIdle()
         fake.stop(withTagStep = true)
         rule.waitForIdle()
@@ -296,7 +296,7 @@ class TagStepTest {
         rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
         assertEquals(long, fake.finishTaggingCalls.single().second)
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun oneVeryLongWordWithoutSpacesIsSavedWhole() {

@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
+import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
@@ -75,7 +76,7 @@ class QuickNoteActivity : ComponentActivity() {
             ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-                val toggle = rememberRecordToggle(elegast)
+                val toggle = rememberRecordToggle(elegast, NoteMode.QUICK)
                 var shown by remember { mutableStateOf(false) }
                 // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
                 LaunchedEffect(recording, prompt) {

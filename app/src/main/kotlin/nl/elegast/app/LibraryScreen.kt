@@ -257,10 +257,11 @@ fun statusLabel(status: NoteStatus): String = when (status) {
 /** The name of a note mode as the screens show it. */
 fun NoteMode.label(): String = when (this) {
     NoteMode.QUICK -> "Quick"
+    NoteMode.NOTE -> "Note"
     NoteMode.MEETING -> "Meeting"
 }
 
-/** A round marker for a quick note and a square one for a meeting, with its name. */
+/** A round marker for a quick note, a rounded square for a note and a square one for a meeting, with its name. */
 @Composable
 fun ModeMark(mode: NoteMode) {
     val p = LocalPalette.current
@@ -268,7 +269,7 @@ fun ModeMark(mode: NoteMode) {
         Box(
             Modifier
                 .size(8.dp)
-                .background(if (mode == NoteMode.QUICK) p.mark1 else p.mark2, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)),
+                .background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)),
         )
         Text(mode.label(), color = p.muted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
     }

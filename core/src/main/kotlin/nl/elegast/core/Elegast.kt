@@ -32,7 +32,7 @@ interface Elegast {
     /**
      * Stops the running recording. The note is then transcribed in the background. With [withTagStep] the id of the
      * kept note appears in [tagPrompt] before [recordingState] goes back to idle. Nothing appears when the recording
-     * held no sound.
+     * held no sound, and never for a note of a mode that does not [NoteMode.asksForTags].
      */
     fun stop(withTagStep: Boolean = false)
 
@@ -81,7 +81,8 @@ interface Elegast {
     fun tags(): Flow<List<Tag>>
 
     /**
-     * Gives the note its tags and closes the tag step. [typed] is split on spaces and commas and every word is resolved
+     * Gives the note its tags and closes the tag step; it also adds tags to a note that has no tag step open, such as one
+     * kept from the library. Tags a note has stay. [typed] is split on spaces and commas and every word is resolved
      * to a tag, a word that matches no tag makes a new one. [pickedTagIds] are existing tags. It returns at once: the save
      * runs in the core and finishes also when the calling screen is gone.
      */
@@ -127,9 +128,17 @@ interface Elegast {
     }
 }
 
+/**
+ * What kind of note a recording is. A [QUICK] note is saved and gone: it never gets a tag step after it stops. A [NOTE]
+ * and a [MEETING] open the tag step, see [asksForTags]. Tags can be added to any note later with [Elegast.finishTagging].
+ */
 enum class NoteMode(val id: String) {
     QUICK("quick"),
+    NOTE("note"),
     MEETING("meeting");
+
+    /** True when the tag step opens after a recording of this mode that was stopped with the tag step. */
+    val asksForTags: Boolean get() = this != QUICK
 
     companion object {
         fun fromId(id: String): NoteMode = entries.firstOrNull { it.id == id } ?: QUICK

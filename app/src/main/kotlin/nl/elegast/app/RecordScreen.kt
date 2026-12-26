@@ -87,12 +87,15 @@ import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
-/** Starts a quick note and tells the user why when it did not start. A missing microphone permission is left to the caller. */
-fun startQuickNote(context: Context, elegast: Elegast): StartResult {
-    val result = elegast.startQuickNote()
+/** Starts a note of [mode] and tells the user why when it did not start. A missing microphone permission is left to the caller. */
+fun startNote(context: Context, elegast: Elegast, mode: NoteMode): StartResult {
+    val result = elegast.start(mode)
     startProblem(result)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     return result
 }
+
+/** Starts a quick note: it is saved without a tag step. */
+fun startQuickNote(context: Context, elegast: Elegast): StartResult = startNote(context, elegast, NoteMode.QUICK)
 
 /** What to tell the user when a note did not start, or null when there is nothing to say. */
 private fun startProblem(result: StartResult): String? = when (result) {
@@ -102,23 +105,24 @@ private fun startProblem(result: StartResult): String? = when (result) {
     else -> null
 }
 
-/** The permissions a quick note still lacks: the microphone, and from Android 13 on the notifications. */
+/** The permissions a note still lacks: the microphone, and from Android 13 on the notifications. */
 fun missingRecordPermissions(sdk: Int, granted: (String) -> Boolean): List<String> =
     listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { sdk >= 33 }).filterNot(granted)
 
 /**
- * Starts or stops a note. It asks for the missing permissions in one request, as Android drops a second request made
- * while the first is shown. Without the microphone the note starts once it is granted. Stopping opens the tag step.
+ * Starts or stops a note of [mode]. It asks for the missing permissions in one request, as Android drops a second request
+ * made while the first is shown. Without the microphone the note starts once it is granted. Stopping opens the tag step,
+ * except for a quick note.
  * A second tap right after the first does nothing, and then the toggle gives false.
  */
 @Composable
-fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Boolean {
+fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boolean) -> Boolean {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) startQuickNote(context, elegast)
+        if (granted[Manifest.permission.RECORD_AUDIO] == true) startNote(context, elegast, mode)
     }
     val guard = remember { TapGuard() }
-    return remember(elegast) {
+    return remember(elegast, mode) {
         toggle@{ recording: Boolean ->
             if (!guard.accept(SystemClock.uptimeMillis())) return@toggle false
             if (recording) {
@@ -128,7 +132,7 @@ fun rememberRecordToggle(elegast: Elegast): (Boolean) -> Boolean {
                     ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
                 }
                 if (missing.isNotEmpty()) ask.launch(missing.toTypedArray())
-                if (Manifest.permission.RECORD_AUDIO !in missing) startQuickNote(context, elegast)
+                if (Manifest.permission.RECORD_AUDIO !in missing) startNote(context, elegast, mode)
             }
             true
         }
@@ -144,13 +148,14 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val toggle = rememberRecordToggle(elegast)
+    val quickToggle = rememberRecordToggle(elegast, NoteMode.QUICK)
     val step = prompt
 
     Box(Modifier.fillMaxSize()) {
         HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else if (step != null) 0.7f else 1f)
         if (step != null) {
             // The note id keys the step, so every new note starts with an empty step.
-            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, toggle) }
+            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, toggle, onQuickNote = { quickToggle(false) }) }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -159,7 +164,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                 }
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
-                RecordSplitButton(recording, { val _ = toggle(it) })
+                RecordSplitButton(recording, { val _ = toggle(it) }, onQuickNote = { val _ = quickToggle(false) })
             }
         }
     }
@@ -333,11 +338,12 @@ private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, col
 }
 
 /**
- * The record button: the big part starts a quick note and stops it again, the small part opens a menu. It has the same
- * size in every state. Meeting mode is not built yet, so its entry stays disabled.
+ * The record button: the big part starts a note and stops it again, the small part opens a menu with the quick note.
+ * It has the same size in every state. Meeting mode is not built yet, so its entry stays disabled. [onQuickNote] starts
+ * a quick note, one that is saved without a tag step.
  */
 @Composable
-fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, onQuickNote: () -> Unit = { onToggle(false) }) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val recording = state != RecordingState.Idle
@@ -352,12 +358,12 @@ fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifi
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(topStart = soft, bottomStart = soft))
                 .background(fill)
-                .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a quick note") { onToggle(recording) },
+                .clickable(role = Role.Button, onClickLabel = if (recording) "Stop recording" else "Record a note") { onToggle(recording) },
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
-            Text(if (recording) "Stop" else "Quick note", color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+            Text(if (recording) "Stop" else "Note", color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
         }
         Box(
             Modifier
@@ -376,7 +382,7 @@ fun RecordSplitButton(state: RecordingState, onToggle: (Boolean) -> Unit, modifi
                     leadingIcon = { Icon(Icons.Mic, null, Modifier.size(20.dp)) },
                     onClick = {
                         menu = false
-                        onToggle(false)
+                        onQuickNote()
                     },
                 )
                 DropdownMenuItem(

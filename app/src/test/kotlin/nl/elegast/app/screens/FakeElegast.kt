@@ -121,7 +121,7 @@ class FakeElegast : Elegast {
     override fun stop(withTagStep: Boolean) {
         stopCalls += withTagStep
         val state = _recording.value as? RecordingState.Recording ?: return
-        if (withTagStep && heardSound) {
+        if (withTagStep && heardSound && state.mode.asksForTags) {
             _notes.value = listOf(testNote(state.noteId, "", NoteStatus.PENDING)) + _notes.value
             _prompt.value = state.noteId
         }
@@ -196,7 +196,7 @@ class FakeElegast : Elegast {
 
     override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
         finishTaggingCalls += Triple(noteId, typed, pickedTagIds)
-        if (_prompt.value != noteId) return
+        val known = _notes.value.firstOrNull { it.summary.id == noteId } ?: return
         val words = typed.split(' ', ',').filter { it.isNotBlank() }
         val labels = mutableListOf<String>()
         for (word in words) {
@@ -210,10 +210,11 @@ class FakeElegast : Elegast {
             }
         }
         labels += _tags.value.filter { it.id in pickedTagIds }.map { it.label }
+        labels.addAll(0, known.summary.tags)
         _notes.value = _notes.value.map { n ->
             if (n.summary.id == noteId) n.copy(summary = n.summary.copy(tags = labels.distinct())) else n
         }
-        _prompt.value = null
+        if (_prompt.value == noteId) _prompt.value = null
     }
 
     override fun dismissTagPrompt(noteId: String) {

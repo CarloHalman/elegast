@@ -5,11 +5,13 @@ import nl.elegast.app.*
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.Note
 import nl.elegast.core.NoteMode
@@ -143,5 +145,33 @@ class NoteScreenTest {
         show()
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
+    }
+
+    @Test fun aNoteModeHasItsOwnName() {
+        fake.setNotes(testNote("m", "Standup", mode = NoteMode.NOTE))
+        show("m")
+        rule.onNodeWithText("Note").assertIsDisplayed()
+    }
+
+    @Test fun tagsCanBeAddedLaterFromTheNote() {
+        fake.setNotes(testNote("n1", "Plans", tags = listOf("home")))
+        show()
+        rule.onNodeWithText("Add tags").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("work ideas")
+        rule.onNodeWithText("Add").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(Triple("n1", "work ideas", emptyList<String>())), fake.finishTaggingCalls)
+        rule.onNodeWithText("work").assertIsDisplayed()
+        rule.onNodeWithText("home").assertIsDisplayed()
+    }
+
+    @Test fun tagsCanBeTickedLaterFromTheNote() {
+        fake.setTags(testTag("t1", "work"))
+        fake.setNotes(testNote("n1", "Plans", tags = listOf("home")))
+        show()
+        rule.onNodeWithText("Add tags").performClick()
+        rule.onNodeWithText("work").performClick()
+        rule.onNodeWithText("Add").performClick()
+        assertEquals(listOf(Triple("n1", "", listOf("t1"))), fake.finishTaggingCalls)
     }
 }
