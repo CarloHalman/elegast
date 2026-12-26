@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
@@ -178,6 +179,13 @@ class FakeElegast : Elegast {
     override fun cancelModelDownload() { modelCalls += "cancel" }
     override fun importModel(archiveUri: String) { modelCalls += "import:$archiveUri" }
     override fun deleteModel() { modelCalls += "delete" }
+
+    override val modelList: StateFlow<List<ModelInfo>> = MutableStateFlow(emptyList())
+    override fun downloadModel(id: String) { modelCalls += "download:$id" }
+    override fun importModel(id: String, archiveUri: String) { modelCalls += "import:$id:$archiveUri" }
+    override fun cancelModelDownload(id: String) { modelCalls += "cancel:$id" }
+    override fun deleteModel(id: String) { modelCalls += "delete:$id" }
+    override fun setActiveModel(id: String) { _settings.value = _settings.value.copy(activeModelId = id) }
 
     override fun setModelUrl(url: String) {
         modelUrls += url

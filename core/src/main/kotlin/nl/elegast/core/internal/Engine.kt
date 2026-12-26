@@ -10,16 +10,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
@@ -50,8 +53,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagDao = db.tags()
     private val tagService = TagService(RoomTagStore(db))
     private val store = SettingsStore(context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE))
-    private val models = ModelManager(context, scope)
-    private val speech: SpeechEngine = ParakeetEngine(context, models)
+    private val models = ModelManager(context, scope, store.value.activeModelId)
+    private val speech: SpeechEngine = SherpaEngine(context, models)
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
@@ -66,6 +69,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override val recordingState: StateFlow<RecordingState> = recorder.state
     override val modelState: StateFlow<ModelState> = models.state
     override val settings: StateFlow<Settings> = store.state
+    override val modelList: StateFlow<List<ModelInfo>> = combine(models.states, store.state) { states, settings -> modelInfos(states, settings.activeModelId) }
+        .stateIn(scope, SharingStarted.Eagerly, modelInfos(models.states.value, store.value.activeModelId))
 
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, ::HostStatus)
 
@@ -213,9 +218,42 @@ internal class Engine private constructor(private val context: Context) : Elegas
         RecordingService.ensureRunning(context)
     }
 
-    override fun deleteModel() = models.delete { deleteFiles -> speech.release(deleteFiles) }
+    override fun deleteModel() = deleteModel(models.activeId)
 
     override fun setModelUrl(url: String) = store.setModelUrl(url)
+
+    // Several models
+
+    override fun downloadModel(id: String) {
+        val spec = ModelRegistry.find(id) ?: return
+        queue.resume()
+        // The address typed for the active model replaces its own, as before.
+        models.download(if (id == models.activeId) store.value.modelUrl else spec.url, id)
+        RecordingService.ensureRunning(context)
+    }
+
+    override fun importModel(id: String, archiveUri: String) {
+        if (ModelRegistry.find(id) == null) return
+        queue.resume()
+        models.import(archiveUri, id)
+        RecordingService.ensureRunning(context)
+    }
+
+    override fun cancelModelDownload(id: String) = models.cancel(id)
+
+    override fun deleteModel(id: String) {
+        if (ModelRegistry.find(id) == null) return
+        // A model that is not loaded can go without letting go of the loaded one.
+        models.delete(id) { deleteFiles -> if (id == models.activeId) speech.release(deleteFiles) else deleteFiles() }
+    }
+
+    override fun setActiveModel(id: String) {
+        if (ModelRegistry.find(id) == null || id == models.activeId) return
+        store.setActiveModel(id)
+        models.activate(id)
+        // The next piece of speech loads the new model. The old one is let go now, so its memory is free.
+        scope.launch { speech.release() }
+    }
 
     override fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {
         store.setAudioLimits(maxBytes, maxAgeMonths)
@@ -225,6 +263,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         store.setKeepNoAudio(keepNoAudio)
         scope.launch { queue.cleanupAudio() }
+    }
+
+    private fun modelInfos(states: Map<String, ModelState>, activeId: String): List<ModelInfo> = ModelRegistry.all.map {
+        ModelInfo(it.id, it.displayName, it.languages, it.archiveBytes, states[it.id] ?: ModelState.Missing, it.id == activeId)
     }
 
     companion object {

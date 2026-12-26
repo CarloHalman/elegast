@@ -25,23 +25,45 @@ import nl.elegast.core.ModelState
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
-/** Downloads, unpacks and deletes the transcription model. The model is the only thing the app fetches from the network. */
-internal class ModelManager(private val context: Context, private val scope: CoroutineScope) {
+/**
+ * Downloads, unpacks and deletes the transcription models. Each model has its own folder named after its id, so a model
+ * can be added or removed without touching another. The model is the only thing the app fetches from the network.
+ * One download or unpack runs at a time. [state] follows the active model, [states] every model.
+ *
+ * An install made before models had ids kept Parakeet in the folder `parakeet-tdt-0.6b-v3-int8`, which is the id of
+ * Parakeet now: that install is found as it is and needs no download.
+ */
+internal class ModelManager(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    initialActiveId: String = ModelRegistry.DEFAULT_ID,
+    /** The models this manager handles. The first is the fallback for an unknown id. */
+    private val specs: List<ModelSpec> = ModelRegistry.all,
+) {
     private val root = File(context.noBackupFilesDir, "models")
-    val files = ModelFiles(File(root, "parakeet-tdt-0.6b-v3-int8"))
     private val partFile = File(root, "model-archive.part")
 
     /** The address [partFile] was downloaded from. */
     private val partUrlFile = File(root, "model-archive.url")
 
     init {
-        ModelArchive.restore(files.dir)
+        specs.forEach { ModelArchive.restore(dirOf(it.id)) }
     }
 
-    private val mutableState = MutableStateFlow<ModelState>(if (files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing)
-    val state: StateFlow<ModelState> = mutableState
-
     private val lock = Any()
+
+    /** Guarded by [lock]. */
+    private var active = (specs.firstOrNull { it.id == initialActiveId } ?: specs.first()).id
+
+    private val mutableStates = MutableStateFlow(specs.associate { it.id to diskState(it) })
+
+    /** The state of every model of the registry, by id. */
+    val states: StateFlow<Map<String, ModelState>> = mutableStates
+
+    private val mutableState = MutableStateFlow(mutableStates.value.getValue(active))
+
+    /** The state of the active model. */
+    val state: StateFlow<ModelState> = mutableState
 
     /** Runs the download, unpack and delete jobs one at a time, so no two of them use the model files together. */
     private val work = Mutex()
@@ -49,17 +71,44 @@ internal class ModelManager(private val context: Context, private val scope: Cor
     /** Guarded by [lock]. */
     private var job: Job? = null
 
+    /** Guarded by [lock]: the model the running [job] works on. */
+    private var busyId: String? = null
+
     /** Guarded by [lock]. Only the job of the current generation may change the state. */
     private var generation = 0
 
-    /** Guarded by [lock]. */
-    private var deletesPending = 0
+    /** Guarded by [lock]: the deletes that have not finished, by model id. */
+    private val deletesPending = HashMap<String, Int>()
 
-    fun download(url: String) = start(ModelState.Downloading(0, 0)) { report ->
+    val activeId: String get() = synchronized(lock) { active }
+
+    /** The description of the active model. */
+    val spec: ModelSpec get() = specOf(activeId)
+
+    /** The files of the active model. */
+    val files: ModelFiles get() = filesOf(activeId)
+
+    fun dirOf(id: String) = File(root, id)
+
+    private fun specOf(id: String): ModelSpec = specs.firstOrNull { it.id == id } ?: specs.first()
+
+    fun filesOf(id: String) = ModelFiles(dirOf(id), specOf(id))
+
+    /** The ids of the models that are on the phone, complete and ready to read. */
+    fun installed(): List<String> = specs.map { it.id }.filter { mutableStates.value[it] is ModelState.Ready }
+
+    /** Makes [id] the active model. An id that is not in the registry is ignored. */
+    fun activate(id: String): Unit = synchronized(lock) {
+        if (specs.none { it.id == id }) return
+        active = id
+        mutableState.value = mutableStates.value.getValue(id)
+    }
+
+    fun download(url: String, id: String = activeId) = start(id, ModelState.Downloading(0, 0)) { report ->
         val archive = fetch(url, report)
         try {
-            ModelArchive.PINS[url]?.let { ModelArchive.verify(archive, it) }
-            archive.inputStream().use { unpack(it, archive.length(), report) }
+            ModelRegistry.pinFor(url)?.let { ModelArchive.verify(archive, it) }
+            archive.inputStream().use { unpack(id, it, archive.length(), report) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -70,56 +119,66 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         archive.delete()
     }
 
-    fun import(archiveUri: String) = start(ModelState.Unpacking(0, 0)) { report ->
+    fun import(archiveUri: String, id: String = activeId) = start(id, ModelState.Unpacking(0, 0)) { report ->
         val uri = Uri.parse(archiveUri)
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("The archive could not be opened")
-        input.use { unpack(it, length, report) }
+        input.use { unpack(id, it, length, report) }
     }
 
+    /** Stops the running download or unpack, whichever model it is for, and puts that model's state back to what is on the storage. */
     fun cancel(): Unit = synchronized(lock) {
+        val id = busyId?.takeIf { job?.isActive == true } ?: return
         generation++
         job?.cancel()
-        mutableState.value = if (deletesPending == 0 && files.isComplete()) ModelState.Ready(files.sizeBytes()) else ModelState.Missing
+        setState(id, diskStateUnlessDeleting(id))
+    }
+
+    /** Like [cancel], but only when the running job is for model [id]. */
+    fun cancel(id: String): Unit = synchronized(lock) {
+        if (busyId == id) cancel()
     }
 
     /**
-     * Stops a download or unpack and deletes the model. The state says missing at once, so no new reading loads it. The
-     * files go inside [unloaded], which must run them once the loaded model is let go and with the model lock held: a
-     * reading that loads files while they disappear can stop the app.
+     * Stops a download or unpack of this model and deletes it. The state says missing at once, so no new reading loads
+     * it. The files go inside [unloaded], which must run them once the loaded model is let go and with the model lock
+     * held: a reading that loads files while they disappear can stop the app.
      */
-    fun delete(unloaded: suspend (deleteFiles: () -> Unit) -> Unit): Unit = synchronized(lock) {
-        generation++
-        job?.cancel()
-        deletesPending++
-        mutableState.value = ModelState.Missing
+    fun delete(id: String = activeId, unloaded: suspend (deleteFiles: () -> Unit) -> Unit): Unit = synchronized(lock) {
+        if (job?.isActive == true && busyId == id) {
+            generation++
+            job?.cancel()
+        }
+        deletesPending.merge(id, 1, Int::plus)
+        setState(id, ModelState.Missing)
         scope.launch(Dispatchers.IO) {
             try {
                 work.withLock {
                     unloaded {
-                        files.dir.deleteRecursively()
+                        dirOf(id).deleteRecursively()
                         partFile.delete()
                         partUrlFile.delete()
                     }
                 }
             } finally {
-                synchronized(lock) { deletesPending-- }
+                synchronized(lock) { deletesPending.merge(id, -1, Int::plus) }
             }
         }
     }
 
     /** Starts [block] after the jobs before it ended. A tap while a download or unpack runs does nothing. */
-    private fun start(initial: ModelState, block: suspend (report: (ModelState) -> Unit) -> Unit): Unit = synchronized(lock) {
-        if (job?.isActive == true) return
+    private fun start(id: String, initial: ModelState, block: suspend (report: (ModelState) -> Unit) -> Unit): Unit = synchronized(lock) {
+        if (specs.none { it.id == id } || job?.isActive == true) return
         val current = ++generation
-        val report = { state: ModelState -> publish(current, state) }
-        mutableState.value = initial
+        val report = { state: ModelState -> publish(current, id, state) }
+        busyId = id
+        setState(id, initial)
         job = scope.launch(Dispatchers.IO) {
             work.withLock {
                 try {
                     root.mkdirs()
                     block(report)
-                    report(ModelState.Ready(files.sizeBytes()))
+                    report(ModelState.Ready(filesOf(id).sizeBytes()))
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -129,9 +188,21 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         }
     }
 
-    private fun publish(jobGeneration: Int, state: ModelState) = synchronized(lock) {
-        if (jobGeneration == generation) mutableState.value = state
+    private fun publish(jobGeneration: Int, id: String, state: ModelState) = synchronized(lock) {
+        if (jobGeneration == generation) setState(id, state)
     }
+
+    /** Called with [lock] held. */
+    private fun setState(id: String, state: ModelState) {
+        mutableStates.value = mutableStates.value + (id to state)
+        if (id == active) mutableState.value = state
+    }
+
+    private fun diskState(spec: ModelSpec): ModelState = filesOf(spec.id).let { if (it.isComplete()) ModelState.Ready(it.sizeBytes()) else ModelState.Missing }
+
+    /** Called with [lock] held. */
+    private fun diskStateUnlessDeleting(id: String): ModelState =
+        if ((deletesPending[id] ?: 0) == 0) diskState(specOf(id)) else ModelState.Missing
 
     /** Downloads to a partial file and carries on where an earlier attempt stopped, when the server allows it. */
     private suspend fun fetch(url: String, report: (ModelState) -> Unit): File {
@@ -186,8 +257,8 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         return partFile
     }
 
-    /** Unpacks a model archive (tar.bz2) next to the model and then puts it in place of the old one. */
-    private suspend fun unpack(archive: InputStream, archiveBytes: Long, report: (ModelState) -> Unit) = withContext(Dispatchers.IO) {
+    /** Unpacks a model archive (tar.bz2) next to the model [id] and then puts it in place of the old one. */
+    private suspend fun unpack(id: String, archive: InputStream, archiveBytes: Long, report: (ModelState) -> Unit) = withContext(Dispatchers.IO) {
         val counting = CountingInputStream(archive.buffered(1 shl 16))
         val staging = File(root, "unpacking")
         staging.deleteRecursively()
@@ -195,14 +266,14 @@ internal class ModelManager(private val context: Context, private val scope: Cor
         report(ModelState.Unpacking(0, archiveBytes))
         var lastReport = 0L
         try {
-            ModelArchive.extract(counting, staging, { root.usableSpace }) {
+            ModelArchive.extract(counting, staging, { root.usableSpace }, names = specOf(id).files) {
                 val now = System.currentTimeMillis()
                 if (now - lastReport > REPORT_MS) {
                     lastReport = now
                     report(ModelState.Unpacking(counting.count, archiveBytes))
                 }
             }
-            ModelArchive.install(staging, files.dir)
+            ModelArchive.install(staging, dirOf(id))
         } finally {
             staging.deleteRecursively()
         }
@@ -236,13 +307,11 @@ internal class UnpackLimits(
     val reserveBytes: Long = 256L shl 20,
 )
 
-/** Checks, unpacks and puts in place a model archive. */
+/**
+ * Checks, unpacks and puts in place a model archive. A custom address or an imported file has no known hash, see
+ * [ModelRegistry.pinFor]: it is only held to the [UnpackLimits].
+ */
 internal object ModelArchive {
-    /** A custom address or an imported file has no known hash: it is only held to the [UnpackLimits]. */
-    val PINS = mapOf(
-        Elegast.DEFAULT_MODEL_URL to ArchivePin(488_140_948, "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d"),
-    )
-
     /** True when the Content-Range header of a 416 answer gives the size of the server file as [partBytes]. */
     fun isWholeFile(contentRange: String?, partBytes: Long): Boolean =
         partBytes > 0 && contentRange?.trim()?.let { Regex("bytes \\*/(\\d+)").matchEntire(it) }?.groupValues?.get(1)?.toLongOrNull() == partBytes
@@ -267,7 +336,14 @@ internal object ModelArchive {
      * Writes the files the recogniser needs from a tar.bz2 archive into [staging], under their own name only, so no
      * entry can write outside it. [freeBytes] is the free space on the storage.
      */
-    suspend fun extract(archive: InputStream, staging: File, freeBytes: () -> Long, limits: UnpackLimits = UnpackLimits(), onProgress: () -> Unit = {}) {
+    suspend fun extract(
+        archive: InputStream,
+        staging: File,
+        freeBytes: () -> Long,
+        limits: UnpackLimits = UnpackLimits(),
+        names: Set<String> = ModelFiles.REQUIRED_NAMES,
+        onProgress: () -> Unit = {},
+    ) {
         val context = currentCoroutineContext()
         var total = 0L
         TarArchiveInputStream(BZip2CompressorInputStream(archive, true)).use { tar ->
@@ -276,7 +352,7 @@ internal object ModelArchive {
                 val entry = tar.nextEntry ?: break
                 if (!entry.isFile || entry.isSymbolicLink || entry.isLink) continue
                 val name = entry.name.substringAfterLast('/')
-                if (name !in ModelFiles.REQUIRED_NAMES) continue
+                if (name !in names) continue
                 if (entry.realSize > limits.entryBytes || total + entry.realSize > limits.totalBytes) throw IOException(TOO_LARGE)
                 if (freeBytes() - entry.realSize < limits.reserveBytes) throw IOException("There is not enough free space to unpack the model")
                 var written = 0L
@@ -295,7 +371,7 @@ internal object ModelArchive {
                 total += written
             }
         }
-        if (!ModelFiles(staging).isComplete()) throw IOException("The archive does not hold the expected model files")
+        if (!ModelFiles(staging, names).isComplete()) throw IOException("The archive does not hold the expected model files")
     }
 
     /** Moves [staging] to [target]. The old model is moved aside first and comes back when the move fails. */

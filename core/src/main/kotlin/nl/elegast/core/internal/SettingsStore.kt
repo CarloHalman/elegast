@@ -8,9 +8,12 @@ import nl.elegast.core.Settings
 
 /** The settings, kept in the app's preferences. A stored -1 means no limit. */
 internal class SettingsStore(private val prefs: SharedPreferences) {
+    private val storedActive = ModelRegistry.orDefault(prefs.getString(KEY_ACTIVE_MODEL, null)).id
+
     private val mutableState = MutableStateFlow(
         Settings(
-            modelUrl = prefs.getString(KEY_MODEL_URL, null) ?: Elegast.DEFAULT_MODEL_URL,
+            modelUrl = prefs.getString(KEY_MODEL_URL, null)?.takeIf { it.isNotBlank() } ?: ModelRegistry.orDefault(storedActive).url,
+            activeModelId = storedActive,
             maxAudioBytes = if (prefs.contains(KEY_MAX_BYTES)) prefs.getLong(KEY_MAX_BYTES, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_BYTES,
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
             keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
@@ -19,10 +22,18 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
     val state: StateFlow<Settings> = mutableState
     val value: Settings get() = mutableState.value
 
+    /** An empty address means the address of the active model. */
     fun setModelUrl(url: String) {
-        val clean = url.trim().ifEmpty { Elegast.DEFAULT_MODEL_URL }
+        val clean = url.trim().ifEmpty { ModelRegistry.orDefault(value.activeModelId).url }
         prefs.edit().putString(KEY_MODEL_URL, clean).apply()
         mutableState.value = value.copy(modelUrl = clean)
+    }
+
+    /** Makes [id] the active model. Its own address replaces a typed one, which belonged to the model before. */
+    fun setActiveModel(id: String) {
+        val spec = ModelRegistry.find(id) ?: return
+        prefs.edit().putString(KEY_ACTIVE_MODEL, spec.id).remove(KEY_MODEL_URL).apply()
+        mutableState.value = value.copy(activeModelId = spec.id, modelUrl = spec.url)
     }
 
     fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {
@@ -39,6 +50,7 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
 
     private companion object {
         const val KEY_MODEL_URL = "model_url"
+        const val KEY_ACTIVE_MODEL = "active_model"
         const val KEY_MAX_BYTES = "max_audio_bytes"
         const val KEY_MAX_MONTHS = "max_audio_age_months"
         const val KEY_KEEP_NO_AUDIO = "keep_no_audio"

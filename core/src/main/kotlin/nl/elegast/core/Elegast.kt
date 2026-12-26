@@ -62,7 +62,7 @@ interface Elegast {
     suspend fun exportForShare(ids: List<String>?): ShareExport =
         export(if (ids == null) ExportSelection.Everything else ExportSelection.Notes(ids))
 
-    /** Downloads the transcription model from [Settings.modelUrl]. */
+    /** Downloads the active transcription model from [Settings.modelUrl]. */
     fun downloadModel()
 
     fun cancelModelDownload()
@@ -73,6 +73,28 @@ interface Elegast {
     fun deleteModel()
 
     fun setModelUrl(url: String)
+
+    /** Every model the app knows, with its state, the active one marked. It follows downloads and deletes. */
+    val modelList: StateFlow<List<ModelInfo>>
+
+    /** Downloads the model with this id from its own address. An unknown id does nothing. */
+    fun downloadModel(id: String)
+
+    /** Unpacks an archive the user already has into the model with this id. An unknown id does nothing. */
+    fun importModel(id: String, archiveUri: String)
+
+    /** Stops the download of the model with this id, if it is the one downloading. */
+    fun cancelModelDownload(id: String)
+
+    /** Deletes the model with this id from the phone. The notes stay. */
+    fun deleteModel(id: String)
+
+    /**
+     * Makes this model the one that reads new notes. It also becomes the model of [modelState], [downloadModel] and
+     * [deleteModel] without an id. An unknown id does nothing. A model that is not on the phone can be made active: notes
+     * then wait until it is downloaded.
+     */
+    fun setActiveModel(id: String)
 
     /** Sets the audio limits. A null value means no limit. Audio past a limit is deleted, oldest first. [maxAgeMonths] is at least 1. */
     fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?)
@@ -126,6 +148,9 @@ interface Elegast {
         /** 10 GiB. */
         const val DEFAULT_MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
         const val DEFAULT_MAX_AUDIO_AGE_MONTHS = 6
+
+        /** The id of Parakeet TDT 0.6B v3, the model every install starts with. Also the name of its folder. */
+        const val DEFAULT_MODEL_ID = "parakeet-tdt-0.6b-v3-int8"
 
         const val DEFAULT_MODEL_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
@@ -181,13 +206,29 @@ sealed interface ModelState {
 }
 
 data class Settings(
+    /** The address [Elegast.downloadModel] without an id uses: the active model's own address unless one was typed. */
     val modelUrl: String = Elegast.DEFAULT_MODEL_URL,
+    /** The id of the model that reads new notes. */
+    val activeModelId: String = Elegast.DEFAULT_MODEL_ID,
     /** Null means no limit. */
     val maxAudioBytes: Long? = Elegast.DEFAULT_MAX_AUDIO_BYTES,
     /** Null means no limit. */
     val maxAudioAgeMonths: Int? = Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
     /** Delete the audio of every note as soon as it is transcribed. */
     val keepNoAudio: Boolean = false,
+)
+
+/** One model the app can use. */
+data class ModelInfo(
+    val id: String,
+    val name: String,
+    /** Language codes the model reads. */
+    val languages: List<String>,
+    /** The size of the download in bytes. */
+    val archiveBytes: Long,
+    val state: ModelState,
+    /** True for the model that reads new notes. */
+    val active: Boolean,
 )
 
 /**

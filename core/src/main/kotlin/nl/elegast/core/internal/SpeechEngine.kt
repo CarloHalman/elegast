@@ -41,44 +41,53 @@ internal interface SpeechEngine {
     suspend fun release(whileReleased: () -> Unit = {})
 }
 
-/** The files of the unpacked model that the recogniser needs. The weights file must sit next to the encoder. */
-internal class ModelFiles(val dir: File) {
-    val encoder = File(dir, "encoder.int8.onnx")
-    val encoderWeights = File(dir, "encoder.int8.weights")
-    val decoder = File(dir, "decoder.int8.onnx")
-    val joiner = File(dir, "joiner.int8.onnx")
-    val tokens = File(dir, "tokens.txt")
+/** The files of one unpacked model, in its own folder. The weights file must sit next to the encoder. */
+internal class ModelFiles(val dir: File, val names: Set<String> = REQUIRED_NAMES) {
+    constructor(dir: File, spec: ModelSpec) : this(dir, spec.files)
 
-    val all get() = listOf(encoder, encoderWeights, decoder, joiner, tokens)
+    val all get() = names.map { File(dir, it) }
+
+    fun file(name: String) = File(dir, name)
 
     fun isComplete() = all.all { it.isFile && it.length() > 0 }
 
     fun sizeBytes() = all.sumOf { if (it.isFile) it.length() else 0L }
 
     companion object {
-        /** The names of the files above, the only ones taken out of a model archive. */
-        val REQUIRED_NAMES = ModelFiles(File("")).all.map { it.name }.toSet()
+        /** The names of the files of Parakeet, the model every install starts with. */
+        val REQUIRED_NAMES: Set<String> = ModelRegistry.PARAKEET_V3.files
     }
 }
 
 /**
- * Parakeet on the phone through sherpa-onnx. A recorded file is cut into pieces of speech by the Silero voice detector.
- * [recognizerLock] guards the one loaded model and is held for one piece of speech at a time, so a spoken tag or the
- * live preview waits for one piece and not for a whole note.
+ * The speech model on the phone through sherpa-onnx, built from the description of the active model. A recorded file is
+ * cut into pieces of speech by the Silero voice detector. [recognizerLock] guards the one loaded model and is held for one
+ * piece of speech at a time, so a spoken tag or the live preview waits for one piece and not for a whole note. When the
+ * active model changes, the next piece loads the new one.
  */
-internal class ParakeetEngine(private val context: Context, private val models: ModelManager) : SpeechEngine {
+internal class SherpaEngine(private val context: Context, private val models: ModelManager) : SpeechEngine {
     private val recognizerLock = Mutex()
 
     /** Guarded by [recognizerLock]. */
     private var recognizer: OfflineRecognizer? = null
 
+    /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds. */
+    private var loadedId: String? = null
+
     override fun ready() = models.state.value is ModelState.Ready
 
     override suspend fun transcribe(speech: Speech): TranscriptResult = recognizerLock.withLock {
-        val loaded = recognizer ?: run {
+        val spec = models.spec
+        val loaded = recognizer?.takeIf { loadedId == spec.id } ?: run {
+            recognizer?.release()
+            recognizer = null
+            loadedId = null
             // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
-            if (!ready()) throw TranscriptionStopped("The transcription model is not on this phone")
-            createRecognizer(models.files).also { recognizer = it }
+            if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
+            createRecognizer(spec, models.filesOf(spec.id)).also {
+                recognizer = it
+                loadedId = spec.id
+            }
         }
         read(loaded, speech)
     }
@@ -95,6 +104,7 @@ internal class ParakeetEngine(private val context: Context, private val models: 
     override suspend fun release(whileReleased: () -> Unit) = recognizerLock.withLock {
         recognizer?.release()
         recognizer = null
+        loadedId = null
         whileReleased()
     }
 
@@ -112,19 +122,20 @@ internal class ParakeetEngine(private val context: Context, private val models: 
         }
     }
 
-    private fun createRecognizer(files: ModelFiles): OfflineRecognizer {
-        val transducer = OfflineTransducerModelConfig().apply {
-            encoder = files.encoder.path
-            decoder = files.decoder.path
-            joiner = files.joiner.path
+    private fun createRecognizer(spec: ModelSpec, files: ModelFiles): OfflineRecognizer {
+        val model = when (spec.engine) {
+            EngineKind.NEMO_TRANSDUCER -> OfflineModelConfig().apply {
+                transducer = OfflineTransducerModelConfig().apply {
+                    encoder = files.file("encoder.int8.onnx").path
+                    decoder = files.file("decoder.int8.onnx").path
+                    joiner = files.file("joiner.int8.onnx").path
+                }
+                tokens = files.file("tokens.txt").path
+                modelType = "nemo_transducer"
+            }
         }
-        val model = OfflineModelConfig().apply {
-            this.transducer = transducer
-            tokens = files.tokens.path
-            numThreads = THREADS
-            provider = "cpu"
-            modelType = "nemo_transducer"
-        }
+        model.numThreads = THREADS
+        model.provider = "cpu"
         val config = OfflineRecognizerConfig().apply {
             modelConfig = model
             decodingMethod = "greedy_search"
