@@ -6,16 +6,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.app.AudioStorageScreen
 import nl.elegast.app.LibraryScreen
 import nl.elegast.app.ui.ElegastChip
 import org.junit.Assert.assertEquals
@@ -29,9 +32,10 @@ class LayoutShiftTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
 
-    private fun assertSame(what: String, before: DpRect, after: DpRect, checkTop: Boolean = true) {
+    private fun assertSame(what: String, before: DpRect, after: DpRect, checkTop: Boolean = true, checkSize: Boolean = true) {
         assertEquals("$what: left", before.left.value, after.left.value, 0.1f)
         if (checkTop) assertEquals("$what: top", before.top.value, after.top.value, 0.1f)
+        if (!checkSize) return
         assertEquals("$what: width", before.width.value, after.width.value, 0.1f)
         assertEquals("$what: height", before.height.value, after.height.value, 0.1f)
     }
@@ -56,5 +60,27 @@ class LayoutShiftTest {
         rule.waitForIdle()
         rule.onNodeWithText("1 selected").assertExists()
         assertSame("title", before, rule.onNodeWithText(long).getBoundsInRoot(), checkTop = false)
+    }
+
+    @Test fun theAudioStorageBarAndFieldsStayPutWhileTyping() {
+        fake.setKeptBytes(3L * 1024 * 1024 * 1024)
+        rule.setScreen { AudioStorageScreen(fake) {} }
+        rule.waitForIdle()
+        val fields = rule.onAllNodes(hasSetTextAction())
+        val firstField = fields[0].getBoundsInRoot()
+        val secondField = fields[1].getBoundsInRoot()
+        val saved = rule.onNodeWithText("All changes saved").getBoundsInRoot()
+
+        fields[0].performTextReplacement("1")
+        rule.waitForIdle()
+        rule.onNodeWithText("Deletes about", substring = true).assertExists()
+        assertSame("message with a detail line", saved, rule.onNodeWithText("Unsaved changes").getBoundsInRoot(), checkTop = true, checkSize = false)
+        assertSame("first field", firstField, fields[0].getBoundsInRoot())
+        assertSame("second field", secondField, fields[1].getBoundsInRoot())
+
+        fields[0].performTextReplacement("abc")
+        rule.waitForIdle()
+        assertSame("message with a wrong value", saved, rule.onNodeWithText("Fix the fields above").getBoundsInRoot(), checkTop = true, checkSize = false)
+        assertSame("second field with an error", secondField, fields[1].getBoundsInRoot())
     }
 }

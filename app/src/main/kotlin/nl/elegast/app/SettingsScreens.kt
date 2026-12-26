@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -352,7 +353,7 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
                     )
                 }
             }
-            inUse?.takeIf { !limitsOff }?.let { bytes -> AudioInUse(bytes, settings.maxAudioBytes) }
+            if (!limitsOff) AudioInUse(inUse, settings.maxAudioBytes)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 LimitField(stringResource(R.string.audio_max_size), stringResource(R.string.unit_gb), sizeText, { sizeText = it }, !limitsOff, size == LimitInput.Invalid, KeyboardType.Decimal)
                 LimitField(stringResource(R.string.audio_keep_for), stringResource(R.string.unit_months), ageText, { ageText = it }, !limitsOff, age == LimitInput.Invalid, KeyboardType.Number)
@@ -423,34 +424,32 @@ fun SaveBar(changed: Boolean, valid: Boolean, message: String, detail: String?, 
     val m = LocalMetrics.current
     Column(Modifier.fillMaxWidth().background(p.bg)) {
         Divider()
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+        // The message and the detail line stand above the buttons and always have their place, so the bar has one height
+        // however the text changes while a limit is typed.
+        Column(Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!changed) Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(18.dp).alpha(if (changed) 0f else 1f))
                     Text(message, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (detail != null) {
-                    Text(
-                        detail,
-                        color = if (warn) p.mark2 else p.muted,
-                        fontWeight = if (warn) FontWeight.Bold else FontWeight.Normal,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                Text(
+                    detail ?: " ",
+                    color = if (warn) p.mark2 else p.muted,
+                    fontWeight = if (warn) FontWeight.Bold else FontWeight.Normal,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            if (changed) {
-                ElegastButton(stringResource(R.string.savebar_revert), onRevert, ghost = true)
-                ElegastButton(stringResource(R.string.savebar_save), onSave, enabled = valid)
-            } else {
-                // Nothing to save: a plain outlined label that does nothing, not a faded copy of the Save button.
-                Box(
-                    Modifier.heightIn(min = 44.dp).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.savebar_saved), color = p.accentText, fontWeight = FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                if (changed) {
+                    ElegastButton(stringResource(R.string.savebar_revert), onRevert, ghost = true)
+                    ElegastButton(stringResource(R.string.savebar_save), onSave, enabled = valid)
+                } else {
+                    // Nothing to save: a plain outlined label that does nothing, not a faded copy of the Save button.
+                    Box(
+                        Modifier.heightIn(min = 44.dp).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(stringResource(R.string.savebar_saved), color = p.accentText, fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
@@ -458,7 +457,7 @@ fun SaveBar(changed: Boolean, valid: Boolean, message: String, detail: String?, 
 
 /** How much audio is kept, and with a size limit a bar that shows how much of it is in use. */
 @Composable
-private fun AudioInUse(bytes: Long, maxBytes: Long?) {
+private fun AudioInUse(bytes: Long?, maxBytes: Long?) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Column {
@@ -466,7 +465,7 @@ private fun AudioInUse(bytes: Long, maxBytes: Long?) {
         SettingGroup {
             Column(Modifier.padding(horizontal = 14.dp, vertical = m.d(12))) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(AudioLimits.formatSize(bytes), Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
+                    Text(bytes?.let { AudioLimits.formatSize(it) } ?: "\u2026", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
                     Text(
                         maxBytes?.let { stringResource(R.string.audio_of_gb, AudioLimits.formatGb(it)) } ?: stringResource(R.string.audio_no_limit),
                         Modifier.alignByBaseline(),
@@ -474,7 +473,7 @@ private fun AudioInUse(bytes: Long, maxBytes: Long?) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                AudioLimits.usedFraction(bytes, maxBytes)?.let { part ->
+                (if (bytes == null) maxBytes?.let { 0f } else AudioLimits.usedFraction(bytes, maxBytes))?.let { part ->
                     Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.surface)) {
                         Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(p.accent))
                     }
@@ -494,8 +493,11 @@ private fun LimitField(label: String, unit: String, value: String, onChange: (St
             Text(unit, color = p.muted)
             ElegastChip(stringResource(R.string.limit_placeholder), selected = value.isBlank(), onClick = { onChange("") })
         }
-        if (invalid) {
-            Text(stringResource(if (keyboard == KeyboardType.Number) R.string.limit_invalid_months else R.string.limit_invalid_number), color = p.mark2, style = MaterialTheme.typography.bodySmall)
-        }
+        // The error line has its place when there is no error, so a wrong value does not push the fields down.
+        Text(
+            if (invalid) stringResource(if (keyboard == KeyboardType.Number) R.string.limit_invalid_months else R.string.limit_invalid_number) else " ",
+            color = p.mark2,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
