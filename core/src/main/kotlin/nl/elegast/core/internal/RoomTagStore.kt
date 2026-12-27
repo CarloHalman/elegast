@@ -19,15 +19,11 @@ internal class RoomTagStore(private val db: ElegastDb) : TagStore {
 
     override fun removeAlias(tagId: String, fold: String) = dao.deleteAlias(tagId, fold)
 
-    override fun clearAliases(tagId: String) = dao.deleteAliasesOf(tagId)
-
     override fun setLabel(id: String, label: String) = dao.updateLabel(id, label)
 
     override fun setAbout(id: String, about: String) = dao.updateAbout(id, about)
 
     override fun addNoteTag(noteId: String, tagId: String) = dao.addNoteTag(noteId, tagId)
-
-    override fun moveNoteTags(from: String, to: String) = dao.copyNoteTags(from, to)
 
     override fun deleteTag(id: String) = dao.deleteTag(id)
 }

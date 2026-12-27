@@ -32,10 +32,6 @@ internal class InMemoryTagStore : TagStore {
         if (aliasRows[fold]?.first == tagId) aliasRows.remove(fold)
     }
 
-    override fun clearAliases(tagId: String) {
-        aliasRows.values.removeAll { it.first == tagId }
-    }
-
     override fun setLabel(id: String, label: String) {
         records[id] = records.getValue(id).copy(label = label)
     }
@@ -46,10 +42,6 @@ internal class InMemoryTagStore : TagStore {
 
     override fun addNoteTag(noteId: String, tagId: String) {
         noteTags.add(noteId to tagId)
-    }
-
-    override fun moveNoteTags(from: String, to: String) {
-        noteTags.filter { it.second == from }.forEach { noteTags.add(it.first to to) }
     }
 
     override fun deleteTag(id: String) {

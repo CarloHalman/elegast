@@ -391,9 +391,6 @@ internal interface TagDao {
     @Query("DELETE FROM tag_aliases WHERE tag_id = :id AND alias_fold = :fold")
     fun deleteAlias(id: String, fold: String)
 
-    @Query("DELETE FROM tag_aliases WHERE tag_id = :id")
-    fun deleteAliasesOf(id: String)
-
     @Query("UPDATE tags SET label = :label WHERE id = :id")
     fun updateLabel(id: String, label: String)
 
@@ -402,9 +399,6 @@ internal interface TagDao {
 
     @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (:noteId, :tagId)")
     fun addNoteTag(noteId: String, tagId: String)
-
-    @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) SELECT note_id, :to FROM note_tags WHERE tag_id = :from")
-    fun copyNoteTags(from: String, to: String)
 
     @Query("DELETE FROM tags WHERE id = :id")
     fun deleteTag(id: String)

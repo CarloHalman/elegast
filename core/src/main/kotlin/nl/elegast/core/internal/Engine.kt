@@ -264,8 +264,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override suspend fun removeTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.removeAlias(id, alias) }
 
-    override suspend fun mergeTags(keepId: String, mergedId: String): TagResult = withContext(Dispatchers.IO) { tagService.merge(keepId, mergedId) }
-
     override suspend fun deleteTag(id: String): TagResult = withContext(Dispatchers.IO) { tagService.delete(id) }
 
     // Recording more into a note

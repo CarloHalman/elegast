@@ -209,9 +209,6 @@ interface Elegast {
 
     suspend fun removeTagAlias(id: String, alias: String): TagResult
 
-    /** Moves the label, aliases and notes of [mergedId] to [keepId] and removes [mergedId]. */
-    suspend fun mergeTags(keepId: String, mergedId: String): TagResult
-
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
     suspend fun deleteTag(id: String): TagResult
 

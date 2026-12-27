@@ -134,46 +134,6 @@ class TagServiceTest {
     }
 
     @Test
-    fun mergeMovesLabelAliasesAndNotes() {
-        val keep = service.resolve("Work")!!
-        val gone = service.resolve("Job")!!
-        val other = service.resolve("Office")!!
-        service.addAlias(gone, "career")
-        service.setAbout(gone, "paid things")
-        store.addNoteTag("n1", gone)
-        store.addNoteTag("n2", gone)
-        store.addNoteTag("n2", keep)
-
-        assertEquals(TagResult.Ok, service.merge(keep, gone))
-
-        assertNull(store.tag(gone))
-        assertEquals(setOf("Work", "Job", "career"), store.aliases(keep).toSet())
-        assertEquals(keep, service.resolve("career"))
-        assertEquals(keep, service.resolve("job"))
-        assertEquals(setOf("n1" to keep, "n2" to keep), store.noteTags)
-        assertEquals("paid things", store.tag(keep)!!.about)
-        assertEquals(setOf(keep, other), store.records.keys)
-    }
-
-    @Test
-    fun mergeKeepsTheAboutTextOfTheKeptTag() {
-        val keep = service.resolve("Work")!!
-        val gone = service.resolve("Job")!!
-        service.setAbout(keep, "mine")
-        service.setAbout(gone, "other")
-        service.merge(keep, gone)
-        assertEquals("mine", store.tag(keep)!!.about)
-    }
-
-    @Test
-    fun mergeNeedsTwoDifferentTags() {
-        val a = service.resolve("a")!!
-        assertTrue(service.merge(a, a) is TagResult.Refused)
-        assertTrue(service.merge(a, "missing") is TagResult.Refused)
-        assertEquals(1, store.records.size)
-    }
-
-    @Test
     fun aNewTagHasItsLabelAsAlias() {
         assertEquals(TagResult.Ok, service.add("  Garden "))
         val id = store.records.values.single { it.label == "Garden" }.id

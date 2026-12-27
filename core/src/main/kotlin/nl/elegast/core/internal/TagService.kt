@@ -15,15 +15,13 @@ internal interface TagStore {
     fun insertTag(tag: TagRecord)
     fun addAlias(tagId: String, alias: String, fold: String)
     fun removeAlias(tagId: String, fold: String)
-    fun clearAliases(tagId: String)
     fun setLabel(id: String, label: String)
     fun setAbout(id: String, about: String)
     fun addNoteTag(noteId: String, tagId: String)
-    fun moveNoteTags(from: String, to: String)
     fun deleteTag(id: String)
 }
 
-/** The tag rules: resolving words, labels and aliases, adding, merging and deleting. */
+/** The tag rules: resolving words, labels and aliases, adding and deleting. */
 internal class TagService(
     private val store: TagStore,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -136,25 +134,6 @@ internal class TagService(
     fun setAbout(id: String, about: String): TagResult = write {
         store.setAbout(id, about.trim())
         TagResult.Ok
-    }
-
-    /** The label and aliases of [mergedId] become aliases of [keepId], its notes move over, and it is removed. */
-    fun merge(keepId: String, mergedId: String): TagResult {
-        if (keepId == mergedId) return TagResult.Refused("Choose two different tags")
-        return write {
-            val keep = store.tag(keepId) ?: return@write TagResult.Refused("The tag no longer exists")
-            val merged = store.tag(mergedId) ?: return@write TagResult.Refused("The tag no longer exists")
-            val names = (store.aliases(mergedId) + merged.label).distinctBy { Tags.fold(it) }
-            store.clearAliases(mergedId)
-            for (name in names) {
-                val fold = Tags.fold(name)
-                if (store.aliasOwner(fold) == null) store.addAlias(keepId, name, fold)
-            }
-            store.moveNoteTags(mergedId, keepId)
-            if (keep.about.isBlank() && merged.about.isNotBlank()) store.setAbout(keepId, merged.about)
-            store.deleteTag(mergedId)
-            TagResult.Ok
-        }
     }
 
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */

@@ -378,15 +378,6 @@ class FakeElegast : Elegast {
         return TagResult.Ok
     }
 
-    override suspend fun mergeTags(keepId: String, mergedId: String): TagResult {
-        tagCalls += "merge:$keepId:$mergedId"
-        val merged = _tags.value.firstOrNull { it.id == mergedId } ?: return TagResult.Refused("No such tag")
-        _tags.value = _tags.value.filter { it.id != mergedId }.map {
-            if (it.id == keepId) it.copy(aliases = it.aliases + merged.aliases, noteCount = it.noteCount + merged.noteCount) else it
-        }
-        return TagResult.Ok
-    }
-
     override suspend fun deleteTag(id: String): TagResult {
         tagCalls += "delete:$id"
         _tags.value = _tags.value.filter { it.id != id }
