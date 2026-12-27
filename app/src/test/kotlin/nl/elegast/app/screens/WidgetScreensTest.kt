@@ -182,6 +182,20 @@ class WidgetScreensTest {
         assertEquals(R.drawable.ic_tile_herb_rec, tileIcon(running = true))
     }
 
+    @Test fun theTileSaysRecordingWhileANoteRunsOrStarts() {
+        val recording = RecordingState.Recording("n", 0, NoteMode.NOTE)
+        for (state in listOf(recording, RecordingState.Starting)) {
+            val look = tileLook(state)
+            assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, look.tileState)
+            assertEquals("Recording, tap to stop", app.getString(look.hint))
+            assertEquals(R.drawable.ic_tile_herb_rec, look.icon)
+        }
+        val idle = tileLook(RecordingState.Idle)
+        assertEquals(android.service.quicksettings.Tile.STATE_INACTIVE, idle.tileState)
+        assertEquals("Tap to record", app.getString(idle.hint))
+        assertEquals(R.drawable.ic_tile_herb, idle.icon)
+    }
+
     @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartANote() {
         val intent = tileLaunch(app, RecordingState.Idle)
         assertEquals(MainActivity::class.java.name, intent.component?.className)

@@ -8,6 +8,12 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 
@@ -21,7 +27,27 @@ import nl.elegast.core.RecordingState
  * intent, as the launcher screen is open to every app and must not act on what an intent says. A tap that stops a running note stops it right here, as the notification button does.
  */
 class QuickNoteTileService : TileService() {
-    override fun onStartListening() = refreshTile(this, qsTile, Elegast.get(this).recordingState.value)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var watching: Job? = null
+
+    /**
+     * Every time the panel shows the tile, and for as long as it stays in view, the tile follows the recording state itself. It does
+     * not wait for [refresh]: a tile that only changed when the app asked for it kept its idle text while a note recorded.
+     */
+    override fun onStartListening() {
+        watching?.cancel()
+        watching = scope.launch { Elegast.get(this@QuickNoteTileService).recordingState.collect { refreshTile(this@QuickNoteTileService, qsTile, it) } }
+    }
+
+    override fun onStopListening() {
+        watching?.cancel()
+        watching = null
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
 
     override fun onClick() {
         val elegast = Elegast.get(this)
@@ -114,16 +140,28 @@ internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 internal fun tileTap(state: RecordingState): TileTap =
     if (state is RecordingState.Recording) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
 
+/** What the tile shows for a recording [state]: its colour state, its hint and its glyph. */
+internal data class TileLook(val tileState: Int, val hint: Int, val icon: Int)
+
+internal fun tileLook(state: RecordingState): TileLook {
+    val running = state != RecordingState.Idle
+    return TileLook(
+        tileState = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+        hint = if (running) R.string.tile_recording else R.string.tile_idle,
+        // The herb holds a stop square for a running note, so the state does not rest on the tile colour alone.
+        icon = tileIcon(running),
+    )
+}
+
 /** The tile glyph: the herb, with a stop square in place of the microphone while a note runs. */
 internal fun tileIcon(running: Boolean): Int = if (running) R.drawable.ic_tile_herb_rec else R.drawable.ic_tile_herb
 
 internal fun refreshTile(context: Context, tile: Tile?, state: RecordingState) {
     tile ?: return
-    val running = state != RecordingState.Idle
-    tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    val look = tileLook(state)
+    tile.state = look.tileState
     tile.label = context.getString(R.string.tile_label)
-    tile.subtitle = context.getString(if (running) R.string.tile_recording else R.string.tile_idle)
-    // The herb holds a stop square for a running note, so the state does not rest on the tile colour alone.
-    tile.icon = Icon.createWithResource(context, tileIcon(running))
+    tile.subtitle = context.getString(look.hint)
+    tile.icon = Icon.createWithResource(context, look.icon)
     tile.updateTile()
 }

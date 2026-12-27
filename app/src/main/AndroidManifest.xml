@@ -73,9 +73,6 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
-            <meta-data
-                android:name="android.service.quicksettings.ACTIVE_TILE"
-                android:value="true" />
         </service>
 
         <!-- Compose brings in the emoji2 initializer, which sets up EmojiCompat at every start and then loads an emoji font

@@ -51,6 +51,15 @@ class ManifestTest {
         assertEquals(nl.elegast.app.R.drawable.ic_tile_herb, tile.icon)
     }
 
+    @Test fun theTileIsNotAnActiveTileSoThePanelAlwaysAsksItForItsState() {
+        // An active tile is bound only when the app asks, and kept its idle text while a note recorded. A plain tile is bound each time the panel shows it.
+        val tile = app.packageManager.getServiceInfo(
+            android.content.ComponentName(app, nl.elegast.app.QuickNoteTileService::class.java),
+            PackageManager.GET_META_DATA,
+        )
+        assertEquals(false, tile.metaData?.containsKey("android.service.quicksettings.ACTIVE_TILE") ?: false)
+    }
+
     @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
         val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
         // Every activity counts, also one a library adds, such as the empty test activity of the Compose test library.
