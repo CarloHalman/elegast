@@ -130,10 +130,10 @@ internal class QueueRunner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: TranscriptionStopped) {
-            Log.d(TAG, "The note waits in the queue for the model.", e)
+            Log.d(LOG_TAG, "The note waits in the queue for the model.", e)
         } catch (e: Exception) {
             stuckRows = true
-            Log.w(TAG, "The queue stopped and runs again at the next kick", e)
+            Log.w(LOG_TAG, "The queue stopped and runs again at the next kick", e)
         }
     }
 
@@ -145,7 +145,7 @@ internal class QueueRunner(
         // A meeting waits for the speaker models, and the next kick reads it once they are there or failed.
         if (meeting && speakerModels.state.value is ModelState.Missing) speakerModels.download()
         if (meeting && speakerModels.busy) return false
-        val speakers = if (meeting) speakersOf(diarizer) else null
+        val speakers: (suspend (File) -> List<SpeakerTurn>)? = if (meeting) diarizer::diarizeFile else null
         pipeline.transcribe(note, settings.value.keepNoAudio, speakers) { pcm ->
             speech.transcribe(pcm) { if (paused.value) throw TranscriptionStopped("Android paused the background work") }
         }
@@ -168,11 +168,5 @@ internal class QueueRunner(
     suspend fun cleanupAudio() = retentionLock.withLock {
         val limits = settings.value
         pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
-    }
-
-    private fun speakersOf(diarizer: Diarizer): suspend (File) -> List<SpeakerTurn> = { pcm -> diarizer.diarizeFile(pcm) }
-
-    private companion object {
-        const val TAG = "Elegast"
     }
 }

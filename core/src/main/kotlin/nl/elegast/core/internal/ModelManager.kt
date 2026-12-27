@@ -35,7 +35,7 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 internal class ModelManager(
     private val context: Context,
     private val scope: CoroutineScope,
-    initialActiveId: String = ModelRegistry.DEFAULT_ID,
+    initialActiveId: String = Elegast.DEFAULT_MODEL_ID,
     /** The models this manager handles. The first is the fallback for an unknown id. */
     private val specs: List<ModelSpec> = ModelRegistry.all,
     /** What a download of an archive without a known size may take, and what an unpack may write. */

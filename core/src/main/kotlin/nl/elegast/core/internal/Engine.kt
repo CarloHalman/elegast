@@ -51,7 +51,7 @@ internal const val LOG_TAG = "Elegast"
 internal class Engine private constructor(private val context: Context) : Elegast {
     // A failure in background work, such as a full storage, is logged and never stops the app: the app must still open
     // to record, export or delete notes. The queue tries again later.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(TAG, "Background work failed", e) })
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(LOG_TAG, "Background work failed", e) })
     private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db")
         // A damaged file is moved aside, never deleted: the default of Android would take all text, tags and edits with it.
         .openHelperFactory(SetAsideOpenHelperFactory)
@@ -335,8 +335,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     companion object {
-        private const val TAG = "Elegast"
-
         @Volatile
         private var instance: Engine? = null
 

@@ -108,7 +108,7 @@ internal class RecordingService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), type)
         } catch (e: RuntimeException) {
             // Android 15 refuses data sync once its daily time is used up, and the microphone is refused from the background.
-            Log.w(TAG, "The foreground was refused", e)
+            Log.w(LOG_TAG, "The foreground was refused", e)
             val engine = Engine.get(applicationContext)
             if (type == ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) engine.cancelStart() else engine.pauseBackgroundWork()
             return false
@@ -173,7 +173,6 @@ internal class RecordingService : Service() {
     }
 
     companion object {
-        private const val TAG = "Elegast"
         private const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_RECORD = "nl.elegast.core.RECORD"

@@ -106,8 +106,6 @@ internal object ModelRegistry {
     /** The models the app offers, in the order of the "Get another model" page. One entry each. */
     val all: List<ModelSpec> = listOf(PARAKEET_V3, COHERE_NANO, WHISPER_BASE)
 
-    const val DEFAULT_ID = Elegast.DEFAULT_MODEL_ID
-
     fun find(id: String): ModelSpec? = all.firstOrNull { it.id == id }
 
     /** The model with this id, or the default one for an id this version does not know. */

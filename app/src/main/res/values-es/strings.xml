@@ -4,7 +4,6 @@
     <string name="action_delete">Eliminar</string>
     <string name="action_add">Añadir</string>
     <string name="action_ok">OK</string>
-    <string name="action_export">Exportar</string>
     <string name="state_selected">Seleccionado</string>
     <string name="filter_any">Cualquiera</string>
     <string name="theme_system">Sistema</string>
