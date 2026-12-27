@@ -30,11 +30,25 @@ RUN set -eux \
  && /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk "platforms;android-${PLATFORM}" "build-tools;${BUILD_TOOLS}" \
  && rm -rf /opt/android-sdk/.temp
 
+# The Android framework that Robolectric runs the screen tests on, as Robolectric 4.18.1 asks for it for SDK 36. Robolectric
+# takes it from the local Maven folder when it is there and downloads it (220 MB) otherwise, also after a Robolectric
+# update that asks for another version.
+FROM ${JDK_IMAGE} AS robolectric
+ARG ANDROID_ALL=16-robolectric-13921718-2-i7
+ARG ANDROID_ALL_SHA256=1dbb8f78966631f0483b7e625f279c3b33931de573660645fb2c41d130732a9b
+RUN set -eux \
+ && dir="/m2/repository/org/robolectric/android-all-instrumented/${ANDROID_ALL}" \
+ && jar="$dir/android-all-instrumented-${ANDROID_ALL}.jar" \
+ && mkdir -p "$dir" \
+ && curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/${ANDROID_ALL}/android-all-instrumented-${ANDROID_ALL}.jar" \
+ && echo "${ANDROID_ALL_SHA256}  $jar" | sha256sum -c -
+
 FROM ${JDK_IMAGE}
 # Not root, and the SDK folder is the user's, so Gradle can fetch a package the build asks for that is not here yet.
 RUN useradd --create-home --uid 10001 builder
 COPY --from=fetch /opt/gradle /opt/gradle
 COPY --from=fetch --chown=builder:builder /opt/android-sdk /opt/android-sdk
+COPY --from=robolectric --chown=builder:builder /m2 /home/builder/.m2
 COPY run-tests.sh /usr/local/bin/elegast-run-tests
 ENV ANDROID_HOME=/opt/android-sdk \
     PATH=/opt/gradle/bin:$PATH
