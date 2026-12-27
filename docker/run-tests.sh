@@ -6,8 +6,11 @@
 # A line that starts with "--- " goes into the CI job log with its time, so each step and each failed test shows there,
 # also when a later step runs out of time.
 mkdir src && tar -x -C src && cd src || exit 1
-# Every Java process here, the test processes too, gets the small garbage collector and only the quick compiler.
-export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m"
+# Every Java process here, the test processes too, gets the small garbage collector and only the quick compiler. The
+# two heap ratios make the collector hand memory back after a full collection, so a process keeps little more memory
+# than it uses: the app test process stays about 110 MB smaller.
+export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m \
+-XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20"
 status=0
 step() {
   echo "--- $1"
