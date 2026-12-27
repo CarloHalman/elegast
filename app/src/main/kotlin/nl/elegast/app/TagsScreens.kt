@@ -61,7 +61,9 @@ import androidx.compose.ui.platform.LocalContext
 fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    // Null until the list is there, so "no tags yet" is never shown while it loads.
+    val loaded by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
+    val tags = loaded.orEmpty()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -84,7 +86,8 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(stringResource(R.string.tags_title), onBack)
-        if (tags.isEmpty()) Text(stringResource(R.string.tags_empty), Modifier.padding(m.d(16)), color = p.muted)
+        if (loaded == null) Text(stringResource(R.string.common_loading), Modifier.padding(m.d(16)), color = p.muted)
+        else if (tags.isEmpty()) Text(stringResource(R.string.tags_empty), Modifier.padding(m.d(16)), color = p.muted)
         LazyColumn(Modifier.weight(1f).padding(horizontal = m.d(16))) {
             items(tags, key = { it.id }) { tag ->
                 Column {
@@ -142,7 +145,8 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
 fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    val loaded by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
+    val tags = loaded.orEmpty()
     val tag: Tag? = tags.firstOrNull { it.id == id }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -194,7 +198,10 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(tag?.label ?: stringResource(R.string.tag_default_title), ::leave)
-        val current = tag ?: return@Column
+        val current = tag ?: run {
+            Text(stringResource(if (loaded == null) R.string.common_loading else R.string.tag_not_found), Modifier.padding(m.d(16)), color = p.muted)
+            return@Column
+        }
         fun perform(action: suspend () -> TagResult) {
             scope.launch { message = (action() as? TagResult.Refused)?.let { failureText(context, it.reason, it.args) } }
         }

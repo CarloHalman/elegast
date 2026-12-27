@@ -296,6 +296,9 @@
     <string name="limit_invalid_number">Gebruik een getal, of laat het leeg.</string>
     <string name="tags_title">Tags</string>
     <string name="tags_empty">Nog geen tags. Een woord dat je in de tagstap typt, wordt een tag.</string>
+    <string name="common_loading">Laden</string>
+    <string name="note_not_found">Deze notitie bestaat niet meer</string>
+    <string name="tag_not_found">Deze tag bestaat niet meer</string>
     <string name="tags_new_label">Naam van de nieuwe tag</string>
     <string name="tags_new">Nieuwe tag</string>
     <string name="tag_default_title">Tag</string>

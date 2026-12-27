@@ -296,6 +296,9 @@
     <string name="limit_invalid_number">Use a number, or leave it empty.</string>
     <string name="tags_title">Tags</string>
     <string name="tags_empty">No tags yet. A word you type in the tag step becomes a tag.</string>
+    <string name="common_loading">Loading</string>
+    <string name="note_not_found">This note is not there any more</string>
+    <string name="tag_not_found">This tag is not there any more</string>
     <string name="tags_new_label">Label of the new tag</string>
     <string name="tags_new">New tag</string>
     <string name="tag_default_title">Tag</string>

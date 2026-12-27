@@ -54,10 +54,24 @@ class NoteScreenTest {
         rule.onNodeWithText("00:12").assertIsDisplayed()
     }
 
-    @Test fun anUnknownNoteShowsOnlyTheBarWithDisabledActions() {
+    @Test fun anUnknownNoteSaysItIsNotThereAndDisablesTheActions() {
         show("missing")
         rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithText("This note is not there any more").assertIsDisplayed()
         rule.onNodeWithContentDescription("More actions").assertIsNotEnabled()
+    }
+
+    @Test fun aNoteThatIsLoadingSaysSoAndThenShowsItself() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fake.noteGate = gate
+        fake.setNotes(testNote("n1", "Call the plumber", text = "Call the plumber about the leak"))
+        show()
+        rule.onNodeWithText("Loading").assertIsDisplayed()
+        rule.onAllNodesWithText("This note is not there any more").assertCountEquals(0)
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
+        rule.onAllNodesWithText("Loading").assertCountEquals(0)
     }
 
     @Test fun paragraphsShowTheirTimeAndSpeaker() {

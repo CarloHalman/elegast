@@ -34,6 +34,17 @@ class TagsScreenTest {
         rule.waitForIdle()
     }
 
+    @Test fun theListSaysLoadingBeforeItClaimsThereAreNoTags() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fake.tagsGate = gate
+        show()
+        rule.onNodeWithText("Loading").assertIsDisplayed()
+        rule.onAllNodesWithText("No tags yet. A word you type in the tag step becomes a tag.").assertCountEquals(0)
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithText("No tags yet. A word you type in the tag step becomes a tag.").assertIsDisplayed()
+    }
+
     @Test fun emptyListTellsHowTagsAreMade() {
         show()
         rule.onNodeWithText("No tags yet. A word you type in the tag step becomes a tag.").assertIsDisplayed()
@@ -125,6 +136,23 @@ class TagPageTest {
         testTag("a", "home", about = "At home", noteCount = 2, aliases = listOf("home", "house")),
         testTag("b", "work", noteCount = 1),
     )
+
+    @Test fun aTagThatIsNotThereSaysSo() {
+        show("missing")
+        rule.onNodeWithText("This tag is not there any more").assertIsDisplayed()
+    }
+
+    @Test fun theTagPageSaysLoadingWhileTheTagsLoad() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fake.tagsGate = gate
+        tags()
+        show()
+        rule.onNodeWithText("Loading").assertIsDisplayed()
+        rule.onAllNodesWithText("This tag is not there any more").assertCountEquals(0)
+        gate.complete(Unit)
+        rule.waitForIdle()
+        field(0).assertFieldText("home")
+    }
 
     @Test fun showsLabelAboutAndAliases() {
         tags()

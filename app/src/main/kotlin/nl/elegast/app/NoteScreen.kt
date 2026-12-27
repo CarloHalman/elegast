@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -86,7 +87,9 @@ import androidx.compose.ui.platform.LocalContext
 fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List<String>) -> Unit, onDraft: (Boolean) -> Unit = {}) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val note: Note? by remember(id) { elegast.note(id) }.collectAsStateWithLifecycle(null)
+    // Null until the first answer: then the note is loading, and an answer of null means it is not there.
+    val answer: NoteAnswer? by remember(id) { elegast.note(id).map { NoteAnswer(it) } }.collectAsStateWithLifecycle(null)
+    val note: Note? = answer?.note
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var addTags by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -180,7 +183,10 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                 }
             }
         }
-        if (current == null || summary == null) return@Column
+        if (current == null || summary == null) {
+            Text(stringResource(if (answer == null) R.string.common_loading else R.string.note_not_found), Modifier.padding(m.d(16)), color = p.muted)
+            return@Column
+        }
         val now = remember { System.currentTimeMillis() }
         // The facts scroll with the text, so the keyboard leaves the paragraphs the room. Each paragraph has the same
         // frame inset whether it is read or edited: the frame only shows while editing, and the text never moves.
@@ -299,6 +305,9 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         )
     }
 }
+
+/** What the core answered about a note: [note] is null when there is no such note. */
+private class NoteAnswer(val note: Note?)
 
 /**
  * Adds tags to a note that is already saved, with the same words as the tag step: typed words and ticked tags. The core

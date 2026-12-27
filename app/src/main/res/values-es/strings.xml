@@ -302,6 +302,9 @@
     <string name="limit_invalid_number">Usa un número, o déjalo vacío.</string>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_empty">Aún no hay etiquetas. Una palabra que escribas en el paso de etiquetas se convierte en etiqueta.</string>
+    <string name="common_loading">Cargando</string>
+    <string name="note_not_found">Esta nota ya no existe</string>
+    <string name="tag_not_found">Esta etiqueta ya no existe</string>
     <string name="tags_new_label">Nombre de la nueva etiqueta</string>
     <string name="tags_new">Nueva etiqueta</string>
     <string name="tag_default_title">Etiqueta</string>

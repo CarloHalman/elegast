@@ -172,7 +172,13 @@ class FakeElegast : Elegast {
 
     private fun fold(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase()
 
-    override fun note(id: String): Flow<Note?> = _notes.map { all -> all.firstOrNull { it.summary.id == id } }
+    /** While set, [note] gives nothing until it is completed, so a test sees the loading state of the note screen. */
+    var noteGate: CompletableDeferred<Unit>? = null
+
+    override fun note(id: String): Flow<Note?> = flow {
+        noteGate?.await()
+        emitAll(_notes.map { all -> all.firstOrNull { it.summary.id == id } })
+    }
 
     /** The calls of [editText], and what it answers: false stands for a note that cannot be saved, [editThrows] for an error. */
     val edits = mutableListOf<Pair<String, Map<Int, String>>>()
