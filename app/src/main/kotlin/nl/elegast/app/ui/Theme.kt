@@ -27,6 +27,7 @@ class Palette(
     val dark: Boolean,
     val bg: Color,
     val surface: Color,
+    /** The edge of a control or a box: at least 3:1 against the background and the surface, in both themes. */
     val border: Color,
     val text: Color,
     val muted: Color,
@@ -59,14 +60,14 @@ fun palette(appearance: Appearance, dark: Boolean): Palette {
     val a = if (dark) appearance.accent.dark else appearance.accent.light
     return if (dark) {
         Palette(
-            true, Color(0xFF12151A), Color(0xFF1C2128), Color(0xFF2D343E), Color(0xFFEEF1F5), Color(0xFF9BA6B5),
+            true, Color(0xFF12151A), Color(0xFF1C2128), Color(0xFF667383), Color(0xFFEEF1F5), Color(0xFF9BA6B5),
             Color(0xFFF2A650), Color(0xFF111111), Color(0xFF6DB0FF), Color(0xFFF2A650), Color(0x9E000000),
             a.fill, a.on, a.text,
         )
     } else {
         Palette(
-            false, Color(0xFFFFFFFF), Color(0xFFF2F4F7), Color(0xFFDDE2E9), Color(0xFF12161C), Color(0xFF545E6D),
-            Color(0xFFF29A1F), Color(0xFF111111), Color(0xFF0A5FD0), Color(0xFFA85300), Color(0x730A0E14),
+            false, Color(0xFFFFFFFF), Color(0xFFF2F4F7), Color(0xFF7A8594), Color(0xFF12161C), Color(0xFF545E6D),
+            Color(0xFFC96F00), Color(0xFF111111), Color(0xFF0A5FD0), Color(0xFFA85300), Color(0x730A0E14),
             a.fill, a.on, a.text,
         )
     }

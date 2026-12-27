@@ -36,7 +36,7 @@ enum class Accent(@StringRes val label: Int, val light: AccentColors, val dark: 
     BLUE(R.string.accent_blue, AccentColors(0x0A5FD0, 0xFFFFFF, 0x0A5FD0), AccentColors(0x5AA2FF, 0x08101C, 0x7AB8FF)),
     SKY(R.string.accent_sky, AccentColors(0x56B4E9, 0x0B1520, 0x0B6A9E), AccentColors(0x56B4E9, 0x0B1520, 0x7CC4F0)),
     NAVY(R.string.accent_navy, AccentColors(0x1B3A8F, 0xFFFFFF, 0x1B3A8F), AccentColors(0x7B98EE, 0x08101C, 0x9DB4F2)),
-    TEAL(R.string.accent_teal, AccentColors(0x0E7C86, 0xFFFFFF, 0x0E7C86), AccentColors(0x3CC2CF, 0x06161A, 0x5FD3DE)),
+    TEAL(R.string.accent_teal, AccentColors(0x0E7C86, 0xFFFFFF, 0x0B7580), AccentColors(0x3CC2CF, 0x06161A, 0x5FD3DE)),
     GREEN(R.string.accent_green, AccentColors(0x007A5A, 0xFFFFFF, 0x007A5A), AccentColors(0x2FC29B, 0x06150F, 0x4FD3AE)),
     YELLOW(R.string.accent_yellow, AccentColors(0xF0E442, 0x111111, 0x7A6A00), AccentColors(0xF0E442, 0x111111, 0xF0E442)),
     AMBER(R.string.accent_amber, AccentColors(0xF29A1F, 0x111111, 0xA85300), AccentColors(0xF2A650, 0x111111, 0xF2A650)),
