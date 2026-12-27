@@ -157,6 +157,8 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val label = labelDraft ?: tag?.label.orEmpty()
     val about = aboutDraft ?: tag?.about.orEmpty()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    // Taking off a name is asked first, so a tap that slips does not lose a name the notes were tagged with.
+    var confirmAlias by rememberSaveable { mutableStateOf<String?>(null) }
     var closed by remember { mutableStateOf(false) }
 
     /** Leaves the page once, also when the tag list and the delete both ask for it. */
@@ -221,9 +223,9 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                     current.aliases.filter { !it.equals(current.label, ignoreCase = true) }.forEach { alias ->
                         Row(
                             Modifier
+                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tag_remove_alias, alias)) { confirmAlias = alias }
                                 .clip(CircleShape)
                                 .background(p.surface)
-                                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tag_remove_alias, alias)) { perform { elegast.removeTagAlias(id, alias) } }
                                 .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -243,6 +245,18 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
             }
             ElegastButton(stringResource(R.string.tag_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), ghost = true, icon = Icons.Trash)
         }
+    }
+    confirmAlias?.let { alias ->
+        ConfirmDialog(
+            title = stringResource(R.string.tag_alias_remove_title, alias),
+            text = stringResource(R.string.tag_alias_remove_text),
+            confirm = stringResource(R.string.tag_alias_remove),
+            onConfirm = {
+                confirmAlias = null
+                scope.launch { message = (elegast.removeTagAlias(id, alias) as? TagResult.Refused)?.let { failureText(context, it.reason, it.args) } }
+            },
+            onDismiss = { confirmAlias = null },
+        )
     }
     if (confirmDelete) {
         val name = tag?.label.orEmpty()

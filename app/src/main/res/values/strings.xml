@@ -279,6 +279,9 @@
     <string name="audio_saved_all">All changes saved</string>
     <string name="audio_fix_fields">Fix the fields above</string>
     <string name="audio_unsaved">Unsaved changes</string>
+    <string name="audio_leave_title">Save the new limits?</string>
+    <string name="audio_leave_text">You changed the limits and did not save them yet.</string>
+    <string name="audio_leave_invalid">You changed the limits, but a field is not valid yet. Discard to keep the old limits, or tap outside to keep editing.</string>
     <string name="audio_deletes_about">Deletes about %1$s of audio</string>
     <string name="audio_deletes_over">Deletes audio over the new limits</string>
     <string name="audio_stop_title">Stop keeping audio?</string>
@@ -308,6 +311,9 @@
     <string name="tag_about">About</string>
     <string name="tag_aliases">Aliases</string>
     <string name="tag_remove_alias">Remove alias %1$s</string>
+    <string name="tag_alias_remove_title">Remove the name %1$s?</string>
+    <string name="tag_alias_remove_text">Words that you say or type as this name are no longer turned into this tag. You can add the name again.</string>
+    <string name="tag_alias_remove">Remove</string>
     <string name="tag_new_alias">New alias</string>
     <string name="tag_aliases_hint">Words like these are turned into the main label.</string>
     <string name="tag_delete">Delete tag</string>

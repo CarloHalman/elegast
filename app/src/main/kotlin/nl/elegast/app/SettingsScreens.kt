@@ -3,6 +3,7 @@ package nl.elegast.app
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +27,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -361,6 +364,9 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     var ageText by rememberSaveable(settings.maxAudioAgeMonths) { mutableStateOf(settings.maxAudioAgeMonths?.toString().orEmpty()) }
     var confirmKeepNone by rememberSaveable { mutableStateOf(false) }
     var confirmLimits by rememberSaveable { mutableStateOf(false) }
+    // Leaving with typed limits that are not saved asks first, so they are not lost by a back tap.
+    var askLeave by rememberSaveable { mutableStateOf(false) }
+    var leaveAfterSave by rememberSaveable { mutableStateOf(false) }
 
     val size = AudioLimits.parseGb(sizeText)
     val age = AudioLimits.parseMonths(ageText)
@@ -372,8 +378,10 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     val limitsOff = settings.keepNoAudio
 
     val bytesOver = if (limitsOff) null else AudioLimits.overLimit(inUse, newBytes)
+    val unsaved = dirty && !limitsOff
+    BackHandler(enabled = unsaved) { askLeave = true }
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopBar(stringResource(R.string.audio_title), onBack)
+        TopBar(stringResource(R.string.audio_title), { if (unsaved) askLeave = true else onBack() })
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.d(16)).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(LocalMetrics.current.d(16)),
@@ -442,8 +450,40 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             onConfirm = {
                 confirmLimits = false
                 elegast.setAudioLimits(newBytes, newMonths)
+                if (leaveAfterSave) onBack()
             },
-            onDismiss = { confirmLimits = false },
+            onDismiss = {
+                confirmLimits = false
+                leaveAfterSave = false
+            },
+        )
+    }
+    if (askLeave && unsaved) {
+        AlertDialog(
+            onDismissRequest = { askLeave = false },
+            title = { Text(stringResource(R.string.audio_leave_title)) },
+            text = { Text(stringResource(if (valid) R.string.audio_leave_text else R.string.audio_leave_invalid)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        askLeave = false
+                        if (stricter) {
+                            leaveAfterSave = true
+                            confirmLimits = true
+                        } else {
+                            elegast.setAudioLimits(newBytes, newMonths)
+                            onBack()
+                        }
+                    },
+                    enabled = valid,
+                ) { Text(stringResource(R.string.savebar_save), color = if (valid) p.accentText else p.muted, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    askLeave = false
+                    onBack()
+                }) { Text(stringResource(R.string.note_discard), color = p.text) }
+            },
         )
     }
 }

@@ -285,6 +285,9 @@
     <string name="audio_saved_all">Todos los cambios guardados</string>
     <string name="audio_fix_fields">Corrige los campos de arriba</string>
     <string name="audio_unsaved">Cambios sin guardar</string>
+    <string name="audio_leave_title">¿Guardar los nuevos límites?</string>
+    <string name="audio_leave_text">Cambiaste los límites y aún no los guardaste.</string>
+    <string name="audio_leave_invalid">Cambiaste los límites, pero un campo aún no es válido. Elige Descartar para mantener los límites anteriores, o toca fuera para seguir editando.</string>
     <string name="audio_deletes_about">Elimina unos %1$s de audio</string>
     <string name="audio_deletes_over">Elimina el audio que supera los nuevos límites</string>
     <string name="audio_stop_title">¿Dejar de guardar audio?</string>
@@ -314,6 +317,9 @@
     <string name="tag_about">Acerca de</string>
     <string name="tag_aliases">Alias</string>
     <string name="tag_remove_alias">Quitar el alias %1$s</string>
+    <string name="tag_alias_remove_title">¿Quitar el nombre %1$s?</string>
+    <string name="tag_alias_remove_text">Las palabras que digas o escribas con este nombre ya no se convierten en esta etiqueta. Puedes añadir el nombre otra vez.</string>
+    <string name="tag_alias_remove">Quitar</string>
     <string name="tag_new_alias">Nuevo alias</string>
     <string name="tag_aliases_hint">Palabras como estas se convierten en el nombre principal.</string>
     <string name="tag_delete">Eliminar etiqueta</string>

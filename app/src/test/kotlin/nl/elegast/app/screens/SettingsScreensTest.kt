@@ -6,7 +6,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -347,6 +350,52 @@ class AudioStorageScreenTest {
         rule.onNodeWithText("Save and delete").performClick()
         rule.waitForIdle()
         assertEquals(listOf(10L * 1024 * 1024 * 1024 to 2), fake.audioLimitCalls)
+    }
+
+    private fun inDialog(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    @Test fun backWithUnsavedLimitsAsksAndSavingKeepsThem() {
+        show()
+        fields()[0].performTextReplacement("20")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Save the new limits?").assertIsDisplayed()
+        assertEquals(0, backs)
+        inDialog("Save").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(20L * 1024 * 1024 * 1024 to 6), fake.audioLimitCalls)
+        assertEquals(1, backs)
+    }
+
+    @Test fun backWithUnsavedLimitsCanDiscardThem() {
+        show()
+        fields()[0].performTextReplacement("20")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        inDialog("Discard").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.audioLimitCalls.isEmpty())
+        assertEquals(1, backs)
+    }
+
+    @Test fun backWithNothingChangedLeavesAtOnce() {
+        show()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Save the new limits?").assertCountEquals(0)
+        assertEquals(1, backs)
+    }
+
+    @Test fun anInvalidFieldCannotBeSavedFromTheLeaveQuestion() {
+        show()
+        fields()[0].performTextReplacement("abc")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        inDialog("Save").assertIsNotEnabled()
+        assertEquals(0, backs)
     }
 
     @Test fun noLimitChipEmptiesTheField() {

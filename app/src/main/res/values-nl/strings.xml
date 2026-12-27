@@ -279,6 +279,9 @@
     <string name="audio_saved_all">Alle wijzigingen opgeslagen</string>
     <string name="audio_fix_fields">Pas de velden hierboven aan</string>
     <string name="audio_unsaved">Niet-opgeslagen wijzigingen</string>
+    <string name="audio_leave_title">De nieuwe limieten opslaan?</string>
+    <string name="audio_leave_text">Je hebt de limieten aangepast en nog niet opgeslagen.</string>
+    <string name="audio_leave_invalid">Je hebt de limieten aangepast, maar een veld is nog niet geldig. Kies Weggooien voor de oude limieten, of tik buiten het venster om verder te typen.</string>
     <string name="audio_deletes_about">Verwijdert ongeveer %1$s audio</string>
     <string name="audio_deletes_over">Verwijdert audio boven de nieuwe limieten</string>
     <string name="audio_stop_title">Audio niet meer bewaren?</string>
@@ -308,6 +311,9 @@
     <string name="tag_about">Over</string>
     <string name="tag_aliases">Aliassen</string>
     <string name="tag_remove_alias">Alias %1$s verwijderen</string>
+    <string name="tag_alias_remove_title">De naam %1$s verwijderen?</string>
+    <string name="tag_alias_remove_text">Woorden die je met deze naam zegt of typt, worden niet meer deze tag. Je kunt de naam opnieuw toevoegen.</string>
+    <string name="tag_alias_remove">Verwijderen</string>
     <string name="tag_new_alias">Nieuwe alias</string>
     <string name="tag_aliases_hint">Woorden zoals deze worden omgezet in de hoofdnaam.</string>
     <string name="tag_delete">Tag verwijderen</string>

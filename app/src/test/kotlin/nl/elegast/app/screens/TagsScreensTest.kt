@@ -215,8 +215,23 @@ class TagPageTest {
         field(2).assertFieldText("")
         rule.onNodeWithContentDescription("Remove alias house").performScrollTo().performClick()
         rule.waitForIdle()
+        rule.onNodeWithText("Remove").performClick()
+        rule.waitForIdle()
         rule.onAllNodesWithText("house").assertCountEquals(0)
         assertEquals(listOf("alias+:a:cottage", "alias-:a:house"), fake.tagCalls)
+    }
+
+    @Test fun takingOffAnAliasAsksFirstAndCancelKeepsIt() {
+        tags()
+        show()
+        rule.onNodeWithContentDescription("Remove alias house").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Remove the name house?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), fake.tagCalls)
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("house").assertIsDisplayed()
+        assertEquals(emptyList<String>(), fake.tagCalls)
     }
 
     @Test fun aRefusedAliasShowsWhy() {
