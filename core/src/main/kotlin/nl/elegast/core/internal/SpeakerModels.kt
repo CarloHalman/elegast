@@ -3,7 +3,6 @@ package nl.elegast.core.internal
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,31 +123,18 @@ internal class SpeakerModels(
      */
     private suspend fun fetch(spec: SpeakerFileSpec, target: File, before: Long) {
         val limits = DownloadLimits(spec.bytes, UnpackLimits().reserveBytes, freeBytes)
-        val connection = URL(spec.url).openConnection()
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
+        val connection = openDownload(spec.url)
         try {
             (connection as? HttpURLConnection)?.let { if (it.responseCode != HttpURLConnection.HTTP_OK) throw IOException("The server answered ${it.responseCode}") }
             limits.checkAnnounced(0, connection.contentLengthLong)
-            var lastReport = 0L
+            val throttle = Throttle()
             connection.getInputStream().use { input ->
                 target.outputStream().use { out ->
-                    limits.copy(input, out, 0) { done ->
-                        val now = System.currentTimeMillis()
-                        if (now - lastReport > REPORT_MS) {
-                            lastReport = now
-                            mutableState.value = ModelState.Downloading(before + done, total())
-                        }
-                    }
+                    limits.copy(input, out, 0) { done -> throttle { mutableState.value = ModelState.Downloading(before + done, total()) } }
                 }
             }
         } finally {
             (connection as? HttpURLConnection)?.disconnect()
         }
-    }
-
-    private companion object {
-        const val TIMEOUT_MS = 30_000
-        const val REPORT_MS = 250L
     }
 }

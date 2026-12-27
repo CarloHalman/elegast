@@ -3,6 +3,9 @@ package nl.elegast.core.internal
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLConnection
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -55,5 +58,31 @@ internal class DownloadLimits(val maxBytes: Long, val reserveBytes: Long, val fr
         const val TOO_LARGE = "The download is larger than it should be"
         const val NO_SPACE = "There is not enough free space to go on downloading"
         private const val SPACE_CHECK_BYTES = 8L shl 20
+    }
+}
+
+/** Opens [url] for a download, with the timeouts of every model download. */
+internal fun openDownload(url: String): URLConnection =
+    URL(url).openConnection().apply {
+        connectTimeout = DOWNLOAD_TIMEOUT_MS
+        readTimeout = DOWNLOAD_TIMEOUT_MS
+    }
+
+private const val DOWNLOAD_TIMEOUT_MS = 30_000
+
+/** Lets a progress report through at most four times a second, so a fast copy does not flood the state. */
+internal class Throttle {
+    private var last = 0L
+
+    operator fun invoke(report: () -> Unit) {
+        val now = System.currentTimeMillis()
+        if (now - last > REPORT_MS) {
+            last = now
+            report()
+        }
+    }
+
+    private companion object {
+        const val REPORT_MS = 250L
     }
 }

@@ -7,7 +7,6 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -222,9 +221,7 @@ internal class ModelManager(
         if (partFile.length() > downloadLimits.maxBytes) partFile.delete()
         partUrlFile.writeText(url)
         var offset = partFile.length()
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
+        val connection = openDownload(url) as HttpURLConnection
         if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
         try {
             val code = connection.responseCode
@@ -243,17 +240,11 @@ internal class ModelManager(
             val total = if (length > 0) offset + length else 0L
             downloadLimits.checkAnnounced(offset, length)
             report(ModelState.Downloading(offset, total))
-            var lastReport = 0L
+            val throttle = Throttle()
             var done = offset
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(partFile, offset > 0).use { out ->
-                    done = downloadLimits.copy(input, out, offset) { soFar ->
-                        val now = System.currentTimeMillis()
-                        if (now - lastReport > REPORT_MS) {
-                            lastReport = now
-                            report(ModelState.Downloading(soFar, total))
-                        }
-                    }
+                    done = downloadLimits.copy(input, out, offset) { soFar -> throttle { report(ModelState.Downloading(soFar, total)) } }
                 }
             }
             if (total > 0 && done != total) throw IOException("The download ended early at $done of $total bytes")
@@ -274,14 +265,10 @@ internal class ModelManager(
         staging.deleteRecursively()
         staging.mkdirs()
         report(ModelState.Unpacking(0, archiveBytes))
-        var lastReport = 0L
+        val throttle = Throttle()
         try {
             ModelArchive.extract(counting, staging, freeBytes, limits, names = specOf(id).files) {
-                val now = System.currentTimeMillis()
-                if (now - lastReport > REPORT_MS) {
-                    lastReport = now
-                    report(ModelState.Unpacking(counting.count, archiveBytes))
-                }
+                throttle { report(ModelState.Unpacking(counting.count, archiveBytes)) }
             }
             ModelArchive.install(staging, dirOf(id))
         } finally {
@@ -296,11 +283,6 @@ internal class ModelManager(
         override fun read(): Int = super.read().also { if (it >= 0) count++ }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
-    }
-
-    private companion object {
-        const val TIMEOUT_MS = 30_000
-        const val REPORT_MS = 250L
     }
 }
 
