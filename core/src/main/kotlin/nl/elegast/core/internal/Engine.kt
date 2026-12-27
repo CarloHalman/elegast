@@ -254,17 +254,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun cancelTagClip() = recorder.cancelTagClip()
 
-    override suspend fun createTag(label: String): TagResult = withContext(Dispatchers.IO) { tagService.add(label) }
+    override suspend fun createTag(label: String): TagResult = tagService.add(label)
 
-    override suspend fun renameTag(id: String, label: String): TagResult = withContext(Dispatchers.IO) { tagService.rename(id, label) }
+    override suspend fun renameTag(id: String, label: String): TagResult = tagService.rename(id, label)
 
-    override suspend fun setTagAbout(id: String, about: String): TagResult = withContext(Dispatchers.IO) { tagService.setAbout(id, about) }
+    override suspend fun setTagAbout(id: String, about: String): TagResult = tagService.setAbout(id, about)
 
-    override suspend fun addTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.addAlias(id, alias) }
+    override suspend fun addTagAlias(id: String, alias: String): TagResult = tagService.addAlias(id, alias)
 
-    override suspend fun removeTagAlias(id: String, alias: String): TagResult = withContext(Dispatchers.IO) { tagService.removeAlias(id, alias) }
+    override suspend fun removeTagAlias(id: String, alias: String): TagResult = tagService.removeAlias(id, alias)
 
-    override suspend fun deleteTag(id: String): TagResult = withContext(Dispatchers.IO) { tagService.delete(id) }
+    override suspend fun deleteTag(id: String): TagResult = tagService.delete(id)
 
     // Recording more into a note
 

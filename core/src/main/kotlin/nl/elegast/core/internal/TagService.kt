@@ -1,6 +1,8 @@
 package nl.elegast.core.internal
 
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import nl.elegast.core.TagResult
 
 internal data class TagRecord(val id: String, val label: String, val about: String)
@@ -28,12 +30,15 @@ internal class TagService(
 ) {
     /**
      * Runs a change in one transaction. A failed database write, such as on a full storage, refuses the change with the
-     * reason instead of ending the app: the tag screens call this straight from a button.
+     * reason instead of ending the app: the tag screens call this straight from a button. It runs on the background
+     * thread, so the callers need no switch of their own.
      */
-    private inline fun write(crossinline block: () -> TagResult): TagResult = try {
-        store.inTransaction { block() }
-    } catch (e: RuntimeException) {
-        TagResult.Refused("The tag could not be saved: ${e.message ?: e.javaClass.simpleName}")
+    private suspend fun write(block: () -> TagResult): TagResult = withContext(Dispatchers.IO) {
+        try {
+            store.inTransaction { block() }
+        } catch (e: RuntimeException) {
+            TagResult.Refused("The tag could not be saved: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 
     /** The tag a word means: the exact label first, then an alias. A word that matches nothing makes a new tag. */
@@ -55,7 +60,7 @@ internal class TagService(
     }
 
     /** Makes a tag with [label]. Refused when the label is empty or already a name of a tag. */
-    fun add(label: String): TagResult {
+    suspend fun add(label: String): TagResult {
         val clean = label.trim()
         if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
         return write {
@@ -77,7 +82,7 @@ internal class TagService(
         }
     }
 
-    fun rename(id: String, label: String): TagResult {
+    suspend fun rename(id: String, label: String): TagResult {
         val clean = label.trim()
         if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
         return write {
@@ -93,7 +98,7 @@ internal class TagService(
         }
     }
 
-    fun addAlias(id: String, alias: String): TagResult {
+    suspend fun addAlias(id: String, alias: String): TagResult {
         val clean = alias.trim()
         if (clean.isEmpty()) return TagResult.Refused("An alias cannot be empty")
         return write {
@@ -118,7 +123,7 @@ internal class TagService(
     private fun taken(name: String, owner: String) =
         TagResult.Refused("\"$name\" is taken: it is already a name of the tag \"${store.tag(owner)?.label}\"")
 
-    fun removeAlias(id: String, alias: String): TagResult {
+    suspend fun removeAlias(id: String, alias: String): TagResult {
         val fold = Tags.fold(alias)
         return write {
             val tag = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists")
@@ -131,13 +136,13 @@ internal class TagService(
         }
     }
 
-    fun setAbout(id: String, about: String): TagResult = write {
+    suspend fun setAbout(id: String, about: String): TagResult = write {
         store.setAbout(id, about.trim())
         TagResult.Ok
     }
 
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
-    fun delete(id: String): TagResult = write {
+    suspend fun delete(id: String): TagResult = write {
         if (store.tag(id) == null) return@write TagResult.Refused("The tag no longer exists")
         store.deleteTag(id)
         TagResult.Ok

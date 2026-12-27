@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class TagServiceTest {
@@ -26,21 +27,21 @@ class TagServiceTest {
     private fun refusal(result: TagResult): String = (result as TagResult.Refused).message
 
     @Test
-    fun anUnknownWordMakesATagWithItsLabelAsAlias() {
+    fun anUnknownWordMakesATagWithItsLabelAsAlias() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         assertEquals("Work", store.tag(id)!!.label)
         assertEquals(listOf("Work"), store.aliases(id))
     }
 
     @Test
-    fun theExactLabelResolvesToTheSameTag() {
+    fun theExactLabelResolvesToTheSameTag() = runBlocking<Unit> {
         val id = service.resolve("Work")
         assertEquals(id, service.resolve("Work"))
         assertEquals(1, store.records.size)
     }
 
     @Test
-    fun anAliasResolvesToItsTag() {
+    fun anAliasResolvesToItsTag() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         assertEquals(TagResult.Ok, service.addAlias(id, "job"))
         assertEquals(id, service.resolve("job"))
@@ -49,26 +50,26 @@ class TagServiceTest {
     }
 
     @Test
-    fun aDifferentCaseOfALabelFindsTheTagThroughItsAlias() {
+    fun aDifferentCaseOfALabelFindsTheTagThroughItsAlias() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         assertEquals(id, service.resolve("work"))
     }
 
     @Test
-    fun accentsMakeANewTag() {
+    fun accentsMakeANewTag() = runBlocking<Unit> {
         val cafe = service.resolve("Cafe")
         assertNotEquals(cafe, service.resolve("Caf\u00e9"))
         assertEquals(2, store.records.size)
     }
 
     @Test
-    fun blankWordsResolveToNothing() {
+    fun blankWordsResolveToNothing() = runBlocking<Unit> {
         assertNull(service.resolve("  "))
         assertTrue(store.records.isEmpty())
     }
 
     @Test
-    fun anExactLabelBeatsAnAliasOfAnotherTag() {
+    fun anExactLabelBeatsAnAliasOfAnotherTag() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         val job = service.resolve("Job")!!
         // Job is also given as an alias by hand, bypassing the uniqueness check, to see which rule comes first.
@@ -77,7 +78,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun anAliasHeldByAnotherTagIsRefusedWithAMessage() {
+    fun anAliasHeldByAnotherTagIsRefusedWithAMessage() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         val home = service.resolve("Home")!!
         service.addAlias(work, "job")
@@ -88,14 +89,14 @@ class TagServiceTest {
     }
 
     @Test
-    fun theSameAliasOnTheSameTagIsFine() {
+    fun theSameAliasOnTheSameTagIsFine() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         assertEquals(TagResult.Ok, service.addAlias(work, "WORK"))
         assertEquals(1, store.aliases(work).size)
     }
 
     @Test
-    fun renameAddsTheNewLabelAndKeepsTheOldOne() {
+    fun renameAddsTheNewLabelAndKeepsTheOldOne() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         assertEquals(TagResult.Ok, service.rename(id, "Job"))
         assertEquals("Job", store.tag(id)!!.label)
@@ -104,7 +105,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun renameToANameAnotherTagHoldsIsRefused() {
+    fun renameToANameAnotherTagHoldsIsRefused() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         val home = service.resolve("Home")!!
         val message = refusal(service.rename(home, "work"))
@@ -114,7 +115,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun theMainLabelCannotBeRemovedAsAlias() {
+    fun theMainLabelCannotBeRemovedAsAlias() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         assertTrue(service.removeAlias(id, "work") is TagResult.Refused)
         service.addAlias(id, "job")
@@ -123,7 +124,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun taggingANoteResolvesWordsAndPickedTags() {
+    fun taggingANoteResolvesWordsAndPickedTags() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         val ideas = service.resolve("ideas")!!
         service.tagNote("n1", listOf("WORK", "fresh", " "), listOf(ideas, "missing"))
@@ -134,7 +135,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun aNewTagHasItsLabelAsAlias() {
+    fun aNewTagHasItsLabelAsAlias() = runBlocking<Unit> {
         assertEquals(TagResult.Ok, service.add("  Garden "))
         val id = store.records.values.single { it.label == "Garden" }.id
         assertEquals(listOf("Garden"), store.aliases(id))
@@ -142,7 +143,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun aNewTagNeedsAFreeLabel() {
+    fun aNewTagNeedsAFreeLabel() = runBlocking<Unit> {
         val work = service.resolve("Work")!!
         service.addAlias(work, "job")
 
@@ -153,7 +154,7 @@ class TagServiceTest {
     }
 
     @Test
-    fun deletingATagTakesItOffItsNotesOnly() {
+    fun deletingATagTakesItOffItsNotesOnly() = runBlocking<Unit> {
         service.tagNote("n1", listOf("Work", "Home"), emptyList())
         service.tagNote("n2", listOf("Work"), emptyList())
         val work = service.resolve("Work")!!
@@ -170,12 +171,12 @@ class TagServiceTest {
     }
 
     @Test
-    fun deletingATagThatIsGoneIsRefused() {
+    fun deletingATagThatIsGoneIsRefused() = runBlocking<Unit> {
         assertEquals("The tag no longer exists", refusal(service.delete("missing")))
     }
 
     @Test
-    fun aFailedDatabaseWriteRefusesTheChangeInsteadOfThrowing() {
+    fun aFailedDatabaseWriteRefusesTheChangeInsteadOfThrowing() = runBlocking<Unit> {
         val id = service.resolve("Work")!!
         val full = object : TagStore by store {
             override fun insertTag(tag: TagRecord) = throw IllegalStateException("database or disk is full")
