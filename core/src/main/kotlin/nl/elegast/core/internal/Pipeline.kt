@@ -188,6 +188,10 @@ internal class NotePipeline(
             files.filter { it.extension in SIDECAR_EXTENSIONS && it.nameWithoutExtension !in ids && it.nameWithoutExtension !in notes && it.nameWithoutExtension != activeId }
                 .forEach { it.delete() }
         }
+        // The notes this recovery makes again that are no part themselves: a part of one of them stays its part.
+        val recreated = withContext(Dispatchers.IO) {
+            ids.filter { it != activeId && it !in notes && (pcmFile(it).length() > 0 || keptAudio(it) != null) && readSidecar(appendFile(it)) == null }.toSet()
+        }
         for (id in ids) {
             if (id == activeId) continue
             val note = notes[id]
@@ -209,7 +213,7 @@ internal class NotePipeline(
             val createdAt = withContext(Dispatchers.IO) { source.lastModified() } - durationMs
             val mode = withContext(Dispatchers.IO) { readMode(id) }
             // A part whose note is gone becomes a note of its own.
-            val appendTo = withContext(Dispatchers.IO) { readSidecar(appendFile(id)) }?.takeIf { it in notes }
+            val appendTo = withContext(Dispatchers.IO) { readSidecar(appendFile(id)) }?.takeIf { it != id && (it in notes || it in recreated) }
             dao.insertNote(
                 NoteEntity(
                     id = id,

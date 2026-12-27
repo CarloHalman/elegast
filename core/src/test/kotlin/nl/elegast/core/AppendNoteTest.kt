@@ -162,6 +162,23 @@ class AppendNoteTest {
     }
 
     @Test
+    fun aPartWhoseNoteLostItsRowTooStaysAPartOfThatNote() = runBlocking {
+        doneNote("First thought")
+        recordPart("p1")
+        // A power loss undid the rows of both, the files stayed.
+        val restarted = f.restartWith(FakeNoteDao())
+
+        restarted.pipeline.recover(activeId = null)
+
+        assertNull(restarted.dao.note("n1").appendTo)
+        assertEquals("n1", restarted.dao.note("p1").appendTo)
+        // The note is read first, then the part goes after its words.
+        assertEquals("n1", restarted.pipeline.nextPending()?.id)
+        restarted.pipeline.transcribe(restarted.dao.note("n1"), keepNoAudio = false) { PipelineFixture.SPEECH }
+        assertEquals("p1", restarted.pipeline.nextPending()?.id)
+    }
+
+    @Test
     fun aFailedPartKeepsItsAudioAndTheNoteItsText() = runBlocking {
         doneNote("First thought")
         recordPart("p1")
