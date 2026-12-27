@@ -98,6 +98,16 @@ class LayoutShiftTest {
         assertSameBounds("second field with an error", secondField, fields[1].getBoundsInRoot())
     }
 
+    /**
+     * The export screen reads the sizes on a background thread that Compose does not wait for, and it takes the sizes
+     * into the rows when that thread is done. Waiting for them here keeps that hand over out of the idling of the rule
+     * and out of the measures below: the bounds are taken of the screen as it stands at the end.
+     */
+    private fun waitForTheSizes() {
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Text \u00b7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+    }
+
     @Test fun theMassExportRowsKeepTheirPlaceWhenTheLanguagesArrive() {
         rule.setScreen { ExportScreen(fake, null, onBack = {}, onMessage = {}) }
         rule.waitForIdle()
@@ -105,7 +115,7 @@ class LayoutShiftTest {
         val language = rule.onNodeWithText("Language").getBoundsInRoot()
         val include = rule.onNodeWithText("INCLUDE").getBoundsInRoot()
         fake.setNotes(testNote("n1", "First"), testNote("n2", "Second", language = "nl"))
-        rule.waitForIdle()
+        waitForTheSizes()
         rule.onNodeWithText("Dutch").assertExists()
         assertSameBounds("mode row", mode, rule.onNodeWithText("Mode").getBoundsInRoot())
         assertSameBounds("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
@@ -120,7 +130,7 @@ class LayoutShiftTest {
         val markdown = rule.onNodeWithText("One .md file").getBoundsInRoot()
         val audio = rule.onNodeWithText("Ogg Opus audio").getBoundsInRoot()
         fake.setNotes(testNote("n1", "Call the plumber"))
-        rule.waitForIdle()
+        waitForTheSizes()
         rule.onNodeWithText("Call the plumber").assertExists()
         assertSameBounds("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
         assertSameBounds("markdown line", markdown, rule.onNodeWithText("One .md file").getBoundsInRoot())
