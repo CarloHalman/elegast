@@ -16,6 +16,8 @@ On any other machine, such as the pull request CI, it needs Docker instead. It b
 
 It copies the files that git knows into a container through stdin, runs the tests there and removes the container. Each run uses the image id its own build gave, so two runs at once never use each other's image. The image stays as a cache for the next run.
 
+It runs three Gradle runs one after another: compile, core tests, app tests. Each run and each failed test gets an output line that starts with `--- `, and the CI job log shows those lines with their time, also when a later run is stopped.
+
 It fails when a test fails, when a file cannot be read for the copy, and when Gradle passes without running a single test. The last line before the result counts the test runs over all variants, so a test that runs for debug and release counts twice.
 
 The first run downloads the image parts, the Gradle plugins, the libraries and the speech engine, so it takes a few minutes. Later runs reuse the image and download the libraries again. Set `DOCKER_HOST` when Docker does not sit on the default socket.

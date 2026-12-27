@@ -3,19 +3,33 @@
 # machine has about 3 GB, so the build runs as separate Gradle runs one after another: first all compiling, then the
 # core tests, then the app tests. Each run ends its Gradle process, so the compiler's memory is free again before a
 # test process starts. It sums the test results and fails when a run fails or when no test ran.
+# A line that starts with "--- " goes into the CI job log with its time, so each step and each failed test shows there,
+# also when a later step runs out of time.
 mkdir src && tar -x -C src && cd src || exit 1
 # Every Java process here, the test processes too, gets the small garbage collector and only the quick compiler.
 export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m"
 status=0
 step() {
+  echo "--- $1"
+  shift
   gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g" \
     -Pkotlin.compiler.execution.strategy=in-process "$@" || status=$?
 }
-step :core:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin
+# Names each failed test of one module, as Class > test.
+failed_tests() {
+  find "$1/build/test-results" -name "TEST-*.xml" -exec awk '
+    /<testcase / { match($0, /name="[^"]*"/); test = substr($0, RSTART + 6, RLENGTH - 7)
+                   match($0, /classname="[^"]*"/); n = split(substr($0, RSTART + 11, RLENGTH - 12), part, ".") }
+    /<failure/ { print "--- failed: " part[n] " > " test }' {} + 2>/dev/null
+}
+step compile :core:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin
 if [ "$status" -eq 0 ]; then
-  step :core:testDebugUnitTest
-  step :app:testDebugUnitTest
+  step "core tests" :core:testDebugUnitTest
+  failed_tests core
+  step "app tests" :app:testDebugUnitTest
+  failed_tests app
 fi
+echo "--- summary"
 results=$(find . -path "*/build/test-results/*" -name "TEST-*.xml")
 runs=$(echo "$results" | xargs -r cat | grep -o "<testsuite [^>]*" | sed 's/.* tests="\([0-9]*\)".*/\1/' \
   | awk '{n += $1} END {print n+0}')
