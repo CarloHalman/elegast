@@ -19,7 +19,7 @@ import nl.elegast.core.RecordingState
 
 /**
  * The quick settings tile: a toggle for a note. It shows the herb and its label, with the hint "Tap to record" or
- * "Recording, tap to stop"; the tile colours come from the system.
+ * "Tap to stop"; the tile colours come from the system.
  *
  * A tap that starts a note opens the app on the record screen with a record request, and the note starts there at once: a
  * microphone service may only be started from a visible screen, the screen closes the quick settings panel, and the app also

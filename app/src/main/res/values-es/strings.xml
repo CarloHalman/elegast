@@ -325,7 +325,7 @@
     <string name="widget_more">Más tipos de nota</string>
     <string name="tile_label">Nota nueva</string>
     <string name="tile_idle">Toca para grabar</string>
-    <string name="tile_recording">Grabando, toca para parar</string>
+    <string name="tile_recording">Toca para parar</string>
     <!-- Grabar más en una nota abierta -->
     <string name="note_record_more">Grabar más</string>
     <string name="note_adding_now">Añadiendo a esta nota</string>

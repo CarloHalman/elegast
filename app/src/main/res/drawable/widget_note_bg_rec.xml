@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2 wide widget while a note records: the leaf pill of widget_note_bg, drawn up to the inner edge of the ember outline (widget_note_rec_pulse, line 2.5 wide, a 2.25 inset), so
+     no part of the pill shows outside the outline and the outline is the outer edge. It stretches with the widget like the outline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="176dp"
+    android:height="84dp"
+    android:viewportWidth="176"
+    android:viewportHeight="84">
+    <path android:pathData="M42,2.25 L154,2.25 C164.91,2.25 173.75,11.09 173.75,22 L173.75,42 C173.75,63.95 155.95,81.75 134,81.75 L22,81.75 C11.09,81.75 2.25,72.91 2.25,62 L2.25,42 C2.25,20.05 20.05,2.25 42,2.25 Z" android:fillColor="@color/icon_paper" />
+    <group>
+        <clip-path android:pathData="M42,2.25 L154,2.25 C164.91,2.25 173.75,11.09 173.75,22 L173.75,42 C173.75,63.95 155.95,81.75 134,81.75 L22,81.75 C11.09,81.75 2.25,72.91 2.25,62 L2.25,42 C2.25,20.05 20.05,2.25 42,2.25 Z" />
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-18" android:scaleX="0.34" android:scaleY="0.34" android:translateX="18.8" android:translateY="-31.25">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_30" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="28" android:scaleX="0.31" android:scaleY="0.31" android:translateX="-17.2" android:translateY="30.75">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_29" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="8" android:scaleX="0.23" android:scaleY="0.23" android:translateX="34.8" android:translateY="-1.25">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_20" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-40" android:scaleX="0.29" android:scaleY="0.29" android:translateX="108.8" android:translateY="34.75">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_50" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="22" android:scaleX="0.2" android:scaleY="0.2" android:translateX="-35.2" android:translateY="-39.25">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_24" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="20" android:scaleX="1.75" android:scaleY="1.75" android:translateX="101.29" android:translateY="16.75">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_70" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-30" android:scaleX="0.71" android:scaleY="0.71" android:translateX="50.8" android:translateY="26.75">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_60" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="38" android:scaleX="0.54" android:scaleY="0.54" android:translateX="70.8" android:translateY="-39.25">
+            <path android:pathData="@string/herb_d_one" android:fillColor="@color/widget_herb_50" />
+        </group>
+    </group>
+</vector>

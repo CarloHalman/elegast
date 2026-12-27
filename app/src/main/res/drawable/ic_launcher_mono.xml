@@ -5,25 +5,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="47" android:scaleX="0.86" android:scaleY="0.86" android:translateY="7">
-        <group android:pivotX="54" android:pivotY="82" android:rotation="-52" android:scaleX="0.62" android:scaleY="0.62">
-            <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
-            <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.78" android:scaleY="0.78">
+        <group android:pivotX="54" android:pivotY="47" android:scaleX="0.86" android:scaleY="0.86" android:translateY="7">
+            <group android:pivotX="54" android:pivotY="82" android:rotation="-52" android:scaleX="0.62" android:scaleY="0.62">
+                <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
+                <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
+            </group>
+            <group android:pivotX="54" android:pivotY="82" android:rotation="52" android:scaleX="0.62" android:scaleY="0.62">
+                <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
+                <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
+            </group>
+            <group android:pivotX="54" android:pivotY="82" android:rotation="-27" android:scaleX="0.84" android:scaleY="0.84">
+                <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
+                <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
+            </group>
+            <group android:pivotX="54" android:pivotY="82" android:rotation="27" android:scaleX="0.84" android:scaleY="0.84">
+                <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
+                <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
+            </group>
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="#FFFFFFFF" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="#FFFFFFFF" />
         </group>
-        <group android:pivotX="54" android:pivotY="82" android:rotation="52" android:scaleX="0.62" android:scaleY="0.62">
-            <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
-            <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
-        </group>
-        <group android:pivotX="54" android:pivotY="82" android:rotation="-27" android:scaleX="0.84" android:scaleY="0.84">
-            <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
-            <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
-        </group>
-        <group android:pivotX="54" android:pivotY="82" android:rotation="27" android:scaleX="0.84" android:scaleY="0.84">
-            <path android:pathData="@string/herb_sprig_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeAlpha="0.42" />
-            <path android:pathData="@string/herb_sprig_fill" android:fillColor="#FFFFFFFF" android:fillAlpha="0.42" />
-        </group>
-        <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" />
-        <path android:pathData="@string/herb_d_body" android:fillColor="#FFFFFFFF" />
-        <path android:pathData="@string/herb_d_mic" android:fillColor="#FFFFFFFF" />
     </group>
 </vector>

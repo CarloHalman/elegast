@@ -1,12 +1,12 @@
 <resources>
-    <!-- Palette A, Ink and ember: the launcher icon, the tile glyph and the widgets. Dark versions in values-night. -->
+    <!-- Palette A, Ink and ember, light: the widgets follow the phone theme, dark in values-night. -->
     <color name="icon_paper">#FFF3EFE8</color>
     <color name="icon_ink">#FF16181C</color>
     <!-- The faint sprigs behind the herb and the herbs of the widget texture. -->
     <color name="icon_back">#FFCBC5BA</color>
     <!-- The microphone and everything that says a note records. -->
     <color name="icon_ember">#FFD9700F</color>
-    <!-- The steps of the fading outline of the 1 wide widget while a note records (widget_rec_pulse). -->
+    <!-- The steps of the fading outline of the widgets while a note records. -->
     <color name="icon_ember_97">#F7D9700F</color>
     <color name="icon_ember_88">#E0D9700F</color>
     <color name="icon_ember_75">#BFD9700F</color>
@@ -15,6 +15,19 @@
     <color name="icon_ember_32">#52D9700F</color>
     <color name="icon_ember_23">#3BD9700F</color>
     <color name="icon_ember_20">#33D9700F</color>
-    <!-- The window behind the first frame: the palette background, dark in values-night. -->
+    <!-- The herbs behind the 2 wide widget at their strength, icon_back over icon_paper, as one solid colour: a faded herb is one path, so no part of it is darker where parts meet. -->
+    <color name="widget_herb_30">#FFE7E2DA</color>
+    <color name="widget_herb_29">#FFE7E3DB</color>
+    <color name="widget_herb_20">#FFEBE7DF</color>
+    <color name="widget_herb_50">#FFDFDAD1</color>
+    <color name="widget_herb_24">#FFE9E5DD</color>
+    <color name="widget_herb_70">#FFD7D2C8</color>
+    <color name="widget_herb_60">#FFDBD6CC</color>
+    <!-- The window behind the first frame: the palette background. -->
     <color name="window_background">#FFFFFFFF</color>
+    <!-- The launcher icon follows the phone theme like the widgets: the light palette here, the dark one in values-night. -->
+    <color name="launcher_paper">#FFF3EFE8</color>
+    <color name="launcher_ink">#FF16181C</color>
+    <color name="launcher_back">#FFCBC5BA</color>
+    <color name="launcher_ember">#FFD9700F</color>
 </resources>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The 1 wide widget: the herb and a label, with nothing behind them. While a note records, the microphone is a stop square,
-     the label is the time, and a still filled tile with a fading ember outline shows behind them. -->
+<!-- The 1 wide widget: the herb and a label straight on the wallpaper, with nothing behind them. While a note records, the microphone is a stop square,
+     the label is the time, and a still dark box sits behind them inside an ember outline that fades and is the outer edge. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"

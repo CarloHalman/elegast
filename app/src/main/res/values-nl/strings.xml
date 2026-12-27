@@ -317,7 +317,7 @@
     <string name="widget_more">Meer soorten notities</string>
     <string name="tile_label">Nieuwe notitie</string>
     <string name="tile_idle">Tik om op te nemen</string>
-    <string name="tile_recording">Neemt op, tik om te stoppen</string>
+    <string name="tile_recording">Tik om te stoppen</string>
     <!-- Meer inspreken in een open notitie -->
     <string name="note_record_more">Meer inspreken</string>
     <string name="note_adding_now">Toevoegen aan deze notitie</string>

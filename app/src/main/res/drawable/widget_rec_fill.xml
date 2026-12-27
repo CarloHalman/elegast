@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The still filled tile behind the 1 wide widget while a note records. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/icon_paper" />
-    <corners android:radius="20dp" />
-</shape>
+<!-- The still filled box behind the 1 wide widget while a note records. It stops just inside the inner edge of the ember outline (widget_rec_pulse:
+     2.5dp line, so a 2.25dp inset), so no dark rim shows outside or under the outline and the outline is the outer edge. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="2.25dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/icon_paper" />
+        <corners android:radius="19dp" />
+    </shape>
+</inset>

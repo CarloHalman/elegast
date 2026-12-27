@@ -88,6 +88,9 @@ class WidgetScreensTest {
         assertEquals(R.drawable.ic_widget_herb, view.imageRes(R.id.widget_icon))
         assertTrue(view.findViewById<View>(R.id.widget_start).hasOnClickListeners())
         assertTrue(view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
+        // Nothing runs while idle: the outline is hidden and the pill is whole.
+        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_pulse).visibility)
+        assertEquals(R.drawable.widget_note_bg, shadowOf(view.findViewById<View>(R.id.widget_root).background).createdFromResId)
     }
 
     @Test fun theWideWidgetLabelShrinksToFitAndIsHiddenAtTheSmallestWidth() {
@@ -107,6 +110,16 @@ class WidgetScreensTest {
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_timer).visibility)
     }
 
+    @Test fun theNarrowestWideWidgetHasTheBigHerbFurtherLeft() {
+        fun background(state: RecordingState, width: Int) =
+            shadowOf(render(NoteWidget.views(app, state, widthDp = width)).findViewById<View>(R.id.widget_root).background).createdFromResId
+        val recording = RecordingState.Recording("n", System.currentTimeMillis(), NoteMode.NOTE)
+        assertEquals(R.drawable.widget_note_bg_narrow, background(RecordingState.Idle, 110))
+        assertEquals(R.drawable.widget_note_bg, background(RecordingState.Idle, 170))
+        assertEquals(R.drawable.widget_note_bg_narrow_rec, background(recording, 110))
+        assertEquals(R.drawable.widget_note_bg_rec, background(recording, 200))
+    }
+
     @Test fun aRunningNoteTurnsTheWideWidgetIntoAStopWithATimerAndNoChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis() - 12_000, NoteMode.NOTE)))
         // The time takes the place of the label, and the microphone of the herb is a stop square.
@@ -116,6 +129,17 @@ class WidgetScreensTest {
         assertEquals("Stop", view.findViewById<View>(R.id.widget_start).contentDescription.toString())
         assertTrue(view.findViewById<View>(R.id.widget_start).hasOnClickListeners())
         assertTrue(!view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
+        assertFadesTwoSeconds(view.findViewById(R.id.widget_pulse))
+        // The pill stops at the inner edge of the outline, so nothing of it shows outside the outline.
+        assertEquals(R.drawable.widget_note_bg_rec, shadowOf(view.findViewById<View>(R.id.widget_root).background).createdFromResId)
+    }
+
+    /** The outline fades by the frames of its drawable, which the indeterminate bar starts: the widget needs no updates for it. */
+    private fun assertFadesTwoSeconds(pulse: android.widget.ProgressBar) {
+        assertEquals(View.VISIBLE, pulse.visibility)
+        val frames = pulse.indeterminateDrawable as android.graphics.drawable.AnimationDrawable
+        assertTrue(!frames.isOneShot)
+        assertEquals(2_000, (0 until frames.numberOfFrames).sumOf { frames.getDuration(it) })
     }
 
     @Test fun theSmallWidgetShowsItsLabelThenTheTimerOfANote() {
@@ -161,20 +185,46 @@ class WidgetScreensTest {
         }
     }
 
-    @Test fun theSmallWidgetHasNothingBehindTheHerbUntilANoteRecords() {
+    @Test fun theSmallWidgetHasNothingBehindTheHerbUntilANoteRecordsThenADarkBoxInsideTheOutline() {
         val idle = render(QuickNoteWidget.views(app, RecordingState.Idle))
+        // Idle nothing stands behind the herb and the label: no halo and no box.
         assertNull(idle.findViewById<View>(R.id.widget_root).background)
         assertEquals(View.GONE, idle.findViewById<View>(R.id.widget_pulse).visibility)
         assertEquals(R.drawable.ic_widget_herb, idle.imageRes(R.id.widget_icon))
         val running = render(QuickNoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis(), NoteMode.NOTE)))
+        // Recording: the dark box that stops inside the outline, so the outline is the outer edge.
         assertEquals(R.drawable.widget_rec_fill, shadowOf(running.findViewById<View>(R.id.widget_root).background).createdFromResId)
         assertEquals(R.drawable.ic_widget_herb_rec, running.imageRes(R.id.widget_icon))
-        // The outline fades by the frames of its drawable, which the indeterminate bar starts: the widget needs no updates for it.
-        val pulse = running.findViewById<android.widget.ProgressBar>(R.id.widget_pulse)
-        assertEquals(View.VISIBLE, pulse.visibility)
-        val frames = pulse.indeterminateDrawable as android.graphics.drawable.AnimationDrawable
-        assertTrue(!frames.isOneShot)
-        assertEquals(2_000, (0 until frames.numberOfFrames).sumOf { frames.getDuration(it) })
+        assertFadesTwoSeconds(running.findViewById(R.id.widget_pulse))
+    }
+
+    @Test fun theLauncherIconAndTheWidgetsFollowThePhoneTheme() {
+        fun colours(prefix: String, night: Boolean): Map<String, Int> {
+            val config = android.content.res.Configuration(app.resources.configuration)
+            config.uiMode = (config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                (if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+            val themed = app.createConfigurationContext(config)
+            return R.color::class.java.fields.filter { it.name.startsWith(prefix) }
+                .associate { it.name to themed.getColor(it.getInt(null)) }
+        }
+        // The launcher icon follows the phone theme with the same values as the widgets.
+        val launcherLight = colours("launcher_", night = false)
+        val launcherDark = colours("launcher_", night = true)
+        assertEquals(4, launcherLight.size)
+        assertEquals(launcherLight.keys, launcherDark.keys)
+        for (name in launcherLight.keys) assertTrue("$name is equal in both themes", launcherLight.getValue(name) != launcherDark.getValue(name))
+        assertEquals(0xFFF3EFE8.toInt(), launcherLight.getValue("launcher_paper"))
+        assertEquals(0xFFD9700F.toInt(), launcherLight.getValue("launcher_ember"))
+        // The dark icon: a pale herb with an orange microphone on the dark paper.
+        assertEquals(0xFF16181C.toInt(), launcherDark.getValue("launcher_paper"))
+        assertEquals(0xFFF29A3A.toInt(), launcherDark.getValue("launcher_ember"))
+        val light = colours("icon_", night = false)
+        val dark = colours("icon_", night = true)
+        assertTrue(light.size >= 12)
+        assertEquals(light.keys, dark.keys)
+        for (name in light.keys) assertTrue("$name is equal in both themes", light.getValue(name) != dark.getValue(name))
+        assertEquals(0xFFF3EFE8.toInt(), light.getValue("icon_paper"))
+        assertEquals(0xFF16181C.toInt(), dark.getValue("icon_paper"))
     }
 
     @Test fun theTileShowsTheHerbAndAStopSquareWhileANoteRuns() {
@@ -187,7 +237,7 @@ class WidgetScreensTest {
         for (state in listOf(recording, RecordingState.Starting)) {
             val look = tileLook(state)
             assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, look.tileState)
-            assertEquals("Recording, tap to stop", app.getString(look.hint))
+            assertEquals("Tap to stop", app.getString(look.hint))
             assertEquals(R.drawable.ic_tile_herb_rec, look.icon)
         }
         val idle = tileLook(RecordingState.Idle)

@@ -14,7 +14,8 @@ import nl.elegast.core.RecordingState
 /**
  * The 2 wide home screen widget: a leaf pill with the herb. The big part starts a note and stops a running note again. The arrow
  * part opens a small floating chooser with the kinds of note, a note or a meeting, as a widget cannot hold a dropdown, and a pick starts that
- * note at once. A running note shows a stop square in place of the microphone and its time in place of the label, and the arrow fades.
+ * note at once. A running note shows a stop square in place of the microphone and its time in place of the label, the arrow fades and an ember
+ * outline fades around the pill, as on the 1 wide widget.
  */
 class NoteWidget : RecordWidget() {
     override fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews =
@@ -40,8 +41,13 @@ class NoteWidget : RecordWidget() {
             views.setImageViewResource(R.id.widget_icon, if (recording) R.drawable.ic_widget_herb_rec else R.drawable.ic_widget_herb)
             views.showTimer(state, R.id.widget_title, R.id.widget_timer, context.getString(mode.buttonLabel()), context.getString(R.string.widget_starting))
             views.setInt(R.id.widget_chevron, "setImageAlpha", if (recording) 102 else 255)
+            // The pill stops at the inner edge of the outline while a note records, so the outline is the outer edge. At the narrowest
+            // widths the big herb of its texture sits a little further left.
+            val narrow = widthDp != null && widthDp < LABEL_MIN_WIDTH_DP
+            views.setInt(R.id.widget_root, "setBackgroundResource", background(recording, narrow))
+            views.setViewVisibility(R.id.widget_pulse, if (recording) View.VISIBLE else View.GONE)
             // The time of a running note stays: a recording is never shown by the stop square alone.
-            if (widthDp != null && widthDp < LABEL_MIN_WIDTH_DP && state !is RecordingState.Recording) views.setViewVisibility(R.id.widget_title, View.GONE)
+            if (narrow && state !is RecordingState.Recording) views.setViewVisibility(R.id.widget_title, View.GONE)
             // Without the label the icon still says what it does to a screen reader.
             views.setContentDescription(R.id.widget_start, if (recording) context.getString(R.string.widget_stop) else context.getString(mode.buttonLabel()))
             views.setOnClickPendingIntent(R.id.widget_start, tapIntent(context, START_CODE, mode, recording))
@@ -56,6 +62,13 @@ class NoteWidget : RecordWidget() {
                 views.setOnClickPendingIntent(R.id.widget_more, chooser)
             }
             return views
+        }
+
+        private fun background(recording: Boolean, narrow: Boolean): Int = when {
+            recording && narrow -> R.drawable.widget_note_bg_narrow_rec
+            recording -> R.drawable.widget_note_bg_rec
+            narrow -> R.drawable.widget_note_bg_narrow
+            else -> R.drawable.widget_note_bg
         }
 
         private const val START_CODE = 11

@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 2 wide widget: a leaf pill with faint herbs as texture. The big part with the herb and the label starts a note; the part
      behind the vein holds the arrow that opens the chooser for a note or a meeting. While a note records, the microphone is a
-     stop square and the label is the time. -->
+     stop square, the label is the time and an ember outline fades around the pill. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_note_bg">
+
+    <!-- The only view a widget may animate: as an indeterminate bar it starts the frames of its drawable, an ember outline in the
+         shape of the leaf pill. Hidden while idle. -->
+    <ProgressBar
+        android:id="@+id/widget_pulse"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/widget_note_rec_pulse"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -81,14 +92,13 @@
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_note_vein" />
 
-            <!-- Up and left of the middle, in the open space between the leaves of the big herb of the texture. -->
+            <!-- 22 dp, in the middle of the height and 16 dp from the right edge, over the big herb of the texture. -->
             <ImageView
                 android:id="@+id/widget_chevron"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
-                android:layout_gravity="start|center_vertical"
-                android:layout_marginStart="13dp"
-                android:layout_marginBottom="26dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="16dp"
                 android:contentDescription="@string/widget_more"
                 android:src="@drawable/ic_widget_chevron" />
         </FrameLayout>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The outline of the 2 wide widget while a note records: the shape of its leaf pill, inset by half the line so the line stays inside the widget,
+     and stretched with it like the pill. It fades between 100% and 20% and back in 2 s, in 16 steps of 125 ms, the same as the outline of the 1 wide
+     widget. The indeterminate ProgressBar widget_pulse of the 2 wide widget runs it. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_97" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_88" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_75" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_60" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_45" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_32" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_23" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_20" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_23" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_32" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_45" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_60" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_75" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_88" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+    <item android:duration="125">
+        <vector android:width="176dp" android:height="84dp" android:viewportWidth="176" android:viewportHeight="84">
+            <path android:pathData="M42,1.25 L154,1.25 C165.46,1.25 174.75,10.54 174.75,22 L174.75,42 C174.75,64.51 156.51,82.75 134,82.75 L22,82.75 C10.54,82.75 1.25,73.46 1.25,62 L1.25,42 C1.25,19.49 19.49,1.25 42,1.25 Z" android:fillColor="#00000000" android:strokeColor="@color/icon_ember_97" android:strokeWidth="2.5" />
+        </vector>
+    </item>
+</animation-list>

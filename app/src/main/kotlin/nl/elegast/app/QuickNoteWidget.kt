@@ -10,9 +10,8 @@ import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /**
- * The 1 wide home screen widget: the herb with a label. One tap starts a note, the next tap stops it. A running note shows a
- * stop square in place of the microphone and its time, on a still tile with a fading ember outline, so the state does not rest
- * on colour alone.
+ * The 1 wide home screen widget: the herb with a label, straight on the wallpaper. One tap starts a note, the next tap stops it. A running note shows a
+ * stop square in place of the microphone and its time on a still dark box, inside a fading ember outline that is the outer edge, so the state does not rest on colour alone.
  */
 class QuickNoteWidget : RecordWidget() {
     override fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews = views(context, state)
@@ -22,7 +21,7 @@ class QuickNoteWidget : RecordWidget() {
             val recording = state != RecordingState.Idle
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
             views.setImageViewResource(R.id.widget_icon, if (recording) R.drawable.ic_widget_herb_rec else R.drawable.ic_widget_herb)
-            // A background of 0 clears it: idle the herb stands on the wallpaper with nothing behind it.
+            // Idle nothing stands behind the herb. While a note records a dark box sits inside the outline, which is the outer edge.
             views.setInt(R.id.widget_root, "setBackgroundResource", if (recording) R.drawable.widget_rec_fill else 0)
             views.setViewVisibility(R.id.widget_pulse, if (recording) View.VISIBLE else View.GONE)
             views.showTimer(state, R.id.widget_label, R.id.widget_timer, context.getString(R.string.widget_note_label), context.getString(R.string.widget_starting))
