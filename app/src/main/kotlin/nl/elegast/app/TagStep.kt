@@ -164,23 +164,28 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
         }
     }
 
-    LaunchedEffect(Unit) {
+    // The countdown runs until the first touch. After that the step waits for OK and nothing counts down any more.
+    LaunchedEffect(session.interacted) {
         while (true) {
             val now = AppClock.now()
-            // Speaking keeps the step open.
+            // Speaking counts as a touch.
             if (clip.speaking != Speaking.IDLE) session.touch(now)
             secondsLeft.intValue = session.secondsLeft(now)
+            if (session.interacted) break
             if (session.isExpired(now)) {
                 state.save()
                 break
             }
-            delay(100)
+            delay(COUNTDOWN_TICK_MS)
         }
     }
 
     BackHandler { state.save() }
     return state
 }
+
+/** How often the countdown of the tag step looks at the clock, so the seconds left change on time. */
+private const val COUNTDOWN_TICK_MS = 100L
 
 /**
  * The full screen tag step after a note: a two line text input with a mic next to it, a list of the tags with none

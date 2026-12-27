@@ -336,7 +336,7 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
             now.longValue = AppClock.now()
             levels.add(elegast.inputLevel.value)
             if (levels.size > MAX_LEVELS) levels.removeAt(0)
-            delay(50)
+            delay(LEVEL_TICK_MS)
         }
     }
     // Whole seconds, so the clock builds the meter again once a second; the levels are read only when the bars are drawn.
@@ -372,6 +372,9 @@ private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n|\\n")
 private val STILL_PHASE: State<Float> = object : State<Float> {
     override val value = 0f
 }
+
+/** The input level is read 20 times a second. */
+private const val LEVEL_TICK_MS = 50L
 
 /** More than the widest row of bars needs. */
 private const val MAX_LEVELS = 120

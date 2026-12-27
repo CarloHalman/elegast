@@ -408,6 +408,9 @@ private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDr
  * The bar under the note while more is recorded into it: orange, with a stop square, the words and the time, so it never
  * leans on the colour alone. A tap stops the recording, and its words are added once read.
  */
+/** How often the time of a note that is being added to is redrawn. */
+private const val ADDING_CLOCK_TICK_MS = 500L
+
 @Composable
 private fun AddingBar(startedAtMillis: Long, onStop: () -> Unit) {
     val p = LocalPalette.current
@@ -416,7 +419,7 @@ private fun AddingBar(startedAtMillis: Long, onStop: () -> Unit) {
     LaunchedEffect(startedAtMillis) {
         while (true) {
             now = AppClock.now()
-            delay(500)
+            delay(ADDING_CLOCK_TICK_MS)
         }
     }
     val stopLabel = stringResource(R.string.note_stop_adding)
