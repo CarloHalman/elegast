@@ -11,16 +11,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,7 +119,6 @@ internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode
 
 @Composable
 private fun ChooserRow(mode: NoteMode, onClick: () -> Unit) {
-    val p = LocalPalette.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -132,8 +128,7 @@ private fun ChooserRow(mode: NoteMode, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The same markers as the library: a rounded square for a note, a square for a meeting.
-        Box(Modifier.size(14.dp).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)))
+        ModeDot(mode, 14.dp)
         Text(stringResource(mode.buttonLabel()), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
     }
 }

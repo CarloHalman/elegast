@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
-import java.time.ZoneId
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.Field
@@ -230,7 +229,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     ModeMark(note.mode)
                     Meta(clock(note.durationMs))
-                    Meta(dayLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(note.createdAtMillis, note.utcOffsetSeconds))
+                    Meta(dayTimeLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now))
                     note.language?.let { LanguageChip(it) }
                     if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
                     if (note.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))

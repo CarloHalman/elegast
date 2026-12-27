@@ -56,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nl.elegast.app.ui.ConfirmDialog
@@ -200,7 +199,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         ModeMark(summary.mode)
-                        Meta(dayLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
+                        Meta(dayTimeLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now))
                         Meta(clock(current.totalDurationMs))
                         // One place for the state and then the language, so the end of the transcription changes one word only.
                         if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status)) else summary.language?.let { Meta(languageName(it)) }

@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
-import java.time.ZoneId
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.ElegastChip
@@ -248,7 +247,7 @@ private fun OneNote(note: NoteSummary?) {
             val now = remember { System.currentTimeMillis() }
             Row(Modifier.alpha(if (note == null) 0f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ModeMark(note?.mode ?: NoteMode.QUICK)
-                Meta(note?.let { dayLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(it.createdAtMillis, it.utcOffsetSeconds) } ?: " ")
+                Meta(note?.let { dayTimeLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now) } ?: " ")
                 Meta(clock(note?.durationMs ?: 0L))
             }
         }

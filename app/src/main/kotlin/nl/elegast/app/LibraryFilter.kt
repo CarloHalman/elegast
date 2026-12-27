@@ -90,6 +90,10 @@ fun listTitle(context: Context, title: String, status: NoteStatus): String = tit
 fun timeLabel(createdAtMillis: Long, utcOffsetSeconds: Int): String =
     Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)).format(hourMinute)
 
+/** The day and the time of a note, for example `Today 14:07`, in the zone the note was made in. */
+fun dayTimeLabel(context: Context, createdAtMillis: Long, utcOffsetSeconds: Int, now: Long): String =
+    dayLabel(context, createdAtMillis, utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(createdAtMillis, utcOffsetSeconds)
+
 /** A date shown for a filter field, for example `14 Dec 2026`. */
 fun filterDate(context: Context, date: LocalDate?): String = date?.format(dayOnly()) ?: context.getString(R.string.filter_any)
 
