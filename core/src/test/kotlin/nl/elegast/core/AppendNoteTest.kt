@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import nl.elegast.core.internal.Export
 import nl.elegast.core.internal.NoteEntity
+import nl.elegast.core.internal.PART_INDEX_BLOCK
 import nl.elegast.core.internal.SegmentEntity
 import nl.elegast.core.internal.toNote
 import org.junit.Assert.assertEquals
@@ -54,7 +55,8 @@ class AppendNoteTest {
 
         val segments = f.dao.getSegments("n1")
         assertEquals(listOf("First thought", "Second thought", "Buy milk today"), segments.map { it.text })
-        assertEquals(listOf(0, 1, 2), segments.map { it.index })
+        // The first part numbers its paragraphs from a block of its own, so a part read late still sorts in its place.
+        assertEquals(listOf(0, 1, PART_INDEX_BLOCK), segments.map { it.index })
         // The new paragraph starts where the audio of the note ends, so it matches the audio played in order.
         assertEquals(2000L, segments[2].startMs)
         assertEquals("First thought", f.dao.note("n1").title)
@@ -96,7 +98,7 @@ class AppendNoteTest {
         readPart("p1")
 
         assertEquals(listOf("Buy milk", "Buy milk today"), texts())
-        assertEquals(listOf(0, 1), f.dao.getSegments("n1").map { it.index })
+        assertEquals(listOf(0, PART_INDEX_BLOCK), f.dao.getSegments("n1").map { it.index })
         assertTrue(f.dao.note("n1").textEdited)
         assertEquals("Buy milk", f.dao.note("n1").title)
     }
@@ -174,6 +176,33 @@ class AppendNoteTest {
         assertTrue(f.pipeline.retry("p1"))
         readPart("p1")
         assertEquals(listOf("First thought", "Buy milk today"), texts())
+    }
+
+    @Test
+    fun aPartReadAfterALaterOneStillComesBeforeItInTextAndTime() = runBlocking {
+        doneNote("One", seconds = 2)
+        recordPart("p1", seconds = 3)
+        recordPart("p2", seconds = 1)
+        f.pipeline.encodeAll()
+        f.pipeline.transcribe(f.dao.note("p1"), keepNoAudio = false) { throw IllegalStateException("The model broke") }
+        readPart("p2", nl.elegast.core.internal.TranscriptResult(listOf(nl.elegast.core.internal.Word("Later", 0, 500)), "en"))
+        assertTrue(f.pipeline.retry("p1"))
+
+        readPart("p1")
+
+        val segments = f.dao.getSegments("n1")
+        assertEquals(listOf("One", "Buy milk today", "Later"), segments.map { it.text })
+        assertEquals(listOf(0L, 2000L, 5000L), segments.map { it.startMs })
+        assertEquals(segments.size, segments.map { it.index }.toSet().size)
+    }
+
+    @Test
+    fun partParagraphsNeverTakeANumberThatIsThere() {
+        // A part brought back between two others continues the block of the part now at its place.
+        assertEquals(PART_INDEX_BLOCK * 2 + 3, nl.elegast.core.internal.partFirstIndex(listOf(0, PART_INDEX_BLOCK * 2, PART_INDEX_BLOCK * 2 + 2), 2, 1))
+        // A block that cannot hold them, or a position past the room there is, puts them after the last paragraph.
+        assertEquals(PART_INDEX_BLOCK * 2 + 1, nl.elegast.core.internal.partFirstIndex(listOf(0, PART_INDEX_BLOCK * 2), 1, PART_INDEX_BLOCK + 1))
+        assertEquals(8, nl.elegast.core.internal.partFirstIndex(listOf(7), Int.MAX_VALUE / PART_INDEX_BLOCK, 1))
     }
 
     @Test

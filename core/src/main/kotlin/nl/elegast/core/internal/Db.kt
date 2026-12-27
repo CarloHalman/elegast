@@ -262,7 +262,8 @@ internal interface NoteDao {
 
     /**
      * Adds the text of part [partId] to the end of its note [NoteEntity.appendTo], one transaction. The paragraphs come
-     * after the last one the note has, a hand edit included, and their times count on from the end of the note and its
+     * after the note's own ones, a hand edit included, in the order the parts were recorded, also when an earlier part is
+     * read later, such as after a retry (see [partFirstIndex]). Their times count on from the end of the note and its
      * earlier parts, so they match the audio played in order. Earlier text, its title and a hand edit stay as they are:
      * only a note without text gets its title from the new words. The part is marked done without text of its own. A part
      * whose note was deleted meanwhile becomes a note of its own with this text, so no words are lost. False when the
@@ -278,8 +279,9 @@ internal interface NoteDao {
         }
         if (markDone(partId, null, "") == 0) return false
         val earlier = getSegments(parent.id)
-        val first = (earlier.maxOfOrNull { it.index } ?: -1) + 1
-        val offset = parent.durationMs + getParts(parent.id).takeWhile { it.id != partId }.sumOf { it.durationMs }
+        val parts = getParts(parent.id)
+        val first = partFirstIndex(earlier.map { it.index }, parts.indexOfFirst { it.id == partId } + 1, segments.size)
+        val offset = parent.durationMs + parts.takeWhile { it.id != partId }.sumOf { it.durationMs }
         insertSegments(
             segments.mapIndexed { i, s -> s.copy(id = 0, noteId = parent.id, index = first + i, startMs = s.startMs + offset, endMs = s.endMs + offset, speaker = null) },
         )
@@ -322,6 +324,26 @@ internal interface NoteDao {
         return markEdited(id, noteTitle(getSegments(id).map { it.text })) > 0
     }
 }
+
+/**
+ * The paragraphs of an added part are numbered from a block of their own, part [position] (1 for the first part) from
+ * `position * PART_INDEX_BLOCK`, so a part read late, such as after a retry, still sorts before the parts recorded after
+ * it, and no paragraph that is there already changes its number: a hand edit in progress keeps pointing at its paragraph.
+ * A block that already holds paragraphs, as when recovery brought back a part between two others, continues after them.
+ * Should the block not fit, the paragraphs go after the last one, so they are never lost or doubled.
+ */
+internal fun partFirstIndex(taken: List<Int>, position: Int, count: Int): Int {
+    val last = taken.maxOrNull() ?: -1
+    val blockStart = position.toLong() * PART_INDEX_BLOCK
+    if (position < 1 || blockStart + 2L * PART_INDEX_BLOCK > Int.MAX_VALUE) return last + 1
+    val blockEnd = blockStart + PART_INDEX_BLOCK
+    val first = (taken.filter { it in blockStart until blockEnd }.maxOrNull()?.let { it + 1L } ?: blockStart)
+    val end = first + count
+    return if (end > blockEnd || taken.any { it in first until end }) last + 1 else first.toInt()
+}
+
+/** The paragraph numbers each added part has, see [partFirstIndex]. A part never gets near this many paragraphs. */
+internal const val PART_INDEX_BLOCK = 1 shl 16
 
 /** The tag queries run on the calling thread, inside a transaction where they change data. */
 @Dao
