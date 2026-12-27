@@ -450,4 +450,26 @@ class NoteScreenTest {
         rule.waitForIdle()
         assertSameBounds("add tags", add, rule.onNodeWithText("Add tags").getBoundsInRoot(), checkSize = false)
     }
+
+    // A failed tag add shows where it was made (#112)
+
+    @Test fun aTagSaveThatFailedForThisNoteShowsOnTheNoteScreen() {
+        fake.setNotes(twoParagraphs())
+        show()
+        fake.setTagSaveFailure(nl.elegast.core.TagSaveFailure("n1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE))
+        rule.waitForIdle()
+        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
+        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    }
+
+    @Test fun aTagSaveThatFailedForAnotherNoteIsNotShownHere() {
+        fake.setNotes(twoParagraphs())
+        show()
+        fake.setTagSaveFailure(nl.elegast.core.TagSaveFailure("other", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE))
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    }
 }

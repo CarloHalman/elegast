@@ -226,6 +226,8 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                         )
                     }
                     if (addTags) AddTags(elegast, id, onDone = { addTags = false })
+                    // The tag step of the add panel closes at once, so a save that fails shows here, where it was made.
+                    TagSaveFailureNotice(elegast, Modifier.padding(bottom = m.d(10)), hide = { it.noteId != id })
                     // The bar holds its place while the audio of a waiting note is written, so nothing jumps when it can play.
                     player?.let { NoteAudioBar(it, Modifier.padding(bottom = m.d(10))) }
                     if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(vertical = 4.dp), color = p.mark2)
