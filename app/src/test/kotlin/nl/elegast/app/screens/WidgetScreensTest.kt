@@ -5,6 +5,7 @@ import nl.elegast.app.*
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -327,7 +328,7 @@ class WidgetScreensTest {
     @Test fun aTileRequestThatNobodyTookIsDroppedWhenItIsOld() {
         ElegastSource.override = fake
         var now = 1_000_000L
-        AppClock.source = { now }
+        AppClock.elapsedSource = { now }
         try {
             val intent = tileLaunch(app, RecordingState.Idle)
             now += TileRequests.MAX_AGE_MS + 1
@@ -339,8 +340,30 @@ class WidgetScreensTest {
             Robolectric.buildActivity(MainActivity::class.java, intent).setup()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
         } finally {
-            AppClock.source = System::currentTimeMillis
+            AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
+        }
+    }
+
+    @Test fun theAgeOfATileRequestIgnoresChangesOfTheClockOfThePhone() {
+        var wall = 5_000_000L
+        var elapsed = 1_000L
+        AppClock.source = { wall }
+        AppClock.elapsedSource = { elapsed }
+        try {
+            // The clock is set back after the tap: the request is still dropped once the time since the tap passes the limit.
+            TileRequests.post(TileRequest(shownRecording = false))
+            wall -= 10 * 60_000L
+            elapsed += TileRequests.MAX_AGE_MS + 1
+            assertNull(TileRequests.take())
+            // The clock is set forward: a request that is still fresh is kept.
+            TileRequests.post(TileRequest(shownRecording = false))
+            wall += 10 * 60_000L
+            elapsed += TileRequests.MAX_AGE_MS
+            assertEquals(TileRequest(shownRecording = false), TileRequests.take())
+        } finally {
+            AppClock.source = System::currentTimeMillis
+            AppClock.elapsedSource = SystemClock::elapsedRealtime
         }
     }
 
@@ -361,7 +384,7 @@ class WidgetScreensTest {
     @Test fun aScreenMadeAgainFromItsSavedStateTakesNoOlderTileRequest() {
         ElegastSource.override = fake
         val now = 1_000_000L
-        AppClock.source = { now }
+        AppClock.elapsedSource = { now }
         try {
             val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
@@ -376,7 +399,7 @@ class WidgetScreensTest {
             controller.newIntent(Intent(Intent.ACTION_MAIN).setClass(app, MainActivity::class.java))
             assertNull(TileRequests.take())
         } finally {
-            AppClock.source = System::currentTimeMillis
+            AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
         }
     }
@@ -388,14 +411,14 @@ class WidgetScreensTest {
         val state = Bundle()
         first.saveInstanceState(state)
         first.pause().stop().destroy()
-        val savedAt = AppClock.now()
-        AppClock.source = { savedAt + 60_000L }
+        val savedAt = AppClock.elapsed()
+        AppClock.elapsedSource = { savedAt + 60_000L }
         return state
     }
 
     @Test fun aTileTapAfterAndroidEndedTheAppStartsANote() {
         ElegastSource.override = fake
-        AppClock.source = { 1_000_000L }
+        AppClock.elapsedSource = { 1_000_000L }
         try {
             val state = stateOfAnEndedScreen()
             val tile = tileLaunch(app, RecordingState.Idle)
@@ -406,21 +429,21 @@ class WidgetScreensTest {
             controller.newIntent(tile)
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
         } finally {
-            AppClock.source = System::currentTimeMillis
+            AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
         }
     }
 
     @Test fun aTileTapThatBringsBackTheEndedScreenWithItsIntentStartsANote() {
         ElegastSource.override = fake
-        AppClock.source = { 1_000_000L }
+        AppClock.elapsedSource = { 1_000_000L }
         try {
             val state = stateOfAnEndedScreen()
             Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup(state)
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
             assertNull(TileRequests.take())
         } finally {
-            AppClock.source = System::currentTimeMillis
+            AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
         }
     }

@@ -74,7 +74,8 @@ internal data class TileRequest(val shownRecording: Boolean)
  * the start the tile asked for ([ACTION]); any other start, such as from the launcher, drops it ([drop]). A screen made
  * again from its saved state takes only a request posted after that state was saved ([postedAfter]). A request nobody
  * took within [MAX_AGE_MS], as when the system did not open the screen, is dropped too, so opening the app later never
- * starts a note by surprise.
+ * starts a note by surprise. The age and the saved time are on [AppClock.elapsed], so setting the clock of the phone
+ * changes neither.
  */
 internal object TileRequests {
     const val MAX_AGE_MS = 3_000L
@@ -86,7 +87,7 @@ internal object TileRequests {
 
     @Synchronized
     fun post(request: TileRequest) {
-        pending = request to AppClock.now()
+        pending = request to AppClock.elapsed()
     }
 
     /** The request that waits, once. Null when there is none, or when it is too old. */
@@ -94,10 +95,10 @@ internal object TileRequests {
     fun take(): TileRequest? {
         val (request, postedAt) = pending ?: return null
         pending = null
-        return request.takeIf { AppClock.now() - postedAt <= MAX_AGE_MS }
+        return request.takeIf { AppClock.elapsed() - postedAt <= MAX_AGE_MS }
     }
 
-    /** Whether a request waits that was posted after [time]. */
+    /** Whether a request waits that was posted after [time], read on the [AppClock.elapsed] clock. */
     @Synchronized
     fun postedAfter(time: Long): Boolean = pending?.let { it.second > time } ?: false
 

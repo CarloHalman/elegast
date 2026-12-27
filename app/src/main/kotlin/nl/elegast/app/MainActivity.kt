@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(KEY_ASKING_MODE, askingMode?.id)
         outState.putBoolean(KEY_CLOSE_WHEN_DONE, closeWhenDone)
         outState.putBoolean(KEY_SAW_BUSY, sawBusy)
-        outState.putLong(KEY_SAVED_AT, AppClock.now())
+        outState.putLong(KEY_SAVED_AT, AppClock.elapsed())
     }
 
     /**
