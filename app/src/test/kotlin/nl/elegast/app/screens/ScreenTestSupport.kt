@@ -74,8 +74,9 @@ fun grantRecordPermissions() {
 }
 
 /** Sets the default record action, as the setting does. Without it a new install records a quick note. */
-fun setDefaultRecordAction(mode: nl.elegast.core.NoteMode) =
-    nl.elegast.app.DefaultActionStore(ApplicationProvider.getApplicationContext<Application>()).write(mode)
+fun setDefaultRecordAction(mode: nl.elegast.core.NoteMode) {
+    nl.elegast.app.RecordPrefs(ApplicationProvider.getApplicationContext<Application>()).defaultAction = mode
+}
 
 /** Where the test clock starts, in milliseconds. */
 const val TEST_CLOCK_START = 1_000_000L

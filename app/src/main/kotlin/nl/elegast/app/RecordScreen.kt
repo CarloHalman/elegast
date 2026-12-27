@@ -192,7 +192,7 @@ private fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: M
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val context = LocalContext.current
-    val opened = remember(context) { LastNoteStore(context) }
+    val opened = remember(context) { RecordPrefs(context) }
     val openedId = opened.openedId
     // Only the newest note and the one opened, not the whole list, so a change to any note costs little here.
     val notes by remember(elegast, openedId) { elegast.latestNotes(openedId) }.collectAsStateWithLifecycle(emptyList())

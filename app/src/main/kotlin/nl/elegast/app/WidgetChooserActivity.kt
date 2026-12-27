@@ -51,7 +51,7 @@ class WidgetChooserActivity : ComponentActivity() {
         // The launcher says where the widget sits, so the chooser can open right under it.
         val anchor = intent.sourceBounds
         // The big part of the widget starts the default action, so the chooser offers the other kinds.
-        val modes = chooserModes(defaultRecordAction(this))
+        val modes = chooserModes(RecordPrefs(this).defaultAction)
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {

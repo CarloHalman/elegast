@@ -110,7 +110,7 @@ class RecordScreenTest {
             testNote("old", "Budget review", createdAtMillis = 1_000L),
             testNote("new", "Call the plumber", createdAtMillis = 5_000L),
         )
-        LastNoteStore(ApplicationProvider.getApplicationContext<Application>()).opened("old")
+        RecordPrefs(ApplicationProvider.getApplicationContext<Application>()).opened("old")
         show()
         rule.onNodeWithText("Last note: Budget review").assertIsDisplayed()
     }
@@ -452,7 +452,7 @@ class RecordScreenTest {
         rule.menuItem("Note").performClick()
         rule.waitForIdle()
         assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
-        assertEquals(NoteMode.QUICK, DefaultActionStore(ApplicationProvider.getApplicationContext<Application>()).read())
+        assertEquals(NoteMode.QUICK, RecordPrefs(ApplicationProvider.getApplicationContext<Application>()).defaultAction)
         pauseBetweenTaps()
         record()
         rule.waitForIdle()
@@ -462,9 +462,9 @@ class RecordScreenTest {
     @Test fun theDefaultActionIsReadForTheWidgets() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         defaultAction(NoteMode.NOTE)
-        assertEquals(NoteMode.NOTE, defaultRecordAction(context))
-        DefaultActionStore(context).write(NoteMode.MEETING)
-        assertEquals(NoteMode.MEETING, defaultRecordAction(context))
+        assertEquals(NoteMode.NOTE, RecordPrefs(context).defaultAction)
+        RecordPrefs(context).defaultAction = NoteMode.MEETING
+        assertEquals(NoteMode.MEETING, RecordPrefs(context).defaultAction)
     }
 
     @Test fun theMeetingEntryStartsAMeeting() {

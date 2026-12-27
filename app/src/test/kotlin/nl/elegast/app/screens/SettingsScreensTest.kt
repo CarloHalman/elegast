@@ -156,7 +156,7 @@ class SettingsHomeTest {
         rule.menuItem("Note").assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Note").assertIsDisplayed()
-        assertEquals(NoteMode.NOTE, defaultRecordAction(ApplicationProvider.getApplicationContext()))
+        assertEquals(NoteMode.NOTE, RecordPrefs(ApplicationProvider.getApplicationContext()).defaultAction)
     }
 
     @Test fun rowsOpenTheirPages() {

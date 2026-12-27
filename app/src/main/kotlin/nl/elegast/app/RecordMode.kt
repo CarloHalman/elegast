@@ -22,38 +22,44 @@ fun NoteMode.buttonLabel(): Int = when (this) {
     NoteMode.MEETING -> R.string.mode_meeting
 }
 
-/** The setting "Default record action": the kind of note the big part of the record button starts. */
-class DefaultActionStore(context: Context) {
+/** What the record screen keeps in the "record" preferences: the default action and the note opened last. */
+class RecordPrefs(context: Context) {
     private val context = context.applicationContext
     private val prefs = context.getSharedPreferences("record", Context.MODE_PRIVATE)
 
-    fun read(): NoteMode = prefs.getString("default_action", null)?.let(NoteMode::fromId)?: DEFAULT_MODE
+    /** The setting "Default record action": the kind of note the big part of the record button starts, also for the widgets and the tile. */
+    var defaultAction: NoteMode
+        get() = prefs.getString("default_action", null)?.let(NoteMode::fromId) ?: DEFAULT_MODE
+        set(mode) {
+            prefs.edit().putString("default_action", mode.id).apply()
+            // The wide widget shows the default action.
+            HomeWidgets.update(context, ElegastSource.get(context).recordingState.value)
+        }
 
-    fun write(mode: NoteMode) {
-        prefs.edit().putString("default_action", mode.id).apply()
-        // The wide widget shows the default action.
-        HomeWidgets.update(context, ElegastSource.get(context).recordingState.value)
+    val openedId: String? get() = prefs.getString("opened_note", null)
+    val openedAtMillis: Long get() = prefs.getLong("opened_at", 0L)
+
+    /** Remembers the note the user opened last, so the record screen can lead back to it. */
+    fun opened(id: String) {
+        prefs.edit().putString("opened_note", id).putLong("opened_at", AppClock.now()).apply()
     }
 }
 
-/** The kind of note the big record button starts, for the widgets and the tile. */
-fun defaultRecordAction(context: Context): NoteMode = DefaultActionStore(context).read()
-
 /** The default action as screen state. Choosing one saves it. */
-class DefaultAction(private val store: DefaultActionStore) {
-    var mode by mutableStateOf(store.read())
+class DefaultAction(private val prefs: RecordPrefs) {
+    var mode by mutableStateOf(prefs.defaultAction)
         private set
 
     fun choose(next: NoteMode) {
-        store.write(next)
-        mode = store.read()
+        prefs.defaultAction = next
+        mode = next
     }
 }
 
 @Composable
 fun rememberDefaultAction(): DefaultAction {
     val context = LocalContext.current
-    return remember { DefaultAction(DefaultActionStore(context)) }
+    return remember { DefaultAction(RecordPrefs(context)) }
 }
 
 /** The record button of a screen: the big part starts the default action, the menu starts one of the others. */

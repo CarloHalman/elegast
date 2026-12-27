@@ -214,9 +214,9 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, 
     var drafts by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(drafts.isNotEmpty()) { onDrafts(drafts.isNotEmpty()) }
     // The record screen leads back to the note opened last.
-    val lastNotes = remember(context) { LastNoteStore(context) }
+    val recordPrefs = remember(context) { RecordPrefs(context) }
     fun openNote(id: String) {
-        lastNotes.opened(id)
+        recordPrefs.opened(id)
         go(Route.NOTE + id)
     }
     fun back() {

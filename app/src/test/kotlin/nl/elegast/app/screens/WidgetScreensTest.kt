@@ -203,9 +203,9 @@ class WidgetScreensTest {
     @Test fun theWideWidgetFollowsTheDefaultRecordAction() {
         ElegastSource.override = fake
         try {
-            DefaultActionStore(app).write(NoteMode.NOTE)
+            RecordPrefs(app).defaultAction = NoteMode.NOTE
             assertEquals("Note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
-            DefaultActionStore(app).write(NoteMode.QUICK)
+            RecordPrefs(app).defaultAction = NoteMode.QUICK
             assertEquals("Quick note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
         } finally {
             app.getSharedPreferences("record", 0).edit().clear().commit()

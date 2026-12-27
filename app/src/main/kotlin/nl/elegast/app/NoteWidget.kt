@@ -35,7 +35,7 @@ class NoteWidget : RecordWidget() {
         /** The widget for a recording [state]. [widthDp] is the width the launcher gave it, or null when it is not known. */
         internal fun views(context: Context, state: RecordingState, widthDp: Int? = null): RemoteViews {
             val recording = state != RecordingState.Idle
-            val mode = defaultRecordAction(context)
+            val mode = RecordPrefs(context).defaultAction
             val views = RemoteViews(context.packageName, R.layout.widget_note)
             views.setInt(R.id.widget_root, "setBackgroundResource", if (recording) R.drawable.widget_bg_orange else R.drawable.widget_bg_blue)
             // The herb is an opaque colour blended to the background, so it has no see through setting to show an overlap.
