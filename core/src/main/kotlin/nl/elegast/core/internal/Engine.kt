@@ -1,6 +1,8 @@
 package nl.elegast.core.internal
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
@@ -92,15 +94,29 @@ internal class Engine private constructor(private val context: Context) : Elegas
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
     init {
-        queue.kick()
-        scope.launch {
-            models.state.collect { state ->
-                if (state is ModelState.Ready) queue.kick() else speech.release()
+        // The first queue run, which also brings back what a stopped process left, waits until the main thread has nothing
+        // to do, so it does not compete with the first frame of the app. It still runs at every start.
+        whenMainIdle {
+            queue.kick()
+            scope.launch {
+                models.state.collect { state ->
+                    if (state is ModelState.Ready) queue.kick() else speech.release()
+                }
+            }
+            // A meeting waits while the speaker models download, and is read once they are there or the download failed.
+            scope.launch {
+                speakerModels.state.collect { state -> if (state is ModelState.Ready || state is ModelState.Failed) queue.kick() }
             }
         }
-        // A meeting waits while the speaker models download, and is read once they are there or the download failed.
-        scope.launch {
-            speakerModels.state.collect { state -> if (state is ModelState.Ready || state is ModelState.Failed) queue.kick() }
+    }
+
+    /** Runs [block] on the main thread once its queue is empty. The post wakes a main thread that already waits. */
+    private fun whenMainIdle(block: () -> Unit) {
+        Handler(Looper.getMainLooper()).post {
+            Looper.myQueue().addIdleHandler {
+                block()
+                false
+            }
         }
     }
 
