@@ -40,7 +40,7 @@
         <item quantity="other">%1$d notities</item>
     </plurals>
     <string name="title_recording">(opname loopt)</string>
-    <string name="title_no_words">(geen woorden)</string>
+    <string name="title_no_speech">(geen spraak)</string>
     <string name="title_pending">(nog niet uitgeschreven)</string>
     <string name="audio_not_kept">Audio wordt niet bewaard</string>
     <string name="limit_summary">%1$s, %2$s</string>

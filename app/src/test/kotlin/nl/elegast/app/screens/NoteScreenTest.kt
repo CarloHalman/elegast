@@ -29,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class NoteScreenTest {
@@ -52,6 +53,24 @@ class NoteScreenTest {
         rule.onNodeWithText("Nederlands").assertIsDisplayed()
         rule.onNodeWithText("Quick").assertIsDisplayed()
         rule.onNodeWithText("00:12").assertIsDisplayed()
+    }
+
+    @Test fun aNoteWithoutSpeechSaysSoInTheTitle() {
+        fake.setNotes(testNote("n1", "", text = ""))
+        show()
+        rule.onNodeWithText("(no speech)").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "nl") fun aNoteWithoutSpeechSaysSoInDutch() {
+        fake.setNotes(testNote("n1", "", text = ""))
+        show()
+        rule.onNodeWithText("(geen spraak)").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "es") fun aNoteWithoutSpeechSaysSoInSpanish() {
+        fake.setNotes(testNote("n1", "", text = ""))
+        show()
+        rule.onNodeWithText("(sin voz)").assertIsDisplayed()
     }
 
     @Test fun anUnknownNoteSaysItIsNotThereAndDisablesTheActions() {

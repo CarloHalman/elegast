@@ -335,6 +335,7 @@ data class NoteFilter(
 
 data class NoteSummary(
     val id: String,
+    /** The first words of the note. Empty while it has no words, also when no speech was heard: a screen shows its own text, in its language. */
     val title: String,
     val createdAtMillis: Long,
     val utcOffsetSeconds: Int,

@@ -82,7 +82,7 @@ fun noteCount(context: Context, count: Int): String = context.resources.getQuant
 fun listTitle(context: Context, title: String, status: NoteStatus): String = title.ifEmpty {
     when (status) {
         NoteStatus.RECORDING -> context.getString(R.string.title_recording)
-        NoteStatus.DONE -> context.getString(R.string.title_no_words)
+        NoteStatus.DONE -> context.getString(R.string.title_no_speech)
         else -> context.getString(R.string.title_pending)
     }
 }

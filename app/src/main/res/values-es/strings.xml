@@ -41,7 +41,7 @@
         <item quantity="other">%1$d notas</item>
     </plurals>
     <string name="title_recording">(grabando)</string>
-    <string name="title_no_words">(sin palabras)</string>
+    <string name="title_no_speech">(sin voz)</string>
     <string name="title_pending">(aún sin transcribir)</string>
     <string name="audio_not_kept">El audio no se guarda</string>
     <string name="limit_summary">%1$s, %2$s</string>

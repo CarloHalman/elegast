@@ -134,7 +134,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val player = if (audioPaths.isNotEmpty() || audioComing) rememberNoteAudioPlayer(id, current?.audioTrack.orEmpty()) else null
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-        TopBar(summary?.title?.ifEmpty { null } ?: stringResource(R.string.note_title), if (editing) ({ cancelEdit() }) else onBack) {
+        TopBar(summary?.title?.ifEmpty { if (summary.status == NoteStatus.DONE) stringResource(R.string.title_no_speech) else null } ?: stringResource(R.string.note_title), if (editing) ({ cancelEdit() }) else onBack) {
             if (editing) {
                 IconBtn(Icons.Close, stringResource(R.string.note_cancel_editing), { cancelEdit() })
                 IconBtn(Icons.Check, stringResource(R.string.note_save_text), { saveEdit() }, enabled = !saving)

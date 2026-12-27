@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
+import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -128,9 +129,15 @@ class RecordScreenTest {
     }
 
     @Test fun aNoteWithoutATitleIsCalledUntitled() {
-        fake.setNotes(testNote("new", "", createdAtMillis = 5_000L))
+        fake.setNotes(testNote("new", "", NoteStatus.PENDING, createdAtMillis = 5_000L))
         show()
         rule.onNodeWithText("Last note: Untitled").assertIsDisplayed()
+    }
+
+    @Test fun aReadNoteWithoutWordsSaysThereWasNoSpeech() {
+        fake.setNotes(testNote("new", "", text = "", createdAtMillis = 5_000L))
+        show()
+        rule.onNodeWithText("Last note: (no speech)").assertIsDisplayed()
     }
 
     @Test fun theLinkDoesNotMoveTheRestOfTheScreen() {

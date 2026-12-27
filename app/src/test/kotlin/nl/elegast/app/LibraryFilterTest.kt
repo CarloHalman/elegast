@@ -87,7 +87,7 @@ class LibraryFilterTest {
         assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.PENDING))
         assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.TRANSCRIBING))
         assertEquals("(not transcribed yet)", listTitle(context, "", NoteStatus.FAILED))
-        assertEquals("(no words)", listTitle(context, "", NoteStatus.DONE))
+        assertEquals("(no speech)", listTitle(context, "", NoteStatus.DONE))
     }
 
     @Test

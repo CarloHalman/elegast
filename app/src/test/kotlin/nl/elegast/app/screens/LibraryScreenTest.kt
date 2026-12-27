@@ -81,7 +81,7 @@ class LibraryScreenTest {
             testNote("d", "", NoteStatus.RECORDING, text = ""),
         )
         show()
-        rule.onNodeWithText("(no words)").assertIsDisplayed()
+        rule.onNodeWithText("(no speech)").assertIsDisplayed()
         rule.onNodeWithText("(not transcribed yet)").assertIsDisplayed()
         rule.onNodeWithText("(recording)").assertIsDisplayed()
         rule.onNodeWithText("waiting to be transcribed").assertIsDisplayed()

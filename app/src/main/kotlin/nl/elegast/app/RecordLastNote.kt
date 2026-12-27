@@ -29,6 +29,7 @@ import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.ellipsis
 import nl.elegast.core.Elegast
+import nl.elegast.core.NoteStatus
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -56,7 +57,7 @@ internal fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(stringResource(R.string.record_last_note, note.title.ifBlank { stringResource(R.string.record_untitled) }), color = p.accentText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(stringResource(R.string.record_last_note, note.title.ifBlank { stringResource(if (note.status == NoteStatus.DONE) R.string.title_no_speech else R.string.record_untitled) }), color = p.accentText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.ChevronRight, null, tint = p.accentText, modifier = Modifier.size(18.dp))
             }
         }

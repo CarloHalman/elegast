@@ -693,10 +693,9 @@ internal class NotePipeline(
 
 private const val TITLE_WORDS = 6
 private const val TITLE_MAX_CHARS = 50
-private const val NO_SPEECH_TITLE = "(no speech)"
 
-/** The title of a note: its first words. */
+/** The title of a note: its first words. Empty for a note without words: each screen shows its own text for that, in the screen language. */
 internal fun noteTitle(paragraphTexts: List<String>): String {
     val words = paragraphTexts.joinToString(" ").split(Regex("\\s+")).filter { it.isNotEmpty() }.take(TITLE_WORDS)
-    return words.joinToString(" ").take(TITLE_MAX_CHARS).ifEmpty { NO_SPEECH_TITLE }
+    return words.joinToString(" ").take(TITLE_MAX_CHARS)
 }
