@@ -36,7 +36,8 @@ class ManifestTest {
 
     @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
         val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
-        val exported = activities.filter { it.name.startsWith("nl.elegast.app") && it.exported }.map { it.name }
+        // Every activity counts, also one a library adds, such as the empty test activity of the Compose test library.
+        val exported = activities.filter { it.exported }.map { it.name }
         assertEquals(listOf("nl.elegast.app.MainActivity"), exported)
     }
 }
