@@ -141,7 +141,7 @@ internal interface NoteDao {
     /**
      * The oldest waiting note that may be read now. An added part waits while its note is there and not done, such as
      * when a power loss undid the note's done write: its text must come after the note's own, and the note's transcript
-     * save would replace it.
+     * save would replace it. A part whose note failed is marked failed with it first ([failPartsOfFailedNotes]).
      */
     @Query("SELECT * FROM notes n WHERE n.status = 'pending' AND NOT EXISTS (SELECT 1 FROM notes o WHERE o.id = n.append_to AND o.status != 'done') ORDER BY n.created_at ASC LIMIT 1")
     suspend fun nextToRead(): NoteEntity?
@@ -160,6 +160,29 @@ internal interface NoteDao {
     /** Zero when the note is gone or not failed. */
     @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = 0 WHERE id = :id AND status = 'failed'")
     suspend fun retryFailed(id: String): Int
+
+    /** Puts back the failed rows that belong with [id]: its added parts, and the note it is a part of. */
+    @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = 0 WHERE status = 'failed' AND (append_to = :id OR id = (SELECT append_to FROM notes WHERE id = :id))")
+    suspend fun retryFailedRelatives(id: String): Int
+
+    /**
+     * Puts failed note [id] back in the queue with what belongs with it, one transaction: a retried note takes its failed
+     * parts along, and a retried part its failed note, as a part is read only after its note. Zero when [id] is gone or
+     * not failed.
+     */
+    @Transaction
+    suspend fun retryWithRelatives(id: String): Int {
+        val retried = retryFailed(id)
+        if (retried > 0) retryFailedRelatives(id)
+        return retried
+    }
+
+    /**
+     * Marks failed, with the error of their note, the added parts that wait for a note that failed: nothing reads them
+     * until the note is retried, so they show as failed with it instead of waiting unseen. Their audio stays.
+     */
+    @Query("UPDATE notes SET status = 'failed', error = (SELECT o.error FROM notes o WHERE o.id = notes.append_to) WHERE status = 'pending' AND append_to IN (SELECT id FROM notes WHERE status = 'failed')")
+    suspend fun failPartsOfFailedNotes(): Int
 
     /** A part that waits for its note to be done does not count: it is not read until then. */
     @Query("SELECT COUNT(*) FROM notes n WHERE n.status IN ('pending', 'transcribing') AND NOT EXISTS (SELECT 1 FROM notes o WHERE o.id = n.append_to AND o.status != 'done')")

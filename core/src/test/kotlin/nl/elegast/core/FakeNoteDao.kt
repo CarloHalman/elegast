@@ -55,6 +55,17 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun retryFailed(id: String): Int =
         if (notes[id]?.status == "failed") update(id) { it.copy(status = "pending", error = null, attempts = 0) } else 0
 
+    override suspend fun retryFailedRelatives(id: String): Int {
+        val owner = notes[id]?.appendTo
+        val ids = notes.values.filter { it.status == "failed" && (it.appendTo == id || it.id == owner) }.map { it.id }
+        return ids.sumOf { update(it) { n -> n.copy(status = "pending", error = null, attempts = 0) } }
+    }
+
+    override suspend fun failPartsOfFailedNotes(): Int {
+        val ids = notes.values.filter { n -> n.status == "pending" && n.appendTo?.let { notes[it] }?.status == "failed" }.map { it.id }
+        return ids.sumOf { update(it) { n -> n.copy(status = "failed", error = notes[n.appendTo!!]?.error) } }
+    }
+
     override fun observeQueueSize(): Flow<Int> = throw UnsupportedOperationException()
 
     override fun observeAudioPaths(): Flow<List<String>> = throw UnsupportedOperationException()

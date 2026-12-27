@@ -379,8 +379,14 @@ internal class NotePipeline(
         return head.contentEquals(OGG_MARK)
     }
 
-    /** The next note to read. An added part waits until its note is done, see [NoteDao.nextToRead]. */
-    suspend fun nextPending(): NoteEntity? = dao.nextToRead()
+    /**
+     * The next note to read. An added part waits until its note is done, see [NoteDao.nextToRead]; one whose note failed
+     * is marked failed with it, so it shows on the note with a retry and is not left waiting unseen.
+     */
+    suspend fun nextPending(): NoteEntity? {
+        dao.failPartsOfFailedNotes()
+        return dao.nextToRead()
+    }
 
     /**
      * Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. A
@@ -504,8 +510,8 @@ internal class NotePipeline(
 
     suspend fun markFailed(id: String, reason: FailureReason, error: String) = dao.setStatus(id, NoteStatus.FAILED.id, Failures.store(reason, error))
 
-    /** Puts a failed note back in the queue. True when it was failed. */
-    suspend fun retry(id: String): Boolean = dao.retryFailed(id) > 0
+    /** Puts a failed note back in the queue, with its failed parts, or a failed part with its failed note. True when it was failed. */
+    suspend fun retry(id: String): Boolean = dao.retryWithRelatives(id) > 0
 
     /**
      * Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes

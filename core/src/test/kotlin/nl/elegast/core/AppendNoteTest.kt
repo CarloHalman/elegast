@@ -10,6 +10,7 @@ import nl.elegast.core.internal.SegmentEntity
 import nl.elegast.core.internal.toNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -238,13 +239,48 @@ class AppendNoteTest {
         assertEquals(0, f.dao.note("p1").attempts)
         assertTrue(f.file("p1.pcm").isFile)
         assertEquals(listOf("First thought"), texts())
-        // While the note failed the part is not offered either; once the note is done it is read after it.
+        // While the note failed the part is not offered either; once the note is retried and done it is read after it.
         f.dao.notes["n1"] = f.dao.note("n1").copy(status = "failed")
         assertNull(f.pipeline.nextPending())
+        assertTrue(f.pipeline.retry("n1"))
         f.dao.notes["n1"] = f.dao.note("n1").copy(status = "done")
         assertEquals("p1", f.pipeline.nextPending()?.id)
         readPart("p1")
         assertEquals(listOf("First thought", "Buy milk today"), texts())
+    }
+
+    @Test
+    fun aPartOfAFailedNoteShowsFailedWithItAndARetryOfEitherReadsIt() = runBlocking {
+        doneNote("First thought")
+        recordPart("p1")
+        recordPart("p2")
+        f.pipeline.encodeAll()
+        // A power loss undid the note's done write, and its reading then failed.
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "failed", error = "The model could not read it")
+
+        assertNull(f.pipeline.nextPending())
+        // The parts show as failed with their note, so no words wait unseen, and they keep their audio.
+        assertEquals("failed", f.status("p1"))
+        assertEquals("failed", f.status("p2"))
+        assertEquals("The model could not read it", f.dao.note("p1").error)
+        assertTrue(f.file("p1.pcm").isFile)
+        assertNotNull(f.dao.note("p1").audioPath)
+
+        // A retry of one part puts its note back first, as a part is read only after its note.
+        assertTrue(f.pipeline.retry("p1"))
+        assertEquals("pending", f.status("n1"))
+        assertEquals("pending", f.status("p1"))
+        assertEquals("n1", f.pipeline.nextPending()?.id)
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "done")
+        assertEquals("p1", f.pipeline.nextPending()?.id)
+        readPart("p1")
+        assertEquals(listOf("First thought", "Buy milk today"), texts())
+
+        // A retry of the note takes its failed parts along.
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "failed")
+        assertTrue(f.pipeline.retry("n1"))
+        assertEquals("pending", f.status("p2"))
+        assertNull(f.dao.note("p2").error)
     }
 
     @Test
