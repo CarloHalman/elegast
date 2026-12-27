@@ -16,6 +16,12 @@ android {
         ndk { abiFilters += (providers.gradleProperty("elegastAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() } }
     }
     buildTypes {
+        // The build without debugging leaves out the code and resources the app never uses. Debug and bench stay whole.
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         // Same application id and signing as debug, so it installs over the normal app and keeps its notes and model.
         // The bench code lives in src/bench and is in no other build.
         create("bench") {

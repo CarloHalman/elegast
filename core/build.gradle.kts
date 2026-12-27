@@ -103,6 +103,8 @@ android {
     defaultConfig {
         minSdk = 29
         ndk { abiFilters += abiList }
+        // Rules a shrinking app build applies to this module and the speech engine in it.
+        consumerProguardFiles("consumer-rules.pro")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
