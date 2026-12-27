@@ -206,8 +206,8 @@ interface Elegast {
     fun startAppend(noteId: String): StartResult
 
     companion object {
-        /** 10 GiB. */
-        const val DEFAULT_MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
+        /** 10 GB, a gigabyte being 1,000,000,000 bytes as the phone shows it. */
+        const val DEFAULT_MAX_AUDIO_BYTES = 10_000_000_000L
         const val DEFAULT_MAX_AUDIO_AGE_MONTHS = 6
 
         /** The [liveTentative] of an implementation without live words. */

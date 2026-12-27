@@ -308,9 +308,17 @@ class AudioStorageScreenTest {
         assertTrue(fake.audioLimitCalls.isEmpty())
     }
 
+    @Test fun aFullLimitReadsTheSameGigabytesInUseAndInTotal() {
+        fake.setKeptBytes(10_000_000_000L)
+        show()
+        rule.onNodeWithText("10 GB").assertIsDisplayed()
+        rule.onNodeWithText("of 10 GB").assertIsDisplayed()
+        fields()[0].assertFieldText("10")
+    }
+
     @Test fun aSizeBelowWhatIsInUseSaysHowMuchIsDeleted() {
         // 2 GB of limit is 2 * 1024^3 bytes, so this leaves exactly one decimal gigabyte over it.
-        fake.setKeptBytes(2L * 1024 * 1024 * 1024 + 1_000_000_000L)
+        fake.setKeptBytes(2L * 1_000_000_000L + 1_000_000_000L)
         show()
         fields()[0].performTextReplacement("2")
         rule.waitForIdle()
@@ -332,7 +340,7 @@ class AudioStorageScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Save").assertIsEnabled().performClick()
         rule.waitForIdle()
-        assertEquals(listOf(20L * 1024 * 1024 * 1024 to 6), fake.audioLimitCalls)
+        assertEquals(listOf(20L * 1_000_000_000L to 6), fake.audioLimitCalls)
     }
 
     @Test fun aStricterLimitAsksFirst() {
@@ -350,7 +358,7 @@ class AudioStorageScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Save and delete").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(10L * 1024 * 1024 * 1024 to 2), fake.audioLimitCalls)
+        assertEquals(listOf(10L * 1_000_000_000L to 2), fake.audioLimitCalls)
     }
 
     private fun inDialog(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isDialog()))
@@ -365,7 +373,7 @@ class AudioStorageScreenTest {
         assertEquals(0, backs)
         inDialog("Save").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(20L * 1024 * 1024 * 1024 to 6), fake.audioLimitCalls)
+        assertEquals(listOf(20L * 1_000_000_000L to 6), fake.audioLimitCalls)
         assertEquals(1, backs)
     }
 
@@ -407,7 +415,7 @@ class AudioStorageScreenTest {
         fields()[1].assertFieldText("")
         rule.onNodeWithText("Save").assertIsEnabled().performClick()
         rule.waitForIdle()
-        assertEquals(listOf(10L * 1024 * 1024 * 1024 to null), fake.audioLimitCalls)
+        assertEquals(listOf(10L * 1_000_000_000L to null), fake.audioLimitCalls)
     }
 
     @Test fun badInputIsRefused() {
@@ -433,7 +441,7 @@ class AudioStorageScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Save and delete").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(512L * 1024 * 1024 to 6), fake.audioLimitCalls)
+        assertEquals(listOf(500_000_000L to 6), fake.audioLimitCalls)
     }
 
     @Test fun keepNoAudioAsksAndThenDisablesTheLimits() {

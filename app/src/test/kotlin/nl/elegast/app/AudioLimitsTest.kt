@@ -25,6 +25,16 @@ class AudioLimitsTest {
     }
 
     @Test
+    fun aGigabyteIsTheOneOfThePhone() {
+        // 1 GB is 1,000,000,000 bytes, as Formatter.formatShortFileSize shows it, for the field and for every text.
+        assertEquals(1_000_000_000L, gb)
+        assertEquals(10_000_000_000L, AudioLimits.parseGb("10").orNull())
+        assertEquals("10", AudioLimits.formatGb(10_000_000_000L))
+        assertEquals("10 GB", AudioLimits.formatSize(context, 10_000_000_000L))
+        assertEquals("10 GB, 6 months", AudioLimits.summary(context, 10_000_000_000L, 6, false))
+    }
+
+    @Test
     fun sizeAcceptsWholeAndDecimalGigabytes() {
         assertEquals(10 * gb, AudioLimits.parseGb("10").orNull())
         assertEquals(gb / 2, AudioLimits.parseGb("0.5").orNull())

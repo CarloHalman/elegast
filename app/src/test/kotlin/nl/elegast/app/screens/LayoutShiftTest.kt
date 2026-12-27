@@ -79,7 +79,7 @@ class LayoutShiftTest {
     }
 
     @Test fun theAudioStorageBarAndFieldsStayPutWhileTyping() {
-        fake.setKeptBytes(3L * 1024 * 1024 * 1024)
+        fake.setKeptBytes(3_000_000_000L)
         rule.setScreen { AudioStorageScreen(fake) {} }
         rule.waitForIdle()
         val fields = rule.onAllNodes(hasSetTextAction())

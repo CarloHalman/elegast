@@ -15,7 +15,8 @@ sealed interface LimitInput<out T> {
 
 /** Reading and comparing the audio storage limits. Only audio is ever deleted for a limit, never a transcript. */
 object AudioLimits {
-    const val BYTES_PER_GB = 1024L * 1024 * 1024
+    /** A gigabyte as the phone shows it (`Formatter.formatShortFileSize`), so every size on the screen uses one unit. */
+    const val BYTES_PER_GB = 1_000_000_000L
 
     /**
      * Gigabytes, a comma or a point for decimals, rounded to the two decimals [formatGb] shows. Empty is no limit, a
