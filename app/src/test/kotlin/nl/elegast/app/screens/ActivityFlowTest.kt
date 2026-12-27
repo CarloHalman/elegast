@@ -401,7 +401,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("Export").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Export this note").assertIsDisplayed()
-        rule.onNodeWithText("This note has audio").assertIsDisplayed()
+        rule.onNodeWithText("Ogg Opus audio").assertIsDisplayed()
         click("Export this note")
         assertEquals(listOf(listOf("n1")), fake.exports)
         back()

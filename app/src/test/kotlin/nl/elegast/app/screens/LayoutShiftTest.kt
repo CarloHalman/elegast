@@ -121,13 +121,13 @@ class LayoutShiftTest {
         rule.onNodeWithText("Loading").assertExists()
         val include = rule.onNodeWithText("INCLUDE").getBoundsInRoot()
         val markdown = rule.onNodeWithText("One .md file").getBoundsInRoot()
-        val audio = rule.onNodeWithText("This note has audio").getBoundsInRoot()
+        val audio = rule.onNodeWithText("Ogg Opus audio").getBoundsInRoot()
         fake.setNotes(testNote("n1", "Call the plumber"))
         rule.waitForIdle()
         rule.onNodeWithText("Call the plumber").assertExists()
         assertSameBounds("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
         assertSameBounds("markdown line", markdown, rule.onNodeWithText("One .md file").getBoundsInRoot())
-        assertSameBounds("audio line", audio, rule.onNodeWithText("This note has audio").getBoundsInRoot())
+        assertSameBounds("audio line", audio, rule.onNodeWithText("Ogg Opus audio").getBoundsInRoot())
     }
 
     @Test fun aSegmentedOptionKeepsItsLabelWhenPicked() {

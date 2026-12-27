@@ -67,7 +67,9 @@
     <string name="export_selected">%1$s selected</string>
     <string name="export_change">Change</string>
     <string name="export_include">Include</string>
-    <string name="export_text_markdown">Text (Markdown)</string>
+    <string name="export_text">Text</string>
+    <string name="export_title_size">%1$s · %2$s</string>
+    <string name="export_audio_format">Ogg Opus audio</string>
     <string name="export_one_md">One .md file</string>
     <string name="export_one_md_each">One .md file per note</string>
     <string name="export_audio">Audio</string>
@@ -85,8 +87,6 @@
     <string name="export_no_notes">No notes</string>
     <string name="export_no_audio_one">No audio is kept for this note</string>
     <string name="export_no_audio_many">No audio is kept for these notes</string>
-    <string name="export_has_audio">This note has audio</string>
-    <string name="export_audio_of">%1$d of %2$d have audio</string>
     <string name="export_and_more">" and %1$d more"</string>
     <string name="export_loading">Loading</string>
     <string name="export_date_range">Date range</string>

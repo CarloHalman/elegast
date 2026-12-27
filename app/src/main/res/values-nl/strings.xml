@@ -67,7 +67,9 @@
     <string name="export_selected">%1$s geselecteerd</string>
     <string name="export_change">Wijzigen</string>
     <string name="export_include">Opnemen</string>
-    <string name="export_text_markdown">Tekst (Markdown)</string>
+    <string name="export_text">Tekst</string>
+    <string name="export_title_size">%1$s · %2$s</string>
+    <string name="export_audio_format">Ogg Opus-audio</string>
     <string name="export_one_md">Eén .md-bestand</string>
     <string name="export_one_md_each">Eén .md-bestand per notitie</string>
     <string name="export_audio">Audio</string>
@@ -85,8 +87,6 @@
     <string name="export_no_notes">Geen notities</string>
     <string name="export_no_audio_one">Voor deze notitie is geen audio bewaard</string>
     <string name="export_no_audio_many">Voor deze notities is geen audio bewaard</string>
-    <string name="export_has_audio">Deze notitie heeft audio</string>
-    <string name="export_audio_of">%1$d van %2$d hebben audio</string>
     <string name="export_and_more">" en nog %1$d"</string>
     <string name="export_loading">Laden</string>
     <string name="export_date_range">Periode</string>

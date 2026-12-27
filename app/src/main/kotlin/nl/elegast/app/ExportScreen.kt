@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,6 +31,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
@@ -92,6 +97,9 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
     val audioEffective = audioOn && withAudio > 0
     val markdownEffective = markdownOn || !audioEffective
     val ready = loaded != null && count > 0
+    val sizes by produceState<ExportSizes?>(null, inScope, loaded) {
+        value = if (loaded == null) null else withContext(Dispatchers.IO) { exportSizes(elegast, inScope) }
+    }
     // One note is known before the list loads, so the texts of the include section do not change when it arrives.
     val single = if (noteIds != null) noteIds.size == 1 else count == 1
 
@@ -126,19 +134,21 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                 SectionLabel(stringResource(R.string.export_include))
                 SettingGroup {
                     SwitchRow(
-                        stringResource(R.string.export_text_markdown),
+                        withSize(stringResource(R.string.export_text), sizes?.textBytes),
                         markdownEffective,
                         { markdownOn = it },
                         subtitle = stringResource(if (single) R.string.export_one_md else R.string.export_one_md_each),
                         enabled = audioEffective,
+                        count = if (sizes != null) count.toString() else " ",
                     )
                     SwitchRow(
-                        stringResource(R.string.export_audio),
+                        withSize(stringResource(R.string.export_audio), sizes?.audioBytes),
                         audioEffective,
                         { audioOn = it },
-                        subtitle = audioSummary(count, withAudio, loaded != null && (noteIds == null || count > 0), noteIds?.size == 1),
+                        subtitle = audioSummary(count, withAudio, loaded != null && (noteIds == null || count > 0)),
                         enabled = withAudio > 0 && (!audioEffective || markdownEffective),
                         last = true,
+                        count = if (sizes != null) withAudio.toString() else " ",
                     )
                 }
                 Text(
@@ -173,7 +183,8 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                         export.working -> stringResource(R.string.export_preparing)
                         loaded == null -> stringResource(R.string.export_counting)
                         count == 0 -> stringResource(R.string.export_none)
-                        else -> noteCount(LocalContext.current, count)
+                        else -> noteCount(LocalContext.current, count) +
+                            sizes?.let { ", " + AudioLimits.formatSize(LocalContext.current, it.textBytes + it.audioBytes) }.orEmpty()
                     },
                     color = p.muted,
                     style = MaterialTheme.typography.bodySmall,
@@ -215,13 +226,33 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
 }
 
 @Composable
-private fun audioSummary(count: Int, withAudio: Int, loaded: Boolean, singleNote: Boolean): String = when {
-    // Before the notes are known the line says what is most likely, or holds its place with a blank.
-    !loaded -> if (singleNote) stringResource(R.string.export_has_audio) else " "
+private fun audioSummary(count: Int, withAudio: Int, loaded: Boolean): String = when {
+    // Before the notes are known the line already names the format, so it does not change when they arrive.
+    !loaded -> stringResource(R.string.export_audio_format)
     count == 0 -> stringResource(R.string.export_no_notes)
     withAudio == 0 -> stringResource(if (count == 1) R.string.export_no_audio_one else R.string.export_no_audio_many)
-    count == 1 -> stringResource(R.string.export_has_audio)
-    else -> stringResource(R.string.export_audio_of, withAudio, count)
+    else -> stringResource(R.string.export_audio_format)
+}
+
+/** The title of an include row with the size of what it adds, once that is known. */
+@Composable
+private fun withSize(title: String, bytes: Long?): String =
+    if (bytes == null) title else stringResource(R.string.export_title_size, title, AudioLimits.formatSize(LocalContext.current, bytes))
+
+/** What the include rows add to the export: [textBytes] is an estimate of the markdown, [audioBytes] the size of the kept audio files. */
+private data class ExportSizes(val textBytes: Long, val audioBytes: Long)
+
+private const val MARKDOWN_HEADER_BYTES = 250L
+
+private suspend fun exportSizes(elegast: Elegast, notes: List<NoteSummary>): ExportSizes {
+    var text = 0L
+    var audio = 0L
+    for (summary in notes) {
+        val note = elegast.note(summary.id).firstOrNull() ?: continue
+        text += MARKDOWN_HEADER_BYTES + note.segments.sumOf { it.text.toByteArray().size + 1L }
+        audio += note.audioPaths.sumOf { File(it).length() }
+    }
+    return ExportSizes(text, audio)
 }
 
 @Composable

@@ -46,7 +46,7 @@ class ExportScreenTest {
         fake.setNotes(testNote("n1", "Call the plumber"))
         show(listOf("n1"))
         rule.onNodeWithText("Call the plumber").assertIsDisplayed()
-        rule.onNodeWithText("This note has audio").assertIsDisplayed()
+        rule.onNodeWithText("Ogg Opus audio").assertIsDisplayed()
         rule.onNodeWithText("One .md file").assertIsDisplayed()
         markdown().assertIsOn()
         audio().assertIsOn()
@@ -141,8 +141,12 @@ class ExportScreenTest {
         )
         show(listOf("n1", "n2"))
         rule.onNodeWithText("2 notes selected").assertIsDisplayed()
-        rule.onNodeWithText("1 of 2 have audio").assertIsDisplayed()
-        rule.onNodeWithText("2 notes").assertIsDisplayed()
+        rule.onNodeWithText("Ogg Opus audio").assertIsDisplayed()
+        rule.onAllNodesWithText("2", substring = false).assertCountEquals(1)
+        rule.onAllNodesWithText("1", substring = false).assertCountEquals(1)
+        rule.onAllNodesWithText("1 of 2 have audio").assertCountEquals(0)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("2 notes, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("2 notes, 523 B").assertIsDisplayed()
         rule.onNodeWithText("Change").performClick()
         assertEquals(1, backs)
         rule.onNodeWithText("Export 2 notes").performClick()
@@ -239,5 +243,24 @@ class ExportScreenTest {
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
     }
-}
 
+    @Test fun eachIncludeRowShowsItsSizeAndHowManyNotesItCovers() {
+        val a = java.io.File.createTempFile("aud1", ".ogg").apply { writeBytes(ByteArray(1_000)); deleteOnExit() }
+        val b = java.io.File.createTempFile("aud2", ".ogg").apply { writeBytes(ByteArray(2_000)); deleteOnExit() }
+        fake.setNotes(
+            testNote("n1", "First note", audioPath = a.path),
+            testNote("n2", "Second note", audioPath = b.path),
+            testNote("n3", "Third note", audioRemoved = true),
+        )
+        show(null)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Text \u00b7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Text \u00b7 784 B").assertIsDisplayed()
+        rule.onNodeWithText("Audio \u00b7 3", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("One .md file per note").assertIsDisplayed()
+        rule.onNodeWithText("Ogg Opus audio").assertIsDisplayed()
+        rule.onNodeWithText("3", substring = false).assertIsDisplayed()
+        rule.onNodeWithText("2", substring = false).assertIsDisplayed()
+        rule.onNodeWithText("3 notes, 3", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("(", substring = true).assertCountEquals(0)
+    }
+}

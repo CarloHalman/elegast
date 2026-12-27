@@ -248,7 +248,7 @@ fun SettingRow(title: String, modifier: Modifier = Modifier, subtitle: String? =
 
 /** A [SettingRow] with a switch. The whole row is the switch for touch and for a screen reader, so its text is its label. */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, enabled: Boolean = true, last: Boolean = false) {
+fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, enabled: Boolean = true, last: Boolean = false, count: String? = null) {
     val p = LocalPalette.current
     SettingRow(
         title,
@@ -256,6 +256,7 @@ fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
         subtitle = subtitle,
         last = last,
     ) {
+        if (count != null) Text(count, color = p.muted, fontWeight = FontWeight.SemiBold)
         Switch(
             checked = checked,
             onCheckedChange = null,
