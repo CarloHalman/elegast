@@ -47,4 +47,23 @@ class NoteAudioPlayerTest {
         assertEquals(5000, p.positionMs)
         assertEquals(0, made.single().currentPosition)
     }
+
+    @Test fun aNoteWithManyPartsHoldsOnlyThePlayingAndTheNextRecordingOpen() {
+        val track = (1..12).map { AudioSlot(media("/a/p$it.ogg", 1000), 1000) }
+        val p = player(track)
+        p.prepare()
+        idle()
+
+        assertTrue(p.ready)
+        assertEquals(12_000, p.durationMs)
+        assertEquals(2, p.openPlayers)
+        p.seekTo(7_500)
+        idle()
+        assertEquals(2, p.openPlayers)
+        assertEquals(7_500, p.positionMs)
+        p.toggle()
+        idle()
+        assertTrue(p.playing)
+        assertEquals(2, p.openPlayers)
+    }
 }

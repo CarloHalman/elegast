@@ -41,8 +41,9 @@ import androidx.compose.ui.res.stringResource
 /**
  * Plays one note as one track: the note and the recordings added to it, one after the other ([Note.audioTrack]). The track
  * counts with the length of each recording as saved, a recording without audio included, so the times of the text always
- * point at the right place: a gap is skipped while playing, and a seek into it goes to the next audio. A file that cannot
- * be played makes the whole player fail. [makePlayer] is for the tests.
+ * point at the right place: a gap is skipped while playing, and a seek into it goes to the next audio. Only the recording
+ * that plays and the next one with audio hold a media player, so a note with many parts never runs out of decoders.
+ * A file that cannot be played makes the whole player fail. [makePlayer] is for the tests.
  */
 internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: () -> MediaPlayer = ::MediaPlayer) {
     constructor(path: String) : this(listOf(AudioSlot(path, 0)))
@@ -82,9 +83,12 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
         keepAround()
     }
 
-    /** Opens the player of every recording with audio. */
+    /** Opens the player of [current] and of the next recording with audio, and lets go of every other one. */
     private fun keepAround() {
-        for (i in players.indices) open(i)
+        val next = audioFrom(current + 1)
+        for (i in players.indices) if (i != current && i != next) close(i)
+        open(current)
+        next?.let(::open)
     }
 
     private fun open(slot: Int) {
@@ -227,6 +231,9 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
         release()
         failed = true
     }
+
+    /** How many media players are open now. For the tests. */
+    internal val openPlayers: Int get() = players.count { it != null }
 }
 
 /**
