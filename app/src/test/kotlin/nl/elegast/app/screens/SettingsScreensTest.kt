@@ -73,7 +73,7 @@ class SettingsHomeTest {
 
     @Test fun everyRowShowsItsSummary() {
         fake.setTags(testTag("a", "home"), testTag("b", "work"))
-        fake.setModel(ModelState.Ready(640L * 1024 * 1024))
+        fake.setModel(ModelState.Ready(640_000_000L))
         show()
         rule.onNodeWithText("Blue, Mono, Normal").assertIsDisplayed()
         rule.onNodeWithText("2 tags").assertIsDisplayed()
@@ -275,9 +275,9 @@ class AudioStorageScreenTest {
     private fun fields() = rule.onAllNodes(hasSetTextAction())
 
     @Test fun showsTheLimitsAndWhatIsInUse() {
-        fake.setKeptBytes(3L * 1024 * 1024 * 1024)
+        fake.setKeptBytes(3_000_000_000L)
         show()
-        rule.onNodeWithText("3 GB").assertIsDisplayed()
+        rule.onNodeWithText(size(3_000_000_000L), substring = true).assertIsDisplayed()
         rule.onNodeWithText("of 10 GB").assertIsDisplayed()
         fields()[0].assertFieldText("10")
         fields()[1].assertFieldText("6")
@@ -309,11 +309,12 @@ class AudioStorageScreenTest {
     }
 
     @Test fun aSizeBelowWhatIsInUseSaysHowMuchIsDeleted() {
-        fake.setKeptBytes(3L * 1024 * 1024 * 1024)
+        // 2 GB of limit is 2 * 1024^3 bytes, so this leaves exactly one decimal gigabyte over it.
+        fake.setKeptBytes(2L * 1024 * 1024 * 1024 + 1_000_000_000L)
         show()
         fields()[0].performTextReplacement("2")
         rule.waitForIdle()
-        rule.onNodeWithText("Deletes about 1 GB of audio").assertIsDisplayed()
+        rule.onNodeWithText("Deletes about ${size(1_000_000_000L)} of audio").assertIsDisplayed()
     }
 
     @Test fun badInputKeepsTheBarAndDisablesSave() {
@@ -473,7 +474,8 @@ class ModelScreenTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
-    private val mb = 1024L * 1024
+    // The system file size format counts in decimal units.
+    private val mb = 1_000_000L
 
     private fun info(id: String, name: String, state: ModelState, active: Boolean = false) =
         ModelInfo(id, name, listOf("en"), 466 * mb, state, active)
@@ -503,7 +505,7 @@ class ModelScreenTest {
         rule.onNodeWithText("640 MB").assertIsDisplayed()
         rule.onNodeWithText("300 MB").assertIsDisplayed()
         rule.onNodeWithText("Gamma").assertDoesNotExist()
-        rule.onNodeWithText("Models use 940 MB of this phone").assertIsDisplayed()
+        rule.onNodeWithText("Models use ${size(940 * mb)} of this phone").assertIsDisplayed()
         // The mark is a word and a check, not only a colour.
         rule.onNodeWithText("Active").assertIsDisplayed()
         rule.onAllNodes(isSelectable() and isSelected()).assertCountEquals(1)
@@ -538,16 +540,16 @@ class ModelScreenTest {
     @Test fun unknownTotalIsLeftOut() {
         fake.setModels(info("b", "Beta", ModelState.Downloading(5 * mb, 0)))
         show()
-        rule.onNodeWithText("Downloading 5 MB").assertIsDisplayed()
+        rule.onNodeWithText("Downloading ${size(5 * mb)}").assertIsDisplayed()
         fake.setModels(info("b", "Beta", ModelState.Unpacking(5 * mb, 10 * mb)))
         rule.waitForIdle()
-        rule.onNodeWithText("Unpacking 5 MB of 10 MB").assertIsDisplayed()
+        rule.onNodeWithText("Unpacking ${size(5 * mb)} of ${size(10 * mb)}").assertIsDisplayed()
     }
 
     @Test fun failureIsShownAndCanBeRetried() {
         fake.setModels(info("b", "Beta", ModelState.Failed("Unable to resolve host", FailureReason.NO_NETWORK)))
         show()
-        rule.onNodeWithText("Failed: no network").assertIsDisplayed()
+        rule.onNodeWithText("Failed: No internet connection").assertIsDisplayed()
         rule.onNodeWithContentDescription("Try again").performClick()
         assertEquals(listOf("download:b"), fake.modelCalls)
     }
@@ -589,7 +591,8 @@ class ModelAddScreenTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
-    private val mb = 1024L * 1024
+    // The system file size format counts in decimal units.
+    private val mb = 1_000_000L
 
     private fun info(id: String, name: String, state: ModelState, active: Boolean = false) =
         ModelInfo(id, name, listOf("en", "nl"), 466 * mb, state, active, "About $name.", "https://example.org/$id.tar.bz2")
@@ -725,3 +728,5 @@ class ModelAddScreenTest {
         assertEquals(1, backs)
     }
 }
+
+private fun size(bytes: Long): String = AudioLimits.formatSize(ApplicationProvider.getApplicationContext(), bytes)

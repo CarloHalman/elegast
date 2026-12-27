@@ -219,7 +219,7 @@ private fun modelSummary(state: ModelState): String = when (state) {
     ModelState.Missing -> stringResource(R.string.model_summary_missing)
     is ModelState.Downloading -> stringResource(R.string.model_summary_downloading)
     is ModelState.Unpacking -> stringResource(R.string.model_summary_unpacking)
-    is ModelState.Ready -> stringResource(R.string.model_summary_ready, AudioLimits.formatSize(state.sizeBytes))
+    is ModelState.Ready -> stringResource(R.string.model_summary_ready, AudioLimits.formatSize(LocalContext.current, state.sizeBytes))
     is ModelState.Failed -> stringResource(R.string.model_summary_failed)
 }
 
@@ -417,7 +417,7 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             },
             detail = when {
                 limitsOff || !dirty || !valid -> null
-                bytesOver != null -> stringResource(R.string.audio_deletes_about, AudioLimits.formatSize(bytesOver))
+                bytesOver != null -> stringResource(R.string.audio_deletes_about, AudioLimits.formatSize(LocalContext.current, bytesOver))
                 stricter -> stringResource(R.string.audio_deletes_over)
                 else -> AudioLimits.summary(LocalContext.current, newBytes, newMonths, false)
             },
@@ -539,7 +539,7 @@ private fun AudioInUse(bytes: Long?, maxBytes: Long?) {
         SettingGroup {
             Column(Modifier.padding(horizontal = 14.dp, vertical = m.d(12))) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(bytes?.let { AudioLimits.formatSize(it) } ?: "\u2026", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
+                    Text(bytes?.let { AudioLimits.formatSize(LocalContext.current, it) } ?: "\u2026", Modifier.alignByBaseline(), fontWeight = FontWeight.SemiBold)
                     Text(
                         maxBytes?.let { stringResource(R.string.audio_of_gb, AudioLimits.formatGb(it)) } ?: stringResource(R.string.audio_no_limit),
                         Modifier.alignByBaseline(),

@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.Field
@@ -216,7 +218,7 @@ private fun toggle(list: MutableList<String>, id: String) {
 private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onRetry: () -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val now = remember { System.currentTimeMillis() }
+    val now = remember { AppClock.now() }
     Column(Modifier.background(if (selected) p.surface else p.bg.copy(alpha = 0f))) {
         Row(
             Modifier
@@ -444,7 +446,7 @@ internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDa
         },
     )
     picking?.let { isStart ->
-        val initial = (if (isStart) start else end) ?: (if (isStart) end else start) ?: LocalDate.now()
+        val initial = (if (isStart) start else end) ?: (if (isStart) end else start) ?: Instant.ofEpochMilli(AppClock.now()).atZone(ZoneId.systemDefault()).toLocalDate()
         val state = rememberDatePickerState(initialSelectedDateMillis = initial.toPickerMillis())
         DatePickerDialog(
             onDismissRequest = { picking = null },

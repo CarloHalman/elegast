@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
 import android.content.Context
+import android.text.format.Formatter
 
 /** What the user typed in a limit field. An empty field means no limit. */
 sealed interface LimitInput<out T> {
@@ -48,11 +49,8 @@ object AudioLimits {
     fun formatGb(bytes: Long?): String =
         bytes?.let { String.format(Locale.ROOT, "%.2f", it.toDouble() / BYTES_PER_GB).trimEnd('0').trimEnd('.') }.orEmpty()
 
-    /** For example `3.2 GB`, or `640 MB` below a gigabyte. */
-    fun formatSize(bytes: Long): String {
-        if (bytes < BYTES_PER_GB) return String.format(Locale.ROOT, "%.0f MB", bytes / 1_048_576.0)
-        return String.format(Locale.ROOT, "%.1f", bytes.toDouble() / BYTES_PER_GB).removeSuffix(".0") + " GB"
-    }
+    /** A size in the units and the number format of the phone, for example `3.2 GB` or `640 MB`. */
+    fun formatSize(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
     /** How much of the size limit is in use, from 0 to 1. Null without a size limit. */
     fun usedFraction(bytes: Long, maxBytes: Long?): Float? = when {

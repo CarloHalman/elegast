@@ -95,7 +95,7 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
         }
         if (ready.isNotEmpty()) {
             Text(
-                stringResource(R.string.models_use, AudioLimits.formatSize(ready.sumOf { (it.state as ModelState.Ready).sizeBytes })),
+                stringResource(R.string.models_use, AudioLimits.formatSize(LocalContext.current, ready.sumOf { (it.state as ModelState.Ready).sizeBytes })),
                 color = LocalPalette.current.muted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -122,13 +122,13 @@ private fun statusLine(model: ModelInfo): String {
     val state = model.state
     @Composable
     fun progress(@StringRes plain: Int, @StringRes withTotal: Int, done: Long, total: Long) =
-        if (total > 0) stringResource(withTotal, AudioLimits.formatSize(done), AudioLimits.formatSize(total)) else stringResource(plain, AudioLimits.formatSize(done))
+        if (total > 0) stringResource(withTotal, AudioLimits.formatSize(LocalContext.current, done), AudioLimits.formatSize(LocalContext.current, total)) else stringResource(plain, AudioLimits.formatSize(LocalContext.current, done))
     return when (state) {
         is ModelState.Downloading -> progress(R.string.model_downloading, R.string.model_downloading_of, state.bytesDone, state.bytesTotal)
         is ModelState.Unpacking -> progress(R.string.model_unpacking, R.string.model_unpacking_of, state.bytesDone, state.bytesTotal)
         is ModelState.Failed -> stringResource(R.string.model_failed_message, failureText(LocalContext.current, state.reason))
-        is ModelState.Ready -> AudioLimits.formatSize(state.sizeBytes)
-        ModelState.Missing -> stringResource(R.string.model_missing, AudioLimits.formatSize(model.archiveBytes))
+        is ModelState.Ready -> AudioLimits.formatSize(LocalContext.current, state.sizeBytes)
+        ModelState.Missing -> stringResource(R.string.model_missing, AudioLimits.formatSize(LocalContext.current, model.archiveBytes))
     }
 }
 
@@ -322,7 +322,7 @@ private fun OfferCard(model: ModelInfo, onGet: () -> Unit, onCancel: () -> Unit)
         if (model.description.isNotBlank()) Text(model.description, style = MaterialTheme.typography.bodySmall)
         StatusText(
             model,
-            if (state is ModelState.Missing) AudioLimits.formatSize(model.archiveBytes) + ", " + languageLine(model.languages) else statusLine(model),
+            if (state is ModelState.Missing) AudioLimits.formatSize(LocalContext.current, model.archiveBytes) + ", " + languageLine(model.languages) else statusLine(model),
         )
     }
 }

@@ -187,7 +187,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             Text(stringResource(if (answer == null) R.string.common_loading else R.string.note_not_found), Modifier.padding(m.d(16)), color = p.muted)
             return@Column
         }
-        val now = remember { System.currentTimeMillis() }
+        val now = remember { AppClock.now() }
         // The facts scroll with the text, so the keyboard leaves the paragraphs the room. Each paragraph has the same
         // frame inset whether it is read or edited: the frame only shows while editing, and the text never moves.
         val inset = PARAGRAPH_INSET

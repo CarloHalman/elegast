@@ -240,7 +240,7 @@ private fun OneNote(note: NoteSummary?) {
             // The same two lines stand before and after the note is known, so the include section does not drop.
             if (note == null) Text(stringResource(R.string.export_loading), color = LocalPalette.current.muted, fontWeight = FontWeight.SemiBold)
             else Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold)
-            val now = remember { System.currentTimeMillis() }
+            val now = remember { AppClock.now() }
             Row(Modifier.alpha(if (note == null) 0f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ModeMark(note?.mode ?: NoteMode.QUICK)
                 Meta(note?.let { dayTimeLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now) } ?: " ")

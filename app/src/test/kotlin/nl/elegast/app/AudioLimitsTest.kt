@@ -83,11 +83,13 @@ class AudioLimitsTest {
     }
 
     @Test
-    fun theAudioInUseIsShownInGigabytesOrMegabytes() {
-        assertEquals("3.2 GB", AudioLimits.formatSize(3 * gb + gb / 5))
-        assertEquals("10 GB", AudioLimits.formatSize(10 * gb))
-        assertEquals("640 MB", AudioLimits.formatSize(640L * 1_048_576))
-        assertEquals("0 MB", AudioLimits.formatSize(0))
+    fun theAudioInUseIsShownInTheUnitsOfThePhone() {
+        // The phone decides the unit step and the number format, so the screen and the system agree.
+        for (bytes in listOf(3 * gb + gb / 5, 10 * gb, 640L * 1_048_576, 0L)) {
+            assertEquals(android.text.format.Formatter.formatShortFileSize(context, bytes), AudioLimits.formatSize(context, bytes))
+        }
+        assertTrue(AudioLimits.formatSize(context, 10 * gb).endsWith("GB"))
+        assertTrue(AudioLimits.formatSize(context, 640L * 1_048_576).endsWith("MB"))
     }
 
     @Test

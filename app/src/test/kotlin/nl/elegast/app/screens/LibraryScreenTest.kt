@@ -384,4 +384,19 @@ class LibraryScreenTest {
         rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
         rule.onNodeWithText("Budget review").assertIsDisplayed()
     }
+
+    @Test fun theDayLabelsFollowTheAppClock() {
+        val noted = 1_700_000_000_000L
+        fake.setNotes(testNote("n1", "Call the plumber", createdAtMillis = noted))
+        // Ten minutes later is the same day in UTC and in the zone of the machine.
+        val sameDay = noted + 10 * 60_000L
+        AppClock.source = { sameDay }
+        try {
+            rule.setContent { nl.elegast.app.ui.ElegastTheme(nl.elegast.app.ui.Appearance()) { LibraryScreen(fake, onBack = {}, onOpen = {}, onExport = {}) } }
+            rule.waitForIdle()
+            rule.onNodeWithText("Today", substring = true).assertIsDisplayed()
+        } finally {
+            AppClock.source = System::currentTimeMillis
+        }
+    }
 }

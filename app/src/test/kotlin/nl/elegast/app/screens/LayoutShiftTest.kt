@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
+import nl.elegast.app.AudioLimits
 import nl.elegast.app.DateBox
 import nl.elegast.app.ui.Segmented
 import org.junit.Assert.assertTrue
@@ -221,7 +222,7 @@ class LayoutShiftTest {
         assertTrue("a long time is not clipped to 112 dp: ${long.right.value - long.left.value}", long.right.value - long.left.value > 104f)
     }
 
-    private val mb = 1024L * 1024
+    private val mb = 1_000_000L
 
     private fun model(id: String, name: String, state: ModelState, active: Boolean = false) =
         ModelInfo(id, name, listOf("en", "nl"), 466 * mb, state, active, "About $name.", "https://example.org/$id.tar.bz2")
@@ -253,7 +254,7 @@ class LayoutShiftTest {
         val button = rule.onNodeWithText("Get another model").getBoundsInRoot()
         fake.setModels(model("a", "Alpha", ModelState.Ready(640 * mb), active = true), model("b", "Beta", ModelState.Ready(300 * mb)))
         rule.waitForIdle()
-        rule.onNodeWithText("Models use 940 MB of this phone").assertExists()
+        rule.onNodeWithText("Models use ${AudioLimits.formatSize(androidx.test.core.app.ApplicationProvider.getApplicationContext(), 940 * mb)} of this phone").assertExists()
         assertSameBounds("button", button, rule.onNodeWithText("Get another model").getBoundsInRoot())
     }
 
