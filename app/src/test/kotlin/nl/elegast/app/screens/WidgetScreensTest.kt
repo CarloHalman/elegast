@@ -151,6 +151,25 @@ class WidgetScreensTest {
         assertTrue(view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
     }
 
+    @Test fun theWideWidgetLabelShrinksToFitAndIsHiddenAtTheSmallestWidth() {
+        val wide = render(NoteWidget.views(app, RecordingState.Idle, widthDp = 200))
+        assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, wide.text(R.id.widget_title).autoSizeTextType)
+        assertEquals(View.VISIBLE, wide.findViewById<View>(R.id.widget_title).visibility)
+        assertEquals(View.VISIBLE, wide.findViewById<View>(R.id.widget_sub).visibility)
+        val narrow = render(NoteWidget.views(app, RecordingState.Idle, widthDp = 110))
+        assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_title).visibility)
+        assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_sub).visibility)
+        assertEquals("the icon still names what it does", "Quick note", narrow.findViewById<View>(R.id.widget_start).contentDescription.toString())
+        val unknown = render(NoteWidget.views(app, RecordingState.Idle))
+        assertEquals("without a known width the label stays", View.VISIBLE, unknown.findViewById<View>(R.id.widget_title).visibility)
+    }
+
+    @Test fun aRunningNoteKeepsItsTimerAtTheSmallestWidth() {
+        val view = render(NoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis() - 12_000, NoteMode.NOTE), widthDp = 110))
+        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_title).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_timer).visibility)
+    }
+
     @Test fun aRunningNoteTurnsTheWideWidgetIntoAStopWithATimerAndNoChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis() - 12_000, NoteMode.NOTE)))
         assertEquals("Stop", view.text(R.id.widget_title).text.toString())

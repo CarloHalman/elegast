@@ -28,13 +28,13 @@
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="2dp">
 
             <FrameLayout
                 android:id="@+id/widget_button"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/widget_button_white">
 
                 <ImageView
@@ -46,10 +46,13 @@
                     android:src="@drawable/ic_widget_mic" />
             </FrameLayout>
 
+            <!-- The text block takes the room that is left, and its texts shrink to fit it. At the smallest widths the widget hides it. -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_text"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
@@ -58,6 +61,10 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
                     android:text="@string/widget_quick_label"
                     android:textColor="@color/widget_white"
                     android:textSize="17sp"
@@ -65,8 +72,12 @@
 
                 <TextView
                     android:id="@+id/widget_sub"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="8sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/widget_note_sub"
@@ -85,7 +96,7 @@
 
         <FrameLayout
             android:id="@+id/widget_more"
-            android:layout_width="48dp"
+            android:layout_width="40dp"
             android:layout_height="match_parent">
 
             <!-- A RemoteViews layout may not hold a plain View, so the divider is an empty ImageView. -->
