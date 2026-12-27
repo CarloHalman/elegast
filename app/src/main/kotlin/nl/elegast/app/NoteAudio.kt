@@ -1,7 +1,12 @@
 package nl.elegast.app
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -20,11 +25,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -38,14 +45,67 @@ import nl.elegast.app.ui.clock
 import nl.elegast.core.AudioSlot
 import androidx.compose.ui.res.stringResource
 
+/** How loud the audio plays while another app talks over it. */
+private const val DUCKED_VOLUME = 0.2f
+
+/** How often the position of a playing track is read, in milliseconds. */
+private const val POSITION_TICK_MS = 200L
+
+/**
+ * What the player does when another app takes the audio focus or gives it back: a call or another player makes it
+ * pause (and it stays paused after a lasting loss), a short loss of it pauses it and it goes on when the focus is back,
+ * and a sound that may play over it only makes it quieter.
+ */
+internal class FocusReaction(
+    private val playing: () -> Boolean,
+    private val pause: () -> Unit,
+    private val resume: () -> Unit,
+    private val duck: (Boolean) -> Unit,
+) {
+    private var resumeOnGain = false
+
+    fun onChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                resumeOnGain = false
+                if (playing()) pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                resumeOnGain = playing()
+                if (resumeOnGain) pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> duck(true)
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                duck(false)
+                if (resumeOnGain) {
+                    resumeOnGain = false
+                    resume()
+                }
+            }
+        }
+    }
+
+    /** The user paused or the track ended: nothing is resumed when the focus comes back. */
+    fun forget() {
+        resumeOnGain = false
+    }
+}
+
 /**
  * Plays one note as one track: the note and the recordings added to it, one after the other ([Note.audioTrack]). The track
  * counts with the length of each recording as saved, a recording without audio included, so the times of the text always
  * point at the right place: a gap is skipped while playing, and a seek into it goes to the next audio. Only the recording
  * that plays and the next one with audio hold a media player, so a note with many parts never runs out of decoders.
- * A file that cannot be played makes the whole player fail. [makePlayer] is for the tests.
+ * A file that cannot be played makes the whole player fail. Playing holds the audio focus, see [FocusReaction]. Once
+ * ready it goes to [startAtMs], the place it was at before the screen turned: it waits there, paused. [makePlayer] is
+ * for the tests.
  */
-internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: () -> MediaPlayer = ::MediaPlayer) {
+internal class NoteAudioPlayer(
+    track: List<AudioSlot>,
+    private val audio: AudioManager? = null,
+    private val startAtMs: Int = 0,
+    private val makePlayer: () -> MediaPlayer = ::MediaPlayer,
+) {
     constructor(path: String) : this(listOf(AudioSlot(path, 0)))
 
     // Recordings at the end without audio, such as a part still waiting to be written, add no silence to the track.
@@ -70,6 +130,43 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
 
     /** Where in [current] to start once its player is prepared. */
     private var startInCurrent = 0
+
+    /** True once the first recording was prepared and the start place was applied. */
+    private var started = false
+
+    /** The volume of every player: lower while another app talks over it. */
+    private var volume = 1f
+
+    private val reaction = FocusReaction(
+        playing = { playing },
+        pause = { pause(keepFocus = true) },
+        resume = { if (requestFocus()) play() },
+        duck = { on ->
+            volume = if (on) DUCKED_VOLUME else 1f
+            players.forEach { it?.setVolume(volume, volume) }
+        },
+    )
+    private var focusRequest: AudioFocusRequest? = null
+
+    /** True when the audio focus is ours, or there is no audio manager to ask. */
+    private fun requestFocus(): Boolean {
+        val manager = audio ?: return true
+        if (focusRequest != null) return true
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener({ change -> reaction.onChange(change) }, Handler(Looper.getMainLooper()))
+            .build()
+        if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        focusRequest = request
+        return true
+    }
+
+    private fun abandonFocus() {
+        reaction.forget()
+        val request = focusRequest ?: return
+        focusRequest = null
+        audio?.abandonAudioFocusRequest(request)
+    }
 
     private fun startOf(slot: Int): Int = (0 until slot).sumOf { lengths[it] }
 
@@ -98,6 +195,7 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
         players[slot] = mp
         try {
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            if (volume != 1f) mp.setVolume(volume, volume)
             mp.setOnPreparedListener { prepared(slot, it) }
             mp.setOnCompletionListener { if (players[slot] === it) next(slot) }
             mp.setOnErrorListener { player, _, _ ->
@@ -126,6 +224,11 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
             ready = true
         } catch (e: IllegalStateException) {
             fail()
+            return
+        }
+        if (!started) {
+            started = true
+            if (startAtMs > 0) seekTo(startAtMs.coerceAtMost(durationMs))
         }
     }
 
@@ -142,6 +245,7 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
         moveTo(following ?: audioFrom(0) ?: return, 0)
         if (following == null) {
             playing = false
+            abandonFocus()
             positionMs = 0
         } else {
             positionMs = startOf(following)
@@ -186,8 +290,12 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
 
     fun toggle() {
         if (!ready) return
-        if (playing) pauseCurrent()
-        playing = !playing
+        if (playing) pause() else if (requestFocus()) play()
+    }
+
+    private fun play() {
+        if (!ready) return
+        playing = true
         startPlayingCurrent()
     }
 
@@ -214,13 +322,16 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
         }
     }
 
-    fun pause() {
+    /** Pauses. The audio focus is let go, unless it was only lost for a moment and comes back, see [FocusReaction]. */
+    fun pause(keepFocus: Boolean = false) {
         if (!playing) return
         pauseCurrent()
         playing = false
+        if (!keepFocus) abandonFocus()
     }
 
     fun release() {
+        abandonFocus()
         for (i in players.indices) close(i)
         playing = false
         ready = false
@@ -242,7 +353,11 @@ internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: (
  */
 @Composable
 internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
-    val player = remember(track) { NoteAudioPlayer(track) }
+    val context = LocalContext.current
+    // The place in the audio outlives the screen turning, so a rotation goes on where it was.
+    var savedAt by rememberSaveable(track) { mutableIntStateOf(0) }
+    val player = remember(track) { NoteAudioPlayer(track, context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager, savedAt) }
+    LaunchedEffect(player, player.positionMs) { if (player.ready) savedAt = player.positionMs }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
         player.prepare()
@@ -256,7 +371,7 @@ internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
     LaunchedEffect(player, player.playing) {
         while (player.playing) {
             player.tick()
-            delay(200)
+            delay(POSITION_TICK_MS)
         }
     }
     return player
@@ -285,15 +400,21 @@ internal fun NoteAudioBar(player: NoteAudioPlayer, modifier: Modifier = Modifier
             tint = p.accentText,
             enabled = player.ready,
         )
+        // Dragging only moves the thumb: the audio jumps once, when the finger lifts.
+        var dragTo by remember { mutableStateOf<Float?>(null) }
         Slider(
-            value = player.positionMs.toFloat(),
-            onValueChange = { player.seekTo(it.toInt()) },
+            value = dragTo ?: player.positionMs.toFloat(),
+            onValueChange = { dragTo = it },
+            onValueChangeFinished = {
+                dragTo?.let { player.seekTo(it.toInt()) }
+                dragTo = null
+            },
             valueRange = 0f..maxOf(player.durationMs, 1).toFloat(),
             enabled = player.ready,
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.border, disabledThumbColor = p.border, disabledActiveTrackColor = p.border, disabledInactiveTrackColor = p.border),
         )
-        AudioTime(if (player.failed) stringResource(R.string.audio_none) else clock(player.positionMs.toLong()) + " / " + clock(player.durationMs.toLong()))
+        AudioTime(if (player.failed) stringResource(R.string.audio_none) else clock((dragTo ?: player.positionMs.toFloat()).toLong()) + " / " + clock(player.durationMs.toLong()))
     }
 }
 
