@@ -31,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class LibraryScreenTest {
@@ -313,6 +314,8 @@ class LibraryScreenTest {
         rule.onNodeWithText("Library").assertIsDisplayed()
     }
 
+    // Native graphics, so the text has the height of a real font: with the plain test text a line is 36 dp tall.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theLanguageIsASmallChipSoRowsAreAsHighWithOrWithoutIt() {
         val withLanguage = testNote("a", "First", createdAtMillis = 1_700_000_300_000L)
         val without = testNote("b", "Second", language = null, createdAtMillis = 1_700_000_200_000L)
@@ -320,7 +323,7 @@ class LibraryScreenTest {
         fake.setNotes(withLanguage, without, withLanguageAgain)
         show()
         rule.onAllNodesWithTag("language chip", useUnmergedTree = true).assertCountEquals(2)
-        rule.onAllNodesWithTag("language chip", useUnmergedTree = true)[0].assertHeightIsAtLeast(16.dp)
+        rule.onAllNodesWithTag("language chip", useUnmergedTree = true)[0].assertHeightIsEqualTo(16.dp)
         val first = rule.onNodeWithText("First", useUnmergedTree = true).getBoundsInRoot().top
         val second = rule.onNodeWithText("Second", useUnmergedTree = true).getBoundsInRoot().top
         val third = rule.onNodeWithText("Third", useUnmergedTree = true).getBoundsInRoot().top

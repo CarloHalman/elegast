@@ -133,6 +133,22 @@ class TagStepTest {
     }
 
     @Test
+    fun aKeptEntryWrittenWithoutACodeReadsAsAnUnknownReason() {
+        // The file of an older build has four parts on a line: note id, typed text, picked tag ids, reason.
+        val file = java.io.File(folder.root, "tag-save-failures")
+        file.writeText("n1\twork%2C+home\tt1,t2\tdisk is full\n", Charsets.UTF_8)
+
+        val read = TagStep(engineScope, { _, _, _ -> }, io, file)
+
+        val failure = read.failure.value!!
+        assertEquals("n1", failure.noteId)
+        assertEquals("work, home", failure.typed)
+        assertEquals(listOf("t1", "t2"), failure.pickedTagIds)
+        assertEquals("disk is full", failure.reason)
+        assertEquals(FailureReason.UNKNOWN, failure.code)
+    }
+
+    @Test
     fun retryWithoutAFailureDoesNothing() {
         step.retry()
 
