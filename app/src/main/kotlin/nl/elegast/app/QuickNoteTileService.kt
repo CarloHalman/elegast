@@ -71,9 +71,10 @@ internal data class TileRequest(val shownRecording: Boolean)
 /**
  * The request of the tile for the app screen. The launcher screen is exported, so an intent from any app could carry a
  * request: this hands it over inside the process instead, where no other app reaches it. The screen takes it only from
- * the start the tile asked for ([ACTION]); any other start, such as from the launcher, or a screen made again from its
- * saved state, drops it ([drop]). A request nobody took within [MAX_AGE_MS], as when the system did not open the screen,
- * is dropped too, so opening the app later never starts a note by surprise.
+ * the start the tile asked for ([ACTION]); any other start, such as from the launcher, drops it ([drop]). A screen made
+ * again from its saved state takes only a request posted after that state was saved ([postedAfter]). A request nobody
+ * took within [MAX_AGE_MS], as when the system did not open the screen, is dropped too, so opening the app later never
+ * starts a note by surprise.
  */
 internal object TileRequests {
     const val MAX_AGE_MS = 3_000L
@@ -95,6 +96,10 @@ internal object TileRequests {
         pending = null
         return request.takeIf { AppClock.now() - postedAt <= MAX_AGE_MS }
     }
+
+    /** Whether a request waits that was posted after [time]. */
+    @Synchronized
+    fun postedAfter(time: Long): Boolean = pending?.let { it.second > time } ?: false
 
     /** Forgets a request that waits. */
     @Synchronized

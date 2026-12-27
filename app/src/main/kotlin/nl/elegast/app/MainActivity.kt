@@ -96,11 +96,15 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleTileRequest(intent)
         } else {
-            // A screen made again is no new tap on the tile: a request that waits is not for it.
-            TileRequests.drop()
             askingMode = savedInstanceState.getString(KEY_ASKING_MODE)?.let(NoteMode::fromId)
             closeWhenDone = savedInstanceState.getBoolean(KEY_CLOSE_WHEN_DONE)
             sawBusy = savedInstanceState.getBoolean(KEY_SAW_BUSY)
+            // A screen made again keeps the intent it was first opened with, so that intent is no new tap on the tile.
+            // Only a request posted after the state was saved is new, as when Android ended the app and the tile then
+            // opened it. One from before is not taken here: the tile's own start that follows takes it, or it expires.
+            if (intent?.action == TileRequests.ACTION && TileRequests.postedAfter(savedInstanceState.getLong(KEY_SAVED_AT))) {
+                if (handleTileRequest(intent)) recordRequests++
+            }
         }
         watchTileNote()
         // Before the first content, so the first frame is laid out once, behind the bars.
@@ -125,6 +129,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(KEY_ASKING_MODE, askingMode?.id)
         outState.putBoolean(KEY_CLOSE_WHEN_DONE, closeWhenDone)
         outState.putBoolean(KEY_SAW_BUSY, sawBusy)
+        outState.putLong(KEY_SAVED_AT, AppClock.now())
     }
 
     /**
@@ -186,6 +191,7 @@ class MainActivity : ComponentActivity() {
         private const val KEY_ASKING_MODE = "askingMode"
         private const val KEY_CLOSE_WHEN_DONE = "closeWhenDone"
         private const val KEY_SAW_BUSY = "sawBusy"
+        private const val KEY_SAVED_AT = "savedAt"
     }
 }
 

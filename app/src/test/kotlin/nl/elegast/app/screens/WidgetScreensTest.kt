@@ -4,6 +4,7 @@ import nl.elegast.app.*
 
 import android.app.Application
 import android.content.Intent
+import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -357,17 +358,69 @@ class WidgetScreensTest {
         }
     }
 
-    @Test fun aScreenMadeAgainFromItsSavedStateTakesNoWaitingTileRequest() {
+    @Test fun aScreenMadeAgainFromItsSavedStateTakesNoOlderTileRequest() {
         ElegastSource.override = fake
+        val now = 1_000_000L
+        AppClock.source = { now }
         try {
             val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
-            tileLaunch(app, RecordingState.Starting)
-            // The system makes the screen again, with the tile's intent, before the new start arrives.
+            // Made again with the tile's intent and no new tap: nothing starts.
             controller.recreate()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            // A request from before the screen was made again is not taken by it either.
+            tileLaunch(app, RecordingState.Idle)
+            controller.recreate()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            // Any start other than the tile's own then drops it.
+            controller.newIntent(Intent(Intent.ACTION_MAIN).setClass(app, MainActivity::class.java))
+            assertNull(TileRequests.take())
+        } finally {
+            AppClock.source = System::currentTimeMillis
+            ElegastSource.override = null
+        }
+    }
+
+    /** The saved state of a screen that Android ended with its process; the clock then moves on a minute. */
+    private fun stateOfAnEndedScreen(): Bundle {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(app, MainActivity::class.java)
+        val first = Robolectric.buildActivity(MainActivity::class.java, launcher).setup()
+        val state = Bundle()
+        first.saveInstanceState(state)
+        first.pause().stop().destroy()
+        val savedAt = AppClock.now()
+        AppClock.source = { savedAt + 60_000L }
+        return state
+    }
+
+    @Test fun aTileTapAfterAndroidEndedTheAppStartsANote() {
+        ElegastSource.override = fake
+        AppClock.source = { 1_000_000L }
+        try {
+            val state = stateOfAnEndedScreen()
+            val tile = tileLaunch(app, RecordingState.Idle)
+            // The screen comes back with the intent it was first opened with, then the tile's start arrives.
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(app, MainActivity::class.java)
+            val controller = Robolectric.buildActivity(MainActivity::class.java, launcher).setup(state)
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            controller.newIntent(tile)
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        } finally {
+            AppClock.source = System::currentTimeMillis
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun aTileTapThatBringsBackTheEndedScreenWithItsIntentStartsANote() {
+        ElegastSource.override = fake
+        AppClock.source = { 1_000_000L }
+        try {
+            val state = stateOfAnEndedScreen()
+            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup(state)
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
             assertNull(TileRequests.take())
         } finally {
+            AppClock.source = System::currentTimeMillis
             ElegastSource.override = null
         }
     }
