@@ -68,6 +68,7 @@ import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
+import nl.elegast.app.ui.touchTarget
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.toggled
 import nl.elegast.app.ui.TagChips
@@ -222,9 +223,10 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                         Text(
                             stringResource(R.string.note_add_tags),
                             Modifier
+                                .clickable(role = Role.Button) { addTags = !addTags }
+                                .touchTarget()
                                 .clip(CircleShape)
                                 .border(BorderStroke(1.dp, p.border), CircleShape)
-                                .clickable(role = Role.Button) { addTags = !addTags }
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                             color = p.accentText,
                             fontWeight = FontWeight.SemiBold,

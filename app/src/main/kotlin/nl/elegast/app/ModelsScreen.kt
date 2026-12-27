@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.ConfirmDialog
+import nl.elegast.app.ui.TOUCH_TARGET
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.IconBtn
@@ -233,7 +234,7 @@ private fun StatusText(model: ModelInfo, text: String = statusLine(model)) {
 /** The one place at the right of a card, as wide as an icon button, whatever the card holds. */
 @Composable
 private fun TrailingSlot(content: @Composable () -> Unit) {
-    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(TOUCH_TARGET), contentAlignment = Alignment.Center) { content() }
 }
 
 /**

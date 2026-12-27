@@ -62,4 +62,19 @@ class ControlSemanticsTest {
         assertEquals(true, on)
     }
 
+    @Test fun everyControlHasAtLeastAFortyEightDpTapArea() {
+        rule.setScreen {
+            Column {
+                IconBtn(Icons.Close, "Icon button", {})
+                ElegastButton("Plain button", {})
+                ElegastChip("Chip", false, {})
+                Segmented(listOf("a", "b"), "a", { "Option $it" }, {})
+                SettingGroup { SwitchRow("Switch row", false, {}, last = true) }
+            }
+        }
+        for (node in listOf(rule.onNodeWithContentDescription("Icon button"), rule.onNodeWithText("Plain button"), rule.onNodeWithText("Chip"), rule.onNodeWithText("Option a"), rule.onNodeWithText("Switch row"))) {
+            node.assertHeightIsAtLeast(48.dp)
+        }
+        rule.onNodeWithContentDescription("Icon button").assertWidthIsAtLeast(48.dp)
+    }
 }

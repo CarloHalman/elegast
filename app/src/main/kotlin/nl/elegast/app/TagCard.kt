@@ -38,6 +38,7 @@ import nl.elegast.core.TagSaveFailure
 import nl.elegast.app.ui.LocalMetrics
 import androidx.compose.ui.res.pluralStringResource
 import nl.elegast.app.ui.TagChips
+import nl.elegast.app.ui.TOUCH_TARGET
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
@@ -86,12 +87,12 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             TagStepMessage(step)
             val loaded = tags
             if (loaded.isNullOrEmpty()) {
-                Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.heightIn(min = TOUCH_TARGET), contentAlignment = Alignment.CenterStart) {
                     if (loaded != null) Text(stringResource(R.string.tagstep_empty), color = p.muted, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
                 // A long list scrolls inside the card, so the card never grows past the screen.
-                Box(Modifier.heightIn(min = 36.dp, max = 168.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.heightIn(min = TOUCH_TARGET, max = 168.dp).verticalScroll(rememberScrollState())) {
                     TagChips(loaded, session.picked) { session.toggle(it, AppClock.now()) }
                 }
             }

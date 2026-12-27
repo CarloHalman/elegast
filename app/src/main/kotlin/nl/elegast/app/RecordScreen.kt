@@ -85,6 +85,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import nl.elegast.app.ui.Divider
+import nl.elegast.app.ui.TOUCH_TARGET
 import nl.elegast.app.ui.HerbFog
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.IconBtn
@@ -94,6 +95,7 @@ import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.WaveStyle
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ellipsis
+import nl.elegast.app.ui.touchTarget
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
@@ -197,11 +199,11 @@ private fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: M
     // Only the newest note and the one opened, not the whole list, so a change to any note costs little here.
     val notes by remember(elegast, openedId) { elegast.latestNotes(openedId) }.collectAsStateWithLifecycle(emptyList())
     val note = lastNote(notes, openedId, opened.openedAtMillis)
-    Box(modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.heightIn(min = TOUCH_TARGET), contentAlignment = Alignment.CenterStart) {
         if (note != null) {
             Row(
                 Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = TOUCH_TARGET)
                     .clip(m.partShape)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.record_open_last)) { onOpen(note.id) }
                     .padding(horizontal = 12.dp),
@@ -289,7 +291,7 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                         val why = (model as? ModelState.Failed)?.let { failureText(LocalContext.current, it.reason) }.orEmpty()
                         Text(
                             stringResource(hint, why),
-                            Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.hint_model_open), onClick = onModels),
+                            Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.hint_model_open), onClick = onModels).touchTarget(),
                             color = p.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )

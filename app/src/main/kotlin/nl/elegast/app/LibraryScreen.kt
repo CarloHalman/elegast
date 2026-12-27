@@ -71,6 +71,7 @@ import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ellipsis
 import nl.elegast.app.ui.toggled
+import nl.elegast.app.ui.touchTarget
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
@@ -468,9 +469,10 @@ private fun DateField(label: String, date: LocalDate?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .touchTarget()
             .clip(m.partShape)
             .border(BorderStroke(1.5.dp, p.border), m.partShape)
-            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,

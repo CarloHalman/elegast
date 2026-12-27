@@ -47,6 +47,7 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.SectionLabel
+import nl.elegast.app.ui.touchTarget
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.ellipsis
 import nl.elegast.core.Elegast
@@ -224,6 +225,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tag_remove_alias, alias)) { confirmAlias = alias }
+                                .touchTarget()
                                 .clip(CircleShape)
                                 .background(p.surface)
                                 .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),

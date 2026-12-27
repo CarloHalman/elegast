@@ -78,6 +78,7 @@ import nl.elegast.app.ui.Segmented
 import nl.elegast.app.ui.SettingGroup
 import nl.elegast.app.ui.SettingRow
 import nl.elegast.app.ui.SwitchRow
+import nl.elegast.app.ui.TOUCH_TARGET
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.WaveStyle
@@ -255,7 +256,7 @@ fun ThemeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(TOUCH_TARGET)
                         .clip(m.partShape)
                         .background(if (on) p.bg else p.bg.copy(alpha = 0f))
                         .then(if (on) Modifier.border(BorderStroke(2.dp, p.accent), m.partShape) else Modifier)
@@ -513,14 +514,14 @@ fun SaveBar(changed: Boolean, valid: Boolean, message: String, detail: String?, 
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = TOUCH_TARGET), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (changed) {
                     ElegastButton(stringResource(R.string.savebar_revert), onRevert, ghost = true)
                     ElegastButton(stringResource(R.string.savebar_save), onSave, enabled = valid)
                 } else {
                     // Nothing to save: a plain outlined label that does nothing, not a faded copy of the Save button.
                     Box(
-                        Modifier.heightIn(min = 44.dp).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
+                        Modifier.heightIn(min = TOUCH_TARGET).clip(m.partShape).border(BorderStroke(1.5.dp, p.accent), m.partShape).padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(stringResource(R.string.savebar_saved), color = p.accentText, fontWeight = FontWeight.Bold) }
                 }

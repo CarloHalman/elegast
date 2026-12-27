@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -63,7 +64,7 @@ fun IconBtn(icon: ImageVector, description: String, onClick: () -> Unit, modifie
     val m = LocalMetrics.current
     Box(
         modifier
-            .size(44.dp)
+            .size(TOUCH_TARGET)
             .clip(m.partShape)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
             .alpha(if (enabled) 1f else 0.4f),
@@ -72,6 +73,15 @@ fun IconBtn(icon: ImageVector, description: String, onClick: () -> Unit, modifie
         Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
+
+/** The least size of anything that is tapped, in each direction. */
+val TOUCH_TARGET = 48.dp
+
+/**
+ * Makes the touch area of the element at least [TOUCH_TARGET] each way, as the screen reader sees it too, while what is
+ * drawn after this modifier keeps its own size. Put it before the modifiers that draw.
+ */
+fun Modifier.touchTarget(): Modifier = minimumInteractiveComponentSize()
 
 /** The bar at the top of a screen: back arrow, title and room for actions on the right. */
 @Composable
@@ -107,7 +117,7 @@ fun ElegastButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     val content = if (ghost) p.text else p.onAccent
     Row(
         modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = TOUCH_TARGET)
             .clip(m.partShape)
             .background(fill)
             .then(if (ghost) Modifier.border(BorderStroke(1.5.dp, p.border), m.partShape) else Modifier)
@@ -150,6 +160,7 @@ fun ElegastChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
     Row(
         modifier
             .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+            .touchTarget()
             .heightIn(min = 36.dp)
             .clip(m.partShape)
             .background(if (selected) p.accent else p.bg)
@@ -169,16 +180,19 @@ fun ElegastChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
 fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    Row(modifier.fillMaxWidth().clip(m.partShape).background(p.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    // The segments are 48 dp high with the pill drawn 3 dp inside, so the box keeps its height and the tap area is full size.
+    Row(modifier.fillMaxWidth().clip(m.partShape).background(p.surface).padding(horizontal = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEach { option ->
             val on = option == selected
             Box(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) })
+                    .touchTarget()
+                    .padding(vertical = 3.dp)
+                    .heightIn(min = TOUCH_TARGET - 6.dp)
                     .clip(m.partShape)
-                    .background(if (on) p.bg else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) }),
+                    .background(if (on) p.bg else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -292,7 +306,7 @@ fun Field(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = TOUCH_TARGET)
                     .clip(m.partShape)
                     .border(BorderStroke(1.5.dp, p.border), m.partShape)
                     .alpha(if (enabled) 1f else 0.45f)

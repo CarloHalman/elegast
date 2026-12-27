@@ -43,6 +43,7 @@ import nl.elegast.app.ui.SectionLabel
 import nl.elegast.app.ui.SettingGroup
 import nl.elegast.app.ui.SettingRow
 import nl.elegast.app.ui.SwitchRow
+import nl.elegast.app.ui.TOUCH_TARGET
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.toggled
@@ -299,7 +300,7 @@ private fun ChipRow(label: String, emptyText: String?, chips: @Composable () -> 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = p.muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         // The row is as high as one chip from the start, loaded or empty.
-        Box(Modifier.heightIn(min = 36.dp)) {
+        Box(Modifier.heightIn(min = TOUCH_TARGET)) {
             if (emptyText != null) Text(emptyText, Modifier.align(Alignment.CenterStart), color = p.muted)
             else ChipFlow(chips)
         }
