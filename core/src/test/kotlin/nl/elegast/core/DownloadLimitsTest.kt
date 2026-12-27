@@ -44,11 +44,9 @@ class DownloadLimitsTest {
     private fun server(size: Int, announce: Boolean): HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/file") { exchange ->
             exchange.sendResponseHeaders(200, if (announce) size.toLong() else 0)
-            try {
-                exchange.responseBody.use { out -> repeat(size / 1_000) { out.write(ByteArray(1_000)) } }
-            } catch (e: IOException) {
-                // The client hung up, as it must when the file is too large.
-            }
+            val sent = runCatching { exchange.responseBody.use { out -> repeat(size / 1_000) { out.write(ByteArray(1_000)) } } }
+            // A write fails with an IOException once the client hangs up, as it must when the file is too large.
+            sent.exceptionOrNull()?.let { if (it !is IOException) throw it }
             exchange.close()
         }
         start()
