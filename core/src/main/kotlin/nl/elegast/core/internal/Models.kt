@@ -82,7 +82,7 @@ internal object ModelRegistry {
     val COHERE_NANO = ModelSpec(
         id = "cohere-transcribe-2.0-nano-int8",
         displayName = "Cohere Transcribe 2.0 Nano",
-        description = "Small and accurate in 14 languages, Dutch and English included. Reads the language of the phone.",
+        description = "Small and accurate in 14 languages, Dutch and English included. Reads the language set under Language in Settings.",
         languages = listOf("en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar"),
         url = "$RELEASES/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2",
         archiveBytes = 515_904_224,
