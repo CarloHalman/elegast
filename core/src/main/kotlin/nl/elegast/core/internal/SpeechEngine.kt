@@ -13,6 +13,7 @@ import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -103,11 +104,19 @@ internal class SherpaEngine(
     private val probe: SpeechProbe = SpeechProbe.None,
     private val language: () -> String? = { null },
     private val phoneLanguage: () -> String = { Locale.getDefault().language },
+    private val loader: RecognizerLoader = RecognizerLoader(::sherpaRecognizer),
+    private val newCutter: () -> SpeechCutter = { newSpeechCutter(context) },
 ) : SpeechEngine {
     private val recognizerLock = Mutex()
 
     /** Guarded by [recognizerLock]. */
-    private var recognizer: OfflineRecognizer? = null
+    private var recognizer: Recognizer? = null
+
+    /**
+     * The recorded notes being read now. Between two pieces of a note the lock is free, and a warm up then would swap in
+     * the model and language of the live words, which the note loads back at its next piece.
+     */
+    private val notesReading = AtomicInteger()
 
     /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds, with the language it was told and its threads. */
     private var loadedKey: String? = null
@@ -128,7 +137,7 @@ internal class SherpaEngine(
         val told = SpeechLanguage.forModel(spec, if (note != null) note.chosenLanguage else language(), phoneLanguage())
         val (loaded, loadMs) = loadedFor(spec, told)
         val started = System.nanoTime()
-        val result = read(loaded, speech)
+        val result = loaded.read(speech)
         Timed(result, spec.id, loadMs, millisSince(started), loadedThreads)
     }
 
@@ -136,7 +145,7 @@ internal class SherpaEngine(
      * Guarded by [recognizerLock]: the recognizer of [spec] told [told], loaded first when none or another one is held,
      * with the time the load took (0 when it was loaded already).
      */
-    private fun loadedFor(spec: ModelSpec, told: String): Pair<OfflineRecognizer, Long> {
+    private fun loadedFor(spec: ModelSpec, told: String): Pair<Recognizer, Long> {
         val threads = Tuning.speechThreads
         val key = "${spec.id}/$told/$threads"
         recognizer?.takeIf { loadedKey == key }?.let { return it to 0L }
@@ -146,18 +155,19 @@ internal class SherpaEngine(
         // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
         if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
         val started = System.nanoTime()
-        val created = createRecognizer(spec, models.filesOf(spec.id), told, threads)
+        val created = loader.load(spec, models.filesOf(spec.id), told, threads)
         recognizer = created
         loadedKey = key
         loadedThreads = threads
         return created to millisSince(started)
     }
 
+    /** Does nothing while a note is read: the queue holds the engine, and the note may use another model or language. */
     override suspend fun warmUp(stillWanted: () -> Boolean) {
-        if (!ready()) return
+        if (!ready() || notesReading.get() > 0) return
         try {
             recognizerLock.withLock {
-                if (!stillWanted()) return@withLock
+                if (!stillWanted() || notesReading.get() > 0) return@withLock
                 // The same model and language as a live reading, so the first live piece finds it loaded.
                 val spec = models.spec
                 loadedFor(spec, SpeechLanguage.forModel(spec, language(), phoneLanguage()))
@@ -187,16 +197,21 @@ internal class SherpaEngine(
         val note = NoteModel(models, language())
         var modelId = note.id
         var threads = Tuning.speechThreads
-        val result = newSpeechCutter(context).use { cutter ->
-            transcribeSpeech(pcm, cutter) { speech ->
-                beforeEachPiece()
-                val piece = timed(speech, note)
-                decodeMs += piece.decodeMs
-                loadMs += piece.loadMs
-                modelId = piece.modelId
-                threads = piece.threads
-                piece.result
+        notesReading.incrementAndGet()
+        val result = try {
+            newCutter().use { cutter ->
+                transcribeSpeech(pcm, cutter) { speech ->
+                    beforeEachPiece()
+                    val piece = timed(speech, note)
+                    decodeMs += piece.decodeMs
+                    loadMs += piece.loadMs
+                    modelId = piece.modelId
+                    threads = piece.threads
+                    piece.result
+                }
             }
+        } finally {
+            notesReading.decrementAndGet()
         }
         probe.read(ReadStats(ReadStats.NOTE, modelId, AudioFiles.durationMs(pcm.length() / 2), millisSince(started), decodeMs, loadMs, threads))
         result
@@ -209,8 +224,24 @@ internal class SherpaEngine(
         whileReleased()
     }
 
+    private fun millisSince(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
+}
+
+/** One loaded model that reads one piece of speech at a time. [SherpaEngine] holds one at most. */
+internal interface Recognizer {
+    fun read(speech: Speech): TranscriptResult
+
+    fun release()
+}
+
+/** Loads the recognizer of model [spec] from its [files], told the language [told], reading with [threads] threads. */
+internal fun interface RecognizerLoader {
+    fun load(spec: ModelSpec, files: ModelFiles, told: String, threads: Int): Recognizer
+}
+
+private class SherpaRecognizer(private val recognizer: OfflineRecognizer) : Recognizer {
     /** Reads one piece of speech: its words, timed from the start of the recording, and its language when the model gives one. */
-    private fun read(recognizer: OfflineRecognizer, speech: Speech): TranscriptResult {
+    override fun read(speech: Speech): TranscriptResult {
         val stream = recognizer.createStream()
         try {
             stream.acceptWaveform(speech.samples, AudioConfig.SAMPLE_RATE)
@@ -223,47 +254,48 @@ internal class SherpaEngine(
         }
     }
 
-    private fun createRecognizer(spec: ModelSpec, files: ModelFiles, told: String, threads: Int): OfflineRecognizer {
-        val model = when (spec.engine) {
-            EngineKind.NEMO_TRANSDUCER -> OfflineModelConfig().apply {
-                transducer = OfflineTransducerModelConfig().apply {
-                    encoder = files.file("encoder.int8.onnx").path
-                    decoder = files.file("decoder.int8.onnx").path
-                    joiner = files.file("joiner.int8.onnx").path
-                }
-                tokens = files.file("tokens.txt").path
-                modelType = "nemo_transducer"
-            }
-            EngineKind.COHERE_TRANSCRIBE -> OfflineModelConfig().apply {
-                cohereTranscribe = OfflineCohereTranscribeModelConfig().apply {
-                    encoder = files.file("cohere-encoder.int8.onnx").path
-                    decoder = files.file("cohere-decoder.int8.onnx").path
-                    // The model must be told the language: the chosen one, else the phone's when the model reads it.
-                    language = told
-                }
-                tokens = files.file("tokens.txt").path
-            }
-            EngineKind.WHISPER -> OfflineModelConfig().apply {
-                whisper = OfflineWhisperModelConfig().apply {
-                    encoder = files.file("base-encoder.int8.onnx").path
-                    decoder = files.file("base-decoder.int8.onnx").path
-                    task = "transcribe"
-                    // Empty: the model finds the language itself.
-                    language = told
-                }
-                tokens = files.file("base-tokens.txt").path
-            }
-        }
-        model.numThreads = threads
-        model.provider = "cpu"
-        val config = OfflineRecognizerConfig().apply {
-            modelConfig = model
-            decodingMethod = "greedy_search"
-        }
-        return OfflineRecognizer(null, config)
-    }
+    override fun release() = recognizer.release()
+}
 
-    private fun millisSince(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
+/** Loads the sherpa-onnx recognizer of [spec]: its engine kind decides the files and whether it is told a language. */
+private fun sherpaRecognizer(spec: ModelSpec, files: ModelFiles, told: String, threads: Int): Recognizer {
+    val model = when (spec.engine) {
+        EngineKind.NEMO_TRANSDUCER -> OfflineModelConfig().apply {
+            transducer = OfflineTransducerModelConfig().apply {
+                encoder = files.file("encoder.int8.onnx").path
+                decoder = files.file("decoder.int8.onnx").path
+                joiner = files.file("joiner.int8.onnx").path
+            }
+            tokens = files.file("tokens.txt").path
+            modelType = "nemo_transducer"
+        }
+        EngineKind.COHERE_TRANSCRIBE -> OfflineModelConfig().apply {
+            cohereTranscribe = OfflineCohereTranscribeModelConfig().apply {
+                encoder = files.file("cohere-encoder.int8.onnx").path
+                decoder = files.file("cohere-decoder.int8.onnx").path
+                // The model must be told the language: the chosen one, else the phone's when the model reads it.
+                language = told
+            }
+            tokens = files.file("tokens.txt").path
+        }
+        EngineKind.WHISPER -> OfflineModelConfig().apply {
+            whisper = OfflineWhisperModelConfig().apply {
+                encoder = files.file("base-encoder.int8.onnx").path
+                decoder = files.file("base-decoder.int8.onnx").path
+                task = "transcribe"
+                // Empty: the model finds the language itself.
+                language = told
+            }
+            tokens = files.file("base-tokens.txt").path
+        }
+    }
+    model.numThreads = threads
+    model.provider = "cpu"
+    val config = OfflineRecognizerConfig().apply {
+        modelConfig = model
+        decodingMethod = "greedy_search"
+    }
+    return SherpaRecognizer(OfflineRecognizer(null, config))
 }
 
 /**
