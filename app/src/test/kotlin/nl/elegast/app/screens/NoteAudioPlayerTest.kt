@@ -112,4 +112,40 @@ class NoteAudioPlayerTest {
 
         assertFalse(p.playing)
     }
+
+    @Test fun aCallThenTheBackgroundDoesNotStartTheAudioWhenTheCallEnds() {
+        val p = focused()
+        p.toggle()
+        p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertFalse(p.playing)
+
+        p.setForeground(false)
+        p.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertFalse(p.playing)
+    }
+
+    @Test fun aFocusGainNeverStartsTheAudioWhileTheAppIsOutOfView() {
+        val p = focused()
+        p.setForeground(false)
+        // Even a mark to go on set while out of view, such as by a play that was already queued, is not followed.
+        p.toggle()
+        p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertFalse(p.playing)
+
+        p.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+
+        assertFalse(p.playing)
+    }
+
+    @Test fun anAudioThatPlaysPausesWhenTheAppGoesAway() {
+        val p = focused()
+        p.toggle()
+        assertTrue(p.playing)
+
+        p.setForeground(false)
+
+        assertFalse(p.playing)
+        assertNotNull(focus.lastAbandonedAudioFocusRequest)
+    }
 }

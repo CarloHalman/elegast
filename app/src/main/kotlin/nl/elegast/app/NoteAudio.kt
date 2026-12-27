@@ -143,7 +143,7 @@ internal class NoteAudioPlayer(
     private val reaction = FocusReaction(
         playing = { playing },
         pause = { pause(keepFocus = true) },
-        resume = { if (requestFocus()) play() },
+        resume = { if (inForeground && requestFocus()) play() },
         duck = { on ->
             volume = if (on) DUCKED_VOLUME else 1f
             players.forEach { it?.setVolume(volume, volume) }
@@ -151,6 +151,9 @@ internal class NoteAudioPlayer(
         lost = ::abandonFocus,
     )
     private var focusRequest: AudioFocusRequest? = null
+
+    /** False while the app is out of view: nothing starts then, whatever the focus does. */
+    private var inForeground = true
 
     /** True when the audio focus is ours, or there is no audio manager to ask. */
     private fun requestFocus(): Boolean {
@@ -337,6 +340,17 @@ internal class NoteAudioPlayer(
         if (!keepFocus) abandonFocus()
     }
 
+    /**
+     * The app went out of view or came back. Going away pauses and forgets a pending resume, also when it is paused already
+     * for a short focus loss, so nothing starts later with no controls on screen.
+     */
+    fun setForeground(on: Boolean) {
+        inForeground = on
+        if (on) return
+        pause()
+        abandonFocus()
+    }
+
     fun release() {
         abandonFocus()
         for (i in players.indices) close(i)
@@ -368,7 +382,13 @@ internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
         player.prepare()
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) player.pause() }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> player.setForeground(false)
+                Lifecycle.Event.ON_START -> player.setForeground(true)
+                else -> {}
+            }
+        }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
