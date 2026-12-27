@@ -120,6 +120,11 @@ internal fun startProblem(result: StartResult): Int? = when (result) {
 /** True while the microphone permission is missing. It is the only permission a note asks for at run time. */
 fun microphoneMissing(granted: (String) -> Boolean): Boolean = !granted(Manifest.permission.RECORD_AUDIO)
 
+/** Runs [start] at once when the microphone permission is held, else calls [askPermission] first. */
+fun startOrAsk(context: Context, askPermission: () -> Unit, start: () -> Unit) {
+    if (microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) askPermission() else start()
+}
+
 /**
  * Starts or stops a note of [mode]. Without the microphone permission it asks for it, and the note starts once it is
  * granted. Stopping opens the tag step, except for a quick note.
@@ -138,8 +143,7 @@ fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boo
             if (recording) {
                 elegast.stop(withTagStep = true)
             } else {
-                val missing = microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-                if (missing) ask.launch(Manifest.permission.RECORD_AUDIO) else startNote(context, elegast, mode)
+                startOrAsk(context, { ask.launch(Manifest.permission.RECORD_AUDIO) }) { startNote(context, elegast, mode) }
             }
             true
         }

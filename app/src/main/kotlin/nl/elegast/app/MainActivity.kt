@@ -3,7 +3,6 @@ package nl.elegast.app
 import android.Manifest
 import android.content.Intent
 import android.content.res.Configuration
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -31,7 +30,6 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -174,12 +172,14 @@ class MainActivity : ComponentActivity() {
 
     /** Starts a note of [mode], after asking for the microphone permission when it is still missing. */
     private fun startAsked(mode: NoteMode) {
-        if (microphoneMissing { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }) {
-            askingMode = mode
-            askPermission.launch(Manifest.permission.RECORD_AUDIO)
-        } else {
-            startNote(this, elegast, mode)
-        }
+        startOrAsk(
+            this,
+            askPermission = {
+                askingMode = mode
+                askPermission.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            start = { startNote(this, elegast, mode) },
+        )
     }
 
     companion object {

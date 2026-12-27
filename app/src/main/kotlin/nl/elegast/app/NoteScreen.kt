@@ -1,7 +1,6 @@
 package nl.elegast.app
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,7 +13,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -144,10 +142,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         startProblem(elegast.startAppend(id))?.let { Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show() }
     }
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startMore() }
-    fun recordMore() {
-        val missing = microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        if (missing) askMicrophone.launch(Manifest.permission.RECORD_AUDIO) else startMore()
-    }
+    fun recordMore() = startOrAsk(context, { askMicrophone.launch(Manifest.permission.RECORD_AUDIO) }, ::startMore)
 
     // The player lives as long as the screen, so it plays on while its bar is scrolled away.
     val audioPaths = current?.audioPaths.orEmpty()
