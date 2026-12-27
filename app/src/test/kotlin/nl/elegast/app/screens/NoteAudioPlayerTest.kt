@@ -2,11 +2,17 @@ package nl.elegast.app.screens
 
 import nl.elegast.app.*
 
+import android.content.Context
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.AudioSlot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +33,18 @@ class NoteAudioPlayerTest {
     }
 
     private fun player(track: List<AudioSlot>) = NoteAudioPlayer(track) { MediaPlayer().also { made += it } }
+
+    private val manager = ApplicationProvider.getApplicationContext<Context>().getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val focus = shadowOf(manager)
+
+    /** A player that holds the audio focus through the audio manager of Robolectric, ready to play. */
+    private fun focused(startAtMs: Int = 0, track: List<AudioSlot> = listOf(AudioSlot(media("/a/f.ogg", 5000), 5000))): NoteAudioPlayer {
+        val p = NoteAudioPlayer(track, manager, startAtMs) { MediaPlayer().also { made += it } }
+        p.prepare()
+        idle()
+        assertTrue(p.ready)
+        return p
+    }
 
     @Test fun aRecordingWithoutAudioKeepsItsPlaceSoTheTimesOfTheTextStayRight() {
         // The note's own audio went with the audio limits; the part recorded later kept its file.
@@ -65,5 +83,33 @@ class NoteAudioPlayerTest {
         idle()
         assertTrue(p.playing)
         assertEquals(2, p.openPlayers)
+    }
+
+    @Test fun aLastingFocusLossLetsGoOfTheRequestSoTheNextPlayAsksAgain() {
+        val p = focused()
+        p.toggle()
+        val first = focus.lastAudioFocusRequest
+        assertNotNull(first)
+        assertTrue(p.playing)
+
+        p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertFalse(p.playing)
+        assertNotNull(focus.lastAbandonedAudioFocusRequest)
+
+        p.toggle()
+        assertTrue(p.playing)
+        assertNotSame(first, focus.lastAudioFocusRequest)
+    }
+
+    @Test fun aPlayTapWhileTheFocusIsRefusedDoesNotPlay() {
+        val p = focused()
+        p.toggle()
+        // Another app took the focus for good, then a call holds it: asking is refused.
+        p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        focus.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+
+        p.toggle()
+
+        assertFalse(p.playing)
     }
 }

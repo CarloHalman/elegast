@@ -61,6 +61,8 @@ internal class FocusReaction(
     private val pause: () -> Unit,
     private val resume: () -> Unit,
     private val duck: (Boolean) -> Unit,
+    /** The focus is gone for good: the request is of no use any more and must be let go, so the next play asks again. */
+    private val lost: () -> Unit = {},
 ) {
     private var resumeOnGain = false
 
@@ -69,6 +71,7 @@ internal class FocusReaction(
             AudioManager.AUDIOFOCUS_LOSS -> {
                 resumeOnGain = false
                 if (playing()) pause()
+                lost()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 resumeOnGain = playing()
@@ -145,6 +148,7 @@ internal class NoteAudioPlayer(
             volume = if (on) DUCKED_VOLUME else 1f
             players.forEach { it?.setVolume(volume, volume) }
         },
+        lost = ::abandonFocus,
     )
     private var focusRequest: AudioFocusRequest? = null
 
@@ -160,6 +164,9 @@ internal class NoteAudioPlayer(
         focusRequest = request
         return true
     }
+
+    /** The focus changed as [AudioManager] reports it. For the tests. */
+    internal fun onFocusChange(change: Int) = reaction.onChange(change)
 
     private fun abandonFocus() {
         reaction.forget()
