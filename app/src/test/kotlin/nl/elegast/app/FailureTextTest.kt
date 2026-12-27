@@ -32,6 +32,18 @@ class FailureTextTest {
         assertEquals("2 notes have no audio file left, so they have none in the export", failureText(context, ShareProblem(FailureReason.EXPORT_AUDIO_MISSING, 2, "x")))
     }
 
+    @Test fun theCrashMessageNamesHowOftenTheAppStopped() {
+        assertEquals("The transcription stopped the app 3 times. Retry it, or delete the note.", failureText(context, FailureReason.TRANSCRIPTION_CRASHED, count = 3))
+    }
+
+    @Test @Config(qualifiers = "nl") fun theCrashMessageFollowsTheDutchPhone() {
+        assertEquals("Het uitschrijven heeft de app 3 keer gestopt. Probeer het opnieuw of verwijder de notitie.", failureText(context, FailureReason.TRANSCRIPTION_CRASHED, count = 3))
+    }
+
+    @Test @Config(qualifiers = "es") fun theCrashMessageFollowsTheSpanishPhone() {
+        assertEquals("La transcripción detuvo la app 3 veces. Reinténtala o elimina la nota.", failureText(context, FailureReason.TRANSCRIPTION_CRASHED, count = 3))
+    }
+
     @Test @Config(qualifiers = "nl") fun theTextFollowsThePhoneLanguage() {
         assertEquals("Geen internetverbinding", failureText(context, FailureReason.NO_NETWORK))
     }

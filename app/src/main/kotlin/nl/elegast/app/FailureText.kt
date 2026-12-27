@@ -23,6 +23,7 @@ fun failureText(context: Context, reason: FailureReason?, args: List<String> = e
         FailureReason.RECORDING_NOT_STARTED -> r.getString(R.string.fail_recording_not_started)
         FailureReason.AUDIO_MISSING -> r.getString(R.string.fail_audio_missing)
         FailureReason.NO_SPEAKER_LABELS -> r.getString(R.string.fail_no_labels)
+        FailureReason.TRANSCRIPTION_CRASHED -> r.getQuantityString(R.plurals.fail_transcription_crashed, count, count)
         FailureReason.SAVE_FAILED -> r.getString(R.string.fail_save)
         FailureReason.TAG_NEEDS_LABEL -> r.getString(R.string.fail_tag_needs_label)
         FailureReason.TAG_GONE -> r.getString(R.string.fail_tag_gone)

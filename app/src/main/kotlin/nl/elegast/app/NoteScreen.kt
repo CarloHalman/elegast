@@ -239,7 +239,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                     // The bar holds its place while the audio of a waiting note is written, so nothing jumps when it can play.
                     player?.let { NoteAudioBar(it, Modifier.padding(bottom = m.d(10))) }
                     if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(vertical = 4.dp), color = p.mark2)
-                    if (summary.error != null || summary.errorReason != null) Text(failureText(LocalContext.current, summary.errorReason), Modifier.padding(vertical = 4.dp), color = p.mark2)
+                    if (summary.error != null || summary.errorReason != null) Text(failureText(LocalContext.current, summary.errorReason, count = summary.errorCount), Modifier.padding(vertical = 4.dp), color = p.mark2)
                     if (current.segments.isEmpty()) {
                         Text(
                             stringResource(
@@ -271,7 +271,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             current.parts.filter { it.status == NoteStatus.FAILED }.forEach { part ->
                 item(key = "failed-${part.id}") {
                     Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.note_adding_failed, failureText(LocalContext.current, part.errorReason)), color = p.mark2)
+                        Text(stringResource(R.string.note_adding_failed, failureText(LocalContext.current, part.errorReason, count = part.errorCount)), color = p.mark2)
                         ElegastButton(stringResource(R.string.note_retry_adding), { elegast.retry(part.id) }, ghost = true, icon = Icons.Retry)
                     }
                 }

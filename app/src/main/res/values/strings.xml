@@ -186,6 +186,10 @@
     <string name="fail_recording_not_started">The recording could not start</string>
     <string name="fail_audio_missing">The audio of this note is gone</string>
     <string name="fail_no_labels">The text has no speaker labels</string>
+    <plurals name="fail_transcription_crashed">
+        <item quantity="one">The transcription stopped the app %1$d time. Retry it, or delete the note.</item>
+        <item quantity="other">The transcription stopped the app %1$d times. Retry it, or delete the note.</item>
+    </plurals>
     <string name="fail_save">It could not be saved</string>
     <string name="fail_tag_needs_label">A tag needs a label</string>
     <string name="fail_tag_gone">The tag no longer exists</string>

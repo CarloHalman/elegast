@@ -27,10 +27,11 @@ internal fun NoteEntity.toSummary(tags: List<String>?) = NoteSummary(
     tags = tags.orEmpty(),
     audioPath = audioPath,
     errorReason = Failures.reasonOfStored(error),
+    errorCount = Failures.countOfStored(error),
 )
 
 internal fun NoteEntity.toNote(segments: List<SegmentEntity>, tags: List<String>?, parts: List<NoteEntity> = emptyList()) = Note(
     summary = toSummary(tags),
     segments = segments.map { Segment(it.index, it.startMs, it.endMs, it.speaker, it.text) },
-    parts = parts.map { NotePart(it.id, it.toSummary(null).status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error)) },
+    parts = parts.map { NotePart(it.id, it.toSummary(null).status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error), Failures.countOfStored(it.error)) },
 )

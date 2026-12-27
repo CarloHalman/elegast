@@ -192,6 +192,11 @@
     <string name="fail_recording_not_started">La grabación no pudo empezar</string>
     <string name="fail_audio_missing">El audio de esta nota ya no está</string>
     <string name="fail_no_labels">El texto no tiene etiquetas de hablante</string>
+    <plurals name="fail_transcription_crashed">
+        <item quantity="one">La transcripción detuvo la app %1$d vez. Reinténtala o elimina la nota.</item>
+        <item quantity="many">La transcripción detuvo la app %1$d veces. Reinténtala o elimina la nota.</item>
+        <item quantity="other">La transcripción detuvo la app %1$d veces. Reinténtala o elimina la nota.</item>
+    </plurals>
     <string name="fail_save">No se pudo guardar</string>
     <string name="fail_tag_needs_label">Una etiqueta necesita un nombre</string>
     <string name="fail_tag_gone">La etiqueta ya no existe</string>

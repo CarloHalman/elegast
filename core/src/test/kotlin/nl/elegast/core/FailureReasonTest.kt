@@ -39,4 +39,25 @@ class FailureReasonTest {
         assertNull(Failures.reasonOfStored(null))
         assertNull(Failures.rawOfStored(null))
     }
+
+    @Test
+    fun aMeetingSavedWithoutLabelsBeforeTheCodesKeepsItsReason() {
+        val old = "The text has no speaker labels: no speakers were found"
+
+        assertEquals(FailureReason.NO_SPEAKER_LABELS, Failures.reasonOfStored(old))
+        assertEquals(old, Failures.rawOfStored(old))
+    }
+
+    @Test
+    fun theCrashMessageCarriesItsCode() {
+        val stored = Failures.crashed(3)
+
+        assertEquals(FailureReason.TRANSCRIPTION_CRASHED, Failures.reasonOfStored(stored))
+        assertEquals(3, Failures.countOfStored(stored))
+        assertEquals("The transcription stopped the app 3 times. Retry it, or delete the note.", Failures.rawOfStored(stored))
+        // The message of an older build had no code and still counts.
+        assertEquals(FailureReason.TRANSCRIPTION_CRASHED, Failures.reasonOfStored("The transcription stopped the app 2 times. Retry it, or delete the note."))
+        assertEquals(2, Failures.countOfStored("The transcription stopped the app 2 times. Retry it, or delete the note."))
+        assertEquals(0, Failures.countOfStored(Failures.store(FailureReason.NO_SPACE, "x")))
+    }
 }

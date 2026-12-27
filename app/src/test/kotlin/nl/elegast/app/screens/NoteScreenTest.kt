@@ -118,6 +118,12 @@ class NoteScreenTest {
         rule.onNodeWithText("The text has no speaker labels").assertIsDisplayed()
     }
 
+    @Test fun aNoteThatStoppedTheAppSaysHowOften() {
+        fake.setNotes(testNote("n1", "Broken", NoteStatus.FAILED, text = "", error = "The transcription stopped the app 2 times.", errorReason = FailureReason.TRANSCRIPTION_CRASHED, errorCount = 2))
+        show("n1")
+        rule.onNodeWithText("The transcription stopped the app 2 times. Retry it, or delete the note.").assertIsDisplayed()
+    }
+
     @Test fun statesWithoutTextExplainThemselves() {
         fake.setNotes(
             testNote("done", "Silent", NoteStatus.DONE, text = ""),

@@ -208,7 +208,7 @@ internal class NotePipeline(
             when {
                 !earlierProcess -> dao.requeue(note.id)
                 note.attempts >= MAX_CUT_OFF_ATTEMPTS ->
-                    dao.setStatus(note.id, NoteStatus.FAILED.id, "The transcription stopped the app ${note.attempts} times. Retry it, or delete the note.")
+                    dao.setStatus(note.id, NoteStatus.FAILED.id, Failures.crashed(note.attempts))
                 else -> dao.setStatus(note.id, NoteStatus.PENDING.id, null)
             }
         }

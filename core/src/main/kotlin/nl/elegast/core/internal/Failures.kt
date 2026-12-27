@@ -39,10 +39,22 @@ internal object Failures {
     /** The text of a note's error column: the code, then the raw text. */
     fun store(reason: FailureReason, raw: String): String = "${reason.name}$SEPARATOR$raw"
 
-    /** The reason inside [stored], [FailureReason.UNKNOWN] when it has none (an older build), null when there is no error. */
+    /** The error of a transcription that stopped the app [count] times. The screen counts with [countOfStored]. */
+    fun crashed(count: Int): String = store(FailureReason.TRANSCRIPTION_CRASHED, "$CRASHED_TEXT $count times. Retry it, or delete the note.")
+
+    /**
+     * The reason inside [stored], null when there is no error. A text saved before the codes is told by its start; any
+     * other one without a code is [FailureReason.UNKNOWN].
+     */
     fun reasonOfStored(stored: String?): FailureReason? {
         if (stored == null) return null
-        return coded(stored)?.first ?: FailureReason.UNKNOWN
+        return coded(stored)?.first ?: LEGACY.firstOrNull { stored.startsWith(it.first) }?.second ?: FailureReason.UNKNOWN
+    }
+
+    /** How many times the transcription stopped the app, for a [FailureReason.TRANSCRIPTION_CRASHED] error, else 0. */
+    fun countOfStored(stored: String?): Int {
+        if (stored == null || reasonOfStored(stored) != FailureReason.TRANSCRIPTION_CRASHED) return 0
+        return COUNT.find(stored)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
     /** The raw text inside [stored] without its code. */
@@ -56,4 +68,12 @@ internal object Failures {
     }
 
     private const val SEPARATOR = ": "
+
+    /** The raw text of a meeting saved without speaker labels. The note pipeline writes the same words. */
+    private const val NO_LABELS_TEXT = "The text has no speaker labels"
+    private const val CRASHED_TEXT = "The transcription stopped the app"
+    private val COUNT = Regex("$CRASHED_TEXT (\\d+) times")
+
+    /** Texts saved without a code before the codes existed, and the code each one gets. */
+    private val LEGACY = listOf(NO_LABELS_TEXT to FailureReason.NO_SPEAKER_LABELS, CRASHED_TEXT to FailureReason.TRANSCRIPTION_CRASHED)
 }

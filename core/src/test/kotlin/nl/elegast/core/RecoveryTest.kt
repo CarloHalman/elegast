@@ -48,6 +48,19 @@ class RecoveryTest {
     }
 
     @Test
+    fun aTranscriptionThatStoppedTheAppTwiceFailsWithItsCodeAndCount() = runBlocking {
+        f.row("n1", NoteStatus.TRANSCRIBING, pcm = f.pcm("n1"))
+        f.dao.notes["n1"] = f.dao.note("n1").copy(attempts = 2)
+
+        f.pipeline.recover(activeId = null)
+
+        assertEquals("failed", f.status("n1"))
+        val error = f.dao.note("n1").error
+        assertEquals(FailureReason.TRANSCRIPTION_CRASHED, nl.elegast.core.internal.Failures.reasonOfStored(error))
+        assertEquals(2, nl.elegast.core.internal.Failures.countOfStored(error))
+    }
+
+    @Test
     fun theStartClearsDecodedAudioAndTheLastSharedFile() = runBlocking {
         File(f.cache, "decoded-n1.pcm").writeBytes(ByteArray(100))
         File(f.cache, "share").mkdirs()

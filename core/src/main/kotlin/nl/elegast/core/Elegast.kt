@@ -349,6 +349,8 @@ data class NoteSummary(
     val audioPath: String? = null,
     /** Why the note failed or lacks speaker labels: null when [error] is null, [FailureReason.UNKNOWN] for an error saved without a code. */
     val errorReason: FailureReason? = null,
+    /** The number the text of [errorReason] names, such as how many times the transcription stopped the app. 0 for none. */
+    val errorCount: Int = 0,
 )
 
 /**
@@ -407,6 +409,8 @@ data class NotePart(
     val audioPath: String?,
     /** Why the part failed, see [NoteSummary.errorReason]. */
     val errorReason: FailureReason? = null,
+    /** See [NoteSummary.errorCount]. */
+    val errorCount: Int = 0,
 )
 
 /** One recording of a note in [Note.audioTrack]: its kept audio file, or null when it has none, and its length. */
@@ -502,6 +506,9 @@ enum class FailureReason {
 
     /** The note was read, but its text has no speaker labels. */
     NO_SPEAKER_LABELS,
+
+    /** The transcription stopped the app several times, see [NoteSummary.errorCount]. */
+    TRANSCRIPTION_CRASHED,
 
     /** A database write failed. */
     SAVE_FAILED,

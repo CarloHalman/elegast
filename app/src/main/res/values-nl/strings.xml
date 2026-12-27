@@ -186,6 +186,10 @@
     <string name="fail_recording_not_started">De opname kon niet starten</string>
     <string name="fail_audio_missing">De audio van deze notitie is weg</string>
     <string name="fail_no_labels">De tekst heeft geen sprekerlabels</string>
+    <plurals name="fail_transcription_crashed">
+        <item quantity="one">Het uitschrijven heeft de app %1$d keer gestopt. Probeer het opnieuw of verwijder de notitie.</item>
+        <item quantity="other">Het uitschrijven heeft de app %1$d keer gestopt. Probeer het opnieuw of verwijder de notitie.</item>
+    </plurals>
     <string name="fail_save">Opslaan lukte niet</string>
     <string name="fail_tag_needs_label">Een tag heeft een naam nodig</string>
     <string name="fail_tag_gone">De tag bestaat niet meer</string>

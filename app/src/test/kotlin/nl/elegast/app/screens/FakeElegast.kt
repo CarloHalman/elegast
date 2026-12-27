@@ -446,8 +446,9 @@ fun testNote(
     audioRemoved: Boolean = false,
     audioPath: String? = null,
     errorReason: FailureReason? = error?.let { FailureReason.UNKNOWN },
+    errorCount: Int = 0,
 ): Note = Note(
-    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath, errorReason),
+    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath, errorReason, errorCount),
     if (text.isEmpty()) emptyList() else listOf(Segment(0, 0, durationMs, null, text)),
 )
 
