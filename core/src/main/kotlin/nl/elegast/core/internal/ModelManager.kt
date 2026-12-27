@@ -284,15 +284,14 @@ internal class ModelManager(
 
     /** Unpacks a model archive (tar.bz2) next to the model [id] and then puts it in place of the old one. */
     private suspend fun unpack(id: String, archive: InputStream, archiveBytes: Long, report: (ModelState) -> Unit) = withContext(Dispatchers.IO) {
-        val counting = CountingInputStream(archive.buffered(1 shl 16))
         val staging = File(root, "unpacking")
         staging.deleteRecursively()
         staging.mkdirs()
         report(ModelState.Unpacking(0, archiveBytes))
         val throttle = Throttle()
         try {
-            ModelArchive.extract(counting, staging, freeBytes, limits, names = specOf(id).files) {
-                throttle { report(ModelState.Unpacking(counting.count, archiveBytes)) }
+            ModelArchive.extract(archive.buffered(1 shl 16), staging, freeBytes, limits, names = specOf(id).files) { read ->
+                throttle { report(ModelState.Unpacking(read, archiveBytes)) }
             }
             ModelArchive.install(staging, dirOf(id))
         } finally {
@@ -300,13 +299,25 @@ internal class ModelManager(
         }
     }
 
-    private class CountingInputStream(input: InputStream) : FilterInputStream(input) {
-        var count = 0L
-            private set
+}
 
-        override fun read(): Int = super.read().also { if (it >= 0) count++ }
+/** Counts the bytes read from [input] and tells [onStep] the total about every [step] bytes. */
+private class CountingInputStream(input: InputStream, private val step: Long, private val onStep: (Long) -> Unit) : FilterInputStream(input) {
+    private var count = 0L
+    private var next = step
 
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
+    override fun read(): Int = super.read().also { if (it >= 0) add(1) }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) add(it.toLong()) }
+
+    override fun skip(n: Long): Long = super.skip(n).also { if (it > 0) add(it) }
+
+    private fun add(n: Long) {
+        count += n
+        if (count >= next) {
+            next = count + step
+            onStep(count)
+        }
     }
 }
 
@@ -350,7 +361,9 @@ internal object ModelArchive {
 
     /**
      * Writes the files the recogniser needs from a tar.bz2 archive into [staging], under their own name only, so no
-     * entry can write outside it. [freeBytes] is the free space on the storage.
+     * entry can write outside it. [freeBytes] is the free space on the storage. [onProgress] gets the bytes of the archive
+     * read so far, about every 64 KB, also while entries that are not kept are passed over: an archive can hold large
+     * files the model does not need before the ones it does.
      */
     suspend fun extract(
         archive: InputStream,
@@ -358,11 +371,11 @@ internal object ModelArchive {
         freeBytes: () -> Long,
         limits: UnpackLimits = UnpackLimits(),
         names: Set<String> = ModelFiles.REQUIRED_NAMES,
-        onProgress: () -> Unit = {},
+        onProgress: (archiveBytesRead: Long) -> Unit = {},
     ) {
         val context = currentCoroutineContext()
         var total = 0L
-        TarArchiveInputStream(BZip2CompressorInputStream(archive, true)).use { tar ->
+        TarArchiveInputStream(BZip2CompressorInputStream(CountingInputStream(archive, PROGRESS_STEP, onProgress), true)).use { tar ->
             while (true) {
                 context.ensureActive()
                 val entry = tar.nextEntry ?: break
@@ -383,7 +396,6 @@ internal object ModelArchive {
                         // The size an entry claims is not trusted, and a recording may be writing as well: check as it goes.
                         if (freeBytes() - n < limits.reserveBytes) throw FailureException(FailureReason.NO_SPACE, NO_SPACE)
                         out.write(buffer, 0, n)
-                        onProgress()
                     }
                 }
                 total += written
@@ -421,6 +433,7 @@ internal object ModelArchive {
 
     private fun oldDir(target: File) = File(target.path + ".old")
 
+    private const val PROGRESS_STEP = 64L shl 10
     private const val TOO_LARGE = "The archive unpacks to more than a model can be"
     private const val NO_SPACE = "There is not enough free space to unpack the model"
 }

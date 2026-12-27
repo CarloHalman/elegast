@@ -72,6 +72,26 @@ class ModelUnpackTest {
     }
 
     @Test
+    fun progressCountsTheArchiveAlsoWhileSkippingFilesItDoesNotKeep() {
+        // A large file the model does not use comes first, as the full size weights do in a Whisper archive.
+        val unused = ByteArray(1 shl 20).also { java.util.Random(7).nextBytes(it) }
+        val bytes = archive(mapOf("parakeet/encoder.fp32.onnx" to unused) + model)
+        val staging = File(tmp.root, "staging").apply { mkdirs() }
+        val beforeFirstFile = ArrayList<Long>()
+        var last = 0L
+
+        runBlocking {
+            ModelArchive.extract(ByteArrayInputStream(bytes), staging, plenty) { read ->
+                if (staging.list()!!.isEmpty()) beforeFirstFile += read
+                last = read
+            }
+        }
+
+        assertTrue(beforeFirstFile.toString(), beforeFirstFile.size > 4 && beforeFirstFile.last() > unused.size / 2)
+        assertTrue("$last of ${bytes.size}", last > bytes.size * 9L / 10)
+    }
+
+    @Test
     fun anArchiveWithoutTheModelFilesIsRefused() {
         assertThrows(IOException::class.java) { extract(model - "parakeet/tokens.txt") }
     }

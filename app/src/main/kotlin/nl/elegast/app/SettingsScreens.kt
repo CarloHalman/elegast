@@ -41,6 +41,7 @@ import nl.elegast.app.ui.SettingRow
 import nl.elegast.app.ui.SwitchRow
 import nl.elegast.app.ui.TopBar
 import nl.elegast.core.Elegast
+import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
 import androidx.compose.ui.res.stringResource
@@ -63,6 +64,7 @@ fun SettingsHome(
 ) {
     val settings by elegast.settings.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
+    val models by elegast.modelList.collectAsStateWithLifecycle()
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     SettingsPage(stringResource(R.string.settings_title), onBack) {
@@ -77,7 +79,7 @@ fun SettingsHome(
                 NavRow(stringResource(R.string.settings_tags), pluralStringResource(R.plurals.tag_count, tags.size, tags.size), onTags)
                 NavRow(stringResource(R.string.settings_audio_storage), AudioLimits.summary(context, settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
                 SwitchRow(stringResource(R.string.settings_live_words), settings.liveWords, elegast::setLiveWords, subtitle = stringResource(R.string.settings_live_words_sub))
-                NavRow(stringResource(R.string.models_title), modelSummary(model), onModel, last = true)
+                NavRow(stringResource(R.string.models_title), modelSummary(shownModelState(model, models)), onModel, last = true)
             }
         }
         Column {
@@ -131,6 +133,10 @@ fun versionLine(context: Context): String {
         ?: return context.getString(R.string.settings_version_unknown)
     return context.getString(R.string.settings_version, info.versionName, info.longVersionCode.toInt())
 }
+
+/** The state the models row shows: the active model's, or a download that runs while the active model is not on the phone. */
+internal fun shownModelState(active: ModelState, models: List<ModelInfo>): ModelState =
+    if (active is ModelState.Missing || active is ModelState.Failed) models.firstOrNull { it.state.isBusy }?.state ?: active else active
 
 @Composable
 private fun modelSummary(state: ModelState): String = when (state) {

@@ -81,6 +81,23 @@ class SettingsHomeTest {
         rule.onNodeWithText("Ready, 640 MB").assertIsDisplayed()
     }
 
+    @Test fun theModelsRowShowsADownloadWhileTheActiveModelIsNotOnThePhone() {
+        fake.setModel(ModelState.Missing)
+        fake.setModels(
+            ModelInfo("p", "Parakeet", listOf("en"), 1, ModelState.Missing, active = true),
+            ModelInfo("w", "Whisper", listOf("en"), 1, ModelState.Downloading(1, 2), active = false),
+        )
+        show()
+        rule.onNodeWithText("Downloading").assertIsDisplayed()
+        rule.onAllNodesWithText("Not on this phone").assertCountEquals(0)
+        fake.setModels(
+            ModelInfo("p", "Parakeet", listOf("en"), 1, ModelState.Missing, active = true),
+            ModelInfo("w", "Whisper", listOf("en"), 1, ModelState.Unpacking(1, 2), active = false),
+        )
+        rule.waitForIdle()
+        rule.onNodeWithText("Unpacking").assertIsDisplayed()
+    }
+
     @Test fun summariesFollowTheCore() {
         fake.setSettings(Settings(maxAudioBytes = null, maxAudioAgeMonths = 1))
         fake.setTags(testTag("a", "home"))
