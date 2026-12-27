@@ -30,7 +30,7 @@ import androidx.compose.ui.res.stringResource
  * finds the language itself leaves the row disabled and says so. A change counts from the next note.
  */
 @Composable
-fun LanguageRow(elegast: Elegast) {
+fun LanguageRow(elegast: Elegast, last: Boolean = false) {
     val settings by elegast.settings.collectAsStateWithLifecycle()
     val models by elegast.modelList.collectAsStateWithLifecycle()
     val active = models.firstOrNull { it.active }
@@ -46,6 +46,7 @@ fun LanguageRow(elegast: Elegast) {
             Modifier.alpha(if (used) 1f else 0.6f),
             subtitle = if (used) stringResource(R.string.settings_language_sub, value) else stringResource(R.string.settings_language_unused, active?.name.orEmpty()),
             onClick = if (used) ({ open = true }) else null,
+            last = last,
         ) {
             Icon(Icons.ChevronRight, null, tint = LocalPalette.current.muted, modifier = Modifier.size(20.dp))
         }

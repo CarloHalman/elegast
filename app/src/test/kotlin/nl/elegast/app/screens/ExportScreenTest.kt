@@ -171,25 +171,24 @@ class ExportScreenTest {
     }
 
     @Test fun aMassExportFollowsTheFilters() {
-        fake.setTags(testTag("a", "home"))
         fake.setNotes(
-            testNote("n1", "First note", tags = listOf("home")),
+            testNote("n1", "First note", mode = NoteMode.MEETING, language = "nl"),
             testNote("n2", "Second note", mode = NoteMode.NOTE),
-            testNote("n3", "Third note", mode = NoteMode.NOTE, tags = listOf("home")),
+            testNote("n3", "Third note", mode = NoteMode.NOTE, language = "nl"),
         )
         show(null)
         rule.onNodeWithText("3 notes match").assertIsDisplayed()
         rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("2 notes match").assertIsDisplayed()
-        rule.onNodeWithText("home").performClick()
+        rule.onNodeWithText("Dutch").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("1 note matches").assertIsDisplayed()
         rule.onAllNodesWithText("Export this note").assertCountEquals(0)
         rule.onNodeWithText("Export 1 note").performClick()
         rule.waitForIdle()
         val (selection, _) = fake.exportCalls.single()
-        assertEquals(ExportSelection.Matching(NoteFilter(modes = setOf(NoteMode.NOTE), tagIds = setOf("a"))), selection)
+        assertEquals(ExportSelection.Matching(NoteFilter(modes = setOf(NoteMode.NOTE), languages = setOf("nl"))), selection)
     }
 
     @Test fun modeAndLanguageChipsToggleEachOnItsOwnAndHaveNoAllChip() {
@@ -203,10 +202,10 @@ class ExportScreenTest {
         rule.onNodeWithText("3 notes match").assertIsDisplayed()
         rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("1 note matches").assertIsDisplayed()
+        rule.onNodeWithText("2 notes match").assertIsDisplayed()
         rule.onNodeWithText("Meeting").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("2 notes match").assertIsDisplayed()
+        rule.onNodeWithText("3 notes match").assertIsDisplayed()
         rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("1 note matches").assertIsDisplayed()

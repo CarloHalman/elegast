@@ -57,11 +57,11 @@ class TranscribeSpeechTest {
     }
 
     @Test
-    fun aSpokenTagGetsTheModelBetweenTwoPiecesOfANote() = runBlocking {
+    fun aLivePreviewGetsTheModelBetweenTwoPiecesOfANote() = runBlocking {
         val model = Mutex()
         val order = mutableListOf<String>()
         val firstPieceRead = CompletableDeferred<Unit>()
-        val tagWaits = CompletableDeferred<Unit>()
+        val previewWaits = CompletableDeferred<Unit>()
 
         val note = launch {
             var n = 0
@@ -71,7 +71,7 @@ class TranscribeSpeechTest {
                     order += "note $n"
                     if (n == 1) {
                         firstPieceRead.complete(Unit)
-                        tagWaits.await()
+                        previewWaits.await()
                     }
                     word(speech, "w$n")
                 }
@@ -79,11 +79,11 @@ class TranscribeSpeechTest {
         }
         firstPieceRead.await()
         // Runs until it waits for the model, so it is in line before the note asks for its next piece.
-        val tag = launch(start = CoroutineStart.UNDISPATCHED) { model.withLock { order += "tag" } }
-        tagWaits.complete(Unit)
+        val preview = launch(start = CoroutineStart.UNDISPATCHED) { model.withLock { order += "preview" } }
+        previewWaits.complete(Unit)
         note.join()
-        tag.join()
+        preview.join()
 
-        assertEquals(listOf("note 1", "tag", "note 2"), order)
+        assertEquals(listOf("note 1", "preview", "note 2"), order)
     }
 }

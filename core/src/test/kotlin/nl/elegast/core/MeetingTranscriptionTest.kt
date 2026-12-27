@@ -158,16 +158,14 @@ class MeetingTranscriptionTest {
     }
 
     @Test
-    fun aQuickNoteAndANoteNeverAskForSpeakers() = runBlocking {
+    fun aNoteNeverAsksForSpeakers() = runBlocking {
         val fake = FakeDiarizer(twoSpeakers)
-        f.row("q1", NoteStatus.PENDING, pcm = f.pcm("q1"))
-        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1")).also { f.dao.notes["n1"] = it.copy(mode = NoteMode.NOTE.id) }
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
 
-        run(f.dao.note("q1"), fake)
         run(f.dao.note("n1"), fake)
 
         assertEquals(0, fake.calls)
-        assertEquals(listOf<String?>(null), f.dao.getSegments("q1").map { it.speaker })
+        assertEquals(listOf<String?>(null), f.dao.getSegments("n1").map { it.speaker })
         assertNull(f.dao.note("n1").error)
     }
 

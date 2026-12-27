@@ -37,8 +37,8 @@ class NoteLimitsTest {
 
     private fun size(id: String): Long = runBlocking { NoteSize.of(f.dao.storedNotes().single { it.id == id }) }
 
-    private fun cleanup(maxBytes: Long?, maxAgeMonths: Int?, activeId: String? = null, keep: Set<String> = emptySet()): List<String> =
-        runBlocking { f.pipeline.cleanupNotes(maxBytes, maxAgeMonths, activeId, keep) }
+    private fun cleanup(maxBytes: Long?, maxAgeMonths: Int?, activeId: String? = null): List<String> =
+        runBlocking { f.pipeline.cleanupNotes(maxBytes, maxAgeMonths, activeId) }
 
     @Test
     fun withoutLimitsNothingIsDeleted() {
@@ -99,16 +99,15 @@ class NoteLimitsTest {
     }
 
     @Test
-    fun theNoteInItsTagStepStaysAndStillCounts() {
+    fun aNoteThatIsKeptStaysAndStillCounts() {
         done("old", 300)
-        done("tagging", 200)
+        done("kept", 200)
         done("new", 10)
 
-        // The note in the tag step is older than the limit too, but stays.
-        assertEquals(listOf("old"), cleanup(null, 6, keep = setOf("tagging")))
-        // Its size still counts: with room for one note, the newer note goes in its place.
-        assertEquals(listOf("new"), cleanup(size("new"), null, keep = setOf("tagging")))
-        assertEquals(setOf("tagging"), ids())
+        // The kept note is older than the limit too, but stays.
+        assertEquals(listOf("old"), runBlocking { f.pipeline.notesOverLimits(null, 6, keep = setOf("kept")) })
+        // Its size still counts: with room for one note, the newer notes go in its place.
+        assertEquals(listOf("old", "new"), runBlocking { f.pipeline.notesOverLimits(size("new"), null, keep = setOf("kept")) })
     }
 
     @Test
@@ -215,9 +214,8 @@ class NoteLimitsTest {
         done("n1", 10, text = "café")
         f.dao.notes["n1"] = f.dao.note("n1").copy(title = "café")
         part("p1", "n1", NoteStatus.DONE)
-        f.dao.tagCounts["n1"] = 2
 
-        assertEquals(5L + 5L + 2 * NoteSize.ROW_BYTES + NoteSize.PARAGRAPH_BYTES + 2 * NoteSize.TAG_BYTES, size("n1"))
+        assertEquals(5L + 5L + 2 * NoteSize.ROW_BYTES + NoteSize.PARAGRAPH_BYTES, size("n1"))
         // A part is no note of its own: it counts with its note.
         assertEquals(listOf("n1"), runBlocking { f.dao.storedNotes().map { it.id } })
     }

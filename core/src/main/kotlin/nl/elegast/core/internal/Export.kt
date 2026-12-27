@@ -36,7 +36,7 @@ internal object Export {
         return joined.take(SLUG_MAX_CHARS).trim('-').ifEmpty { "note" }
     }
 
-    /** For example `2026-12-25_1407_quick_first-words.md`, in the time zone the note was made in. */
+    /** For example `2026-12-25_1407_note_first-words.md`, in the time zone the note was made in. */
     fun fileName(note: Note): String {
         val summary = note.summary
         return "${local(summary.createdAtMillis, summary.utcOffsetSeconds).format(fileDate)}_${summary.mode.id}_${slug(summary.title)}.md"
@@ -107,7 +107,6 @@ internal object Export {
         audioFile?.let { out.append("audio: ").append(yamlScalar(it)).append('\n') }
         if (addedAudio.isNotEmpty()) yamlList(out, "audio_added", addedAudio)
         yamlList(out, "speakers", speakers)
-        yamlList(out, "tags", summary.tags)
         out.append("---\n")
         out.append('\n')
         untranscribedLine(summary.status)?.let { out.append(it).append("\n\n") }
@@ -192,7 +191,6 @@ internal object Export {
             out.append(",\"duration_seconds\":").append(seconds(note.totalDurationMs))
             out.append(",\"title\":").append(jsonString(s.title))
             out.append(",\"speakers\":[").append(note.segments.mapNotNull { it.speaker }.distinct().joinToString(",") { jsonString(it) }).append(']')
-            out.append(",\"tags\":[").append(s.tags.joinToString(",") { jsonString(it) }).append(']')
             out.append(",\"segments\":[").append(note.segments.joinToString(",") { segmentJson(it) }).append("]}")
         }
         out.append(if (notes.isEmpty()) "]\n}\n" else "\n  ]\n}\n")

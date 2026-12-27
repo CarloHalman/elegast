@@ -11,6 +11,7 @@ import nl.elegast.core.internal.ElegastDb_AutoMigration_2_3_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_3_4_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_4_5_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_5_6_Impl
+import nl.elegast.core.internal.ElegastDb_AutoMigration_6_7_Impl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -107,6 +108,7 @@ class MigrationTest {
 
     @Test
     fun theSchemaFilesHoldTheTables() {
+        assertEquals(2, createStatements(7).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(6).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(5).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(4).count { it.startsWith("CREATE TABLE") })
@@ -256,28 +258,38 @@ class MigrationTest {
     }
 
     @Test
-    fun deletingATagKeepsItsNotesAndTheirText() {
-        val db = open()
+    fun migratingVersionSixDropsTheTagsAndKeepsTheNotes() {
+        val migrated = open()
+        val fresh = open()
         try {
-            createStatements(4).forEach { db.exec(it) }
-            db.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0, 0)")
-            db.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 1, 'Hello')")
-            db.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
-            db.exec("INSERT INTO tags VALUES ('t2', 'Home', '')")
-            db.exec("INSERT INTO tag_aliases VALUES ('work', 'Work', 't1')")
-            db.exec("INSERT INTO tag_aliases VALUES ('home', 'Home', 't2')")
-            db.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
-            db.exec("INSERT INTO note_tags VALUES ('n1', 't2')")
+            createStatements(6).forEach { migrated.exec(it) }
+            migrated.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0, 0, 1, NULL)")
+            migrated.exec("INSERT INTO notes VALUES ('n2', 2, 0, 5000, 'meeting', 'en', 'Hi', NULL, '/n2.pcm', 'pending', NULL, 0, 0, 0, NULL)")
+            migrated.exec("INSERT INTO notes VALUES ('p1', 3, 0, 1000, 'quick', NULL, '', '/p1.ogg', NULL, 'done', NULL, 0, 0, 0, 'n1')")
+            migrated.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 1, 'Hello')")
+            migrated.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
+            migrated.exec("INSERT INTO tag_aliases VALUES ('work', 'Work', 't1')")
+            migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
 
-            // The query of TagDao.deleteTag.
-            db.exec("DELETE FROM tags WHERE id = 't1'")
+            ElegastDb_AutoMigration_6_7_Impl().migrate(migrated.asRoomConnection())
 
-            assertEquals(listOf(listOf<Any?>("n1", "Hello")), db.rows("SELECT id, title FROM notes"))
-            assertEquals(listOf(listOf<Any?>("Hello")), db.rows("SELECT text FROM segments"))
-            assertEquals(listOf(listOf<Any?>("n1", "t2")), db.rows("SELECT * FROM note_tags"))
-            assertEquals(listOf(listOf<Any?>("home")), db.rows("SELECT alias_fold FROM tag_aliases"))
+            createStatements(7).forEach { fresh.exec(it) }
+            assertEquals(fresh.tableNames(), migrated.tableNames())
+            for (table in fresh.tableNames()) assertEquals(table, fresh.describe(table), migrated.describe(table))
+
+            // Every note, its text and its audio stay; a quick note becomes a note.
+            assertEquals(
+                listOf(
+                    listOf<Any?>("n1", "note", "/a.ogg", null, "1", null),
+                    listOf<Any?>("n2", "meeting", null, "/n2.pcm", "0", null),
+                    listOf<Any?>("p1", "note", "/p1.ogg", null, "0", "n1"),
+                ),
+                migrated.rows("SELECT id, mode, audio_path, pcm_path, text_edited, append_to FROM notes ORDER BY id"),
+            )
+            assertEquals(listOf(listOf<Any?>("n1", "Hello")), migrated.rows("SELECT note_id, text FROM segments"))
         } finally {
-            db.close()
+            migrated.close()
+            fresh.close()
         }
     }
 }

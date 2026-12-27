@@ -34,7 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
@@ -51,7 +51,6 @@ private object Route {
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
     const val APPEARANCE = "appearance"
-    const val TAGS = "tags"
     const val AUDIO = "audio"
     const val MODEL = "model"
     const val MODEL_ADD = "model-add"
@@ -59,7 +58,6 @@ private object Route {
     const val NOTE = "note:"
     /** Followed by the ids to export, split by commas. Nothing after it is a mass export. */
     const val EXPORT = "export:"
-    const val TAG = "tag:"
 }
 
 /**
@@ -74,10 +72,10 @@ class MainActivity : ComponentActivity() {
     /** Counts the record requests of the tile that came in, so the screen goes back to the record screen for each. */
     private var recordRequests by mutableIntStateOf(0)
 
-    /** Set when the quick tile asked for the note: the app closes when that note is done, so the user lands where they were. */
+    /** Set when the tile asked for the note: the app closes when that note is done, so the user lands where they were. */
     private var closeWhenDone = false
 
-    /** Whether the note of the tile has been seen running or waiting for its tags. */
+    /** Whether the note of the tile has been seen running. */
     private var sawBusy = false
 
     /** True while a screen holds text typed by hand that is not saved yet: the app is never closed under it. */
@@ -137,15 +135,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Closes the app, back to the previous screen, once the note of the tile has ended, tag step included. With a draft
+     * Closes the app, back to the previous screen, once the note of the tile has ended. With a draft
      * that is not saved yet the task only goes to the back, so the draft is still there when the app is opened again.
      */
     private fun watchTileNote() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(elegast.recordingState, elegast.tagPrompt) { state, prompt ->
-                    state != RecordingState.Idle || prompt != null
-                }.collect { busy ->
+                elegast.recordingState.map { it != RecordingState.Idle }.collect { busy ->
                     if (!closeWhenDone) return@collect
                     if (busy) sawBusy = true
                     else if (sawBusy) {
@@ -159,7 +155,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Does what the tile asked, once. False when it asked nothing. A stop leaves the tag step to the record screen. Only
+     * Does what the tile asked, once. False when it asked nothing. Only
      * the tile's own start takes the request: any other start, such as from the launcher, drops it.
      */
     private fun handleTileRequest(intent: Intent?): Boolean {
@@ -172,9 +168,9 @@ class MainActivity : ComponentActivity() {
         sawBusy = false
         val state = elegast.recordingState.value
         when (widgetTap(request.shownRecording, state)) {
-            WidgetTap.STOP -> elegast.stop(withTagStep = true)
+            WidgetTap.STOP -> elegast.stop()
             WidgetTap.SHOW_IDLE -> HomeWidgets.update(this, state)
-            WidgetTap.START -> startAsked(NoteMode.QUICK)
+            WidgetTap.START -> startAsked(NoteMode.NOTE)
         }
         return true
     }
@@ -202,7 +198,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, onDrafts: (Boolean) -> Unit) {
     val appearance by store.state.collectAsStateWithLifecycle()
-    val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val stack: SnapshotStateList<String> = rememberSaveable(
         saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
@@ -246,10 +241,6 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, 
         stack.add(Route.RECORD)
     }
 
-    // A note that waits for its tags always shows its tag step first.
-    LaunchedEffect(prompt) {
-        if (prompt != null && stack.last() != Route.RECORD) toRecord()
-    }
     // A record request, from the quick settings tile, shows the record screen.
     LaunchedEffect(recordRequests) {
         if (recordRequests > 0 && stack.last() != Route.RECORD) toRecord()
@@ -273,7 +264,6 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, 
                     elegast, appearance, store,
                     onBack = ::back,
                     onAppearance = { go(Route.APPEARANCE) },
-                    onTags = { go(Route.TAGS) },
                     onAudio = { go(Route.AUDIO) },
                     onModel = { go(Route.MODEL) },
                     onBench = if (BenchSeam.ENABLED) ({ go(Route.BENCH) }) else null,
@@ -286,8 +276,6 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, 
                     onMessage = { message = it },
                 )
                 route == Route.APPEARANCE -> AppearanceScreen(appearance, store, ::back)
-                route == Route.TAGS -> TagsScreen(elegast, ::back, onOpen = { go(Route.TAG + it) })
-                route.startsWith(Route.TAG) -> TagPage(elegast, route.removePrefix(Route.TAG), ::back)
                 route == Route.AUDIO -> AudioStorageScreen(elegast, ::back)
                 route == Route.MODEL -> ModelScreen(elegast, ::back, onAdd = { go(Route.MODEL_ADD) })
                 route == Route.MODEL_ADD -> ModelAddScreen(elegast, ::back)

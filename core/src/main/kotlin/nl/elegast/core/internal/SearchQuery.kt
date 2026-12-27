@@ -18,7 +18,7 @@ internal object SearchQuery {
     fun matchTerms(query: String): List<String> =
         Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*").findAll(query).map { "\"${it.value}*\"" }.toList()
 
-    /** The SQL for the note list: newest first, narrowed by the words, the date range, the mode, the tags and the language. */
+    /** The SQL for the note list: newest first, narrowed by the words, the date range, the mode and the language. */
     fun notes(query: String, filter: NoteFilter): BuiltQuery {
         // A recording added to a note is no note of its own: its words are in the segments of that note.
         val where = arrayListOf("append_to IS NULL")
@@ -39,10 +39,6 @@ internal object SearchQuery {
         if (filter.modes.isNotEmpty()) {
             where.add("mode IN (${filter.modes.joinToString(",") { "?" }})")
             args.addAll(filter.modes.map { it.id })
-        }
-        if (filter.tagIds.isNotEmpty()) {
-            where.add("id IN (SELECT note_id FROM note_tags WHERE tag_id IN (${filter.tagIds.joinToString(",") { "?" }}))")
-            args.addAll(filter.tagIds)
         }
         if (filter.languages.isNotEmpty()) {
             where.add("language IN (${filter.languages.joinToString(",") { "?" }})")

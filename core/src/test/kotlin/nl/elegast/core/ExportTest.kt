@@ -21,15 +21,14 @@ class ExportTest {
         ),
         durationMs: Long = 63_400,
         offset: Int = 3600,
-        tags: List<String> = emptyList(),
     ) = Note(
-        NoteSummary(id, title, created, offset, durationMs, NoteMode.QUICK, language, status, error, tags = tags),
+        NoteSummary(id, title, created, offset, durationMs, NoteMode.NOTE, language, status, error),
         segments,
     )
 
     @Test
     fun fileNameHasLocalTimeModeAndFirstWords() {
-        assertEquals("2026-12-25_1407_quick_first-words-of-the-note.md", Export.fileName(note()))
+        assertEquals("2026-12-25_1407_note_first-words-of-the-note.md", Export.fileName(note()))
     }
 
     @Test
@@ -52,7 +51,7 @@ class ExportTest {
     fun sameNamesGetANumber() {
         val names = Export.fileNames(listOf(note(), note(), note()))
         assertEquals(3, names.toSet().size)
-        assertEquals("2026-12-25_1407_quick_first-words-of-the-note-2.md", names[1])
+        assertEquals("2026-12-25_1407_note_first-words-of-the-note-2.md", names[1])
     }
 
     @Test
@@ -68,12 +67,11 @@ class ExportTest {
             ---
             id: 3f2a9c1e-0000-4000-8000-000000000001
             created: "2026-12-25T14:07:33+01:00"
-            mode: quick
+            mode: note
             status: done
             language: en
             duration_seconds: 63.4
             speakers: []
-            tags: []
             ---
 
             ##### 00:12
@@ -158,7 +156,7 @@ class ExportTest {
     }
 
     @Test
-    fun yamlQuotesTagsThatWouldReadAsADateANumberOrYesNo() {
+    fun yamlQuotesValuesThatWouldReadAsADateANumberOrYesNo() {
         assertEquals("\"2026-12-25\"", Export.yamlScalar("2026-12-25"))
         assertEquals("\"0x1f\"", Export.yamlScalar("0x1f"))
         assertEquals("\"0b101\"", Export.yamlScalar("0b101"))
@@ -197,16 +195,9 @@ class ExportTest {
     }
 
     @Test
-    fun tagsAreListedByMainLabelInTheFrontMatter() {
-        val text = Export.markdown(note(tags = listOf("ideas", "Caf\u00e9 notes", "2026")))
-        assertTrue(text.contains("speakers: []\ntags:\n  - ideas\n  - \"Caf\u00e9 notes\"\n  - \"2026\"\n---\n"))
-    }
-
-    @Test
-    fun tagsAreInTheJson() {
-        val json = Export.json(listOf(note(tags = listOf("ideas", "work")), note()), listOf("a.md", "b.md"), created)
-        assertTrue(json.contains("\"tags\":[\"ideas\",\"work\"],\"segments\""))
-        assertTrue(json.contains("\"tags\":[],\"segments\""))
+    fun speakersAreListedInTheFrontMatter() {
+        val text = Export.markdown(note(segments = listOf(Segment(0, 0, 500, "Anna", "Hi."), Segment(1, 600, 900, "2026", "Hello."))))
+        assertTrue(text.contains("speakers:\n  - Anna\n  - \"2026\"\n---\n"))
     }
 
     @Test

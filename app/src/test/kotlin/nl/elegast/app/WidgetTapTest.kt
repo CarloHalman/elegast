@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetTapTest {
-    private val recording = RecordingState.Recording("n1", 0, NoteMode.QUICK)
+    private val recording = RecordingState.Recording("n1", 0, NoteMode.NOTE)
 
     @Test
     fun aTapWhileTheNoteStillStartsStopsIt() {

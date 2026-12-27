@@ -33,6 +33,9 @@ object Icons {
             .build()
 
     val Mic by lazy { line("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3") }
+    val Users by lazy {
+        line("users", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75")
+    }
     val Stop by lazy { solid("stop", "M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z") }
     val Library by lazy { line("library", "m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16") }
     val Sliders by lazy {

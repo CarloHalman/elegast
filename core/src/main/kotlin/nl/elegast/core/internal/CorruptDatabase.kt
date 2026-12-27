@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * What happens to a database file that SQLite finds damaged. The default of Android deletes it, and with it every
- * text, tag and edit. Here the file is moved aside under a new name and a new empty database is made in its place, so
+ * text and edit. Here the file is moved aside under a new name and a new empty database is made in its place, so
  * the damaged one can still be read out later. The audio files stay, and the recovery at start makes notes of them.
  */
 internal object CorruptDatabase {

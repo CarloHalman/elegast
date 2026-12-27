@@ -6,10 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.flow.map
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,11 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,9 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
@@ -52,7 +43,6 @@ import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
-import nl.elegast.app.ui.touchTarget
 import nl.elegast.app.ui.clock
 import nl.elegast.core.Elegast
 import nl.elegast.core.Note
@@ -62,7 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * One note: its facts, its tags and its paragraphs. Each paragraph has a small header with the time above the text.
+ * One note: its facts and its paragraphs. Each paragraph has a small header with the time above the text.
  * [onDraft] tells whether text typed by hand is not saved yet, so the app never drops this screen under a draft.
  */
 @Composable
@@ -73,7 +63,6 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val answer: NoteAnswer? by remember(id) { elegast.note(id).map { NoteAnswer(it) } }.collectAsStateWithLifecycle(null)
     val note: Note? = answer?.note
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var addTags by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var drafts by rememberSaveable { mutableStateOf(emptyMap<Int, String>()) }
@@ -182,7 +171,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
             item(key = "facts") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = inset)) {
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        Modifier.fillMaxWidth().padding(bottom = m.d(10)),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -193,30 +182,6 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                         if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status)) else summary.language?.let { Meta(languageName(LocalContext.current, it)) }
                         if (summary.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
                     }
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(bottom = m.d(10)),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        summary.tags.forEach { tag ->
-                            Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(
-                            stringResource(R.string.note_add_tags),
-                            Modifier
-                                .clickable(role = Role.Button) { addTags = !addTags }
-                                .touchTarget()
-                                .clip(CircleShape)
-                                .border(BorderStroke(1.dp, p.border), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 2.dp),
-                            color = p.accentText,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (addTags) AddTags(elegast, id, onDone = { addTags = false })
-                    // The tag step of the add panel closes at once, so a save that fails shows here, where it was made.
-                    TagSaveFailureNotice(elegast, Modifier.padding(bottom = m.d(10)), hide = { it.noteId != id })
                     // The bar holds its place while the audio of a waiting note is written, so nothing jumps when it can play.
                     player?.let { NoteAudioBar(it, Modifier.padding(bottom = m.d(10))) }
                     if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(vertical = 4.dp), color = p.mark2)
@@ -258,7 +223,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                 }
             }
         }
-        addingNow?.let { AddingBar(it.startedAtMillis, onStop = { elegast.stop(withTagStep = false) }) }
+        addingNow?.let { AddingBar(it.startedAtMillis, onStop = { elegast.stop() }) }
     }
 
     if (confirmDiscard) {

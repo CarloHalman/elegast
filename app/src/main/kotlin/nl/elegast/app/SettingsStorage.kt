@@ -368,9 +368,9 @@ private fun LimitField(
     error: String?,
     keyboard: KeyboardType,
     picked: (Int) -> Boolean,
-    tag: String,
+    testTag: String,
 ) {
-    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(label, Modifier.padding(bottom = 0.dp))
         FlowRow(
             Modifier.fillMaxWidth(),

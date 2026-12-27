@@ -108,9 +108,6 @@ internal class FakeNoteDao : NoteDao {
         KeptAudio(n.id, o.createdAt, n.audioPath!!, status, segments.any { it.noteId == o.id && it.text.isNotEmpty() }, o.textEdited, o.id)
     }
 
-    /** The tags on each note, as the note_tags table would hold them. */
-    val tagCounts = HashMap<String, Int>()
-
     /** In recording order, as the rows were inserted, with the same sums as the SQL. */
     override suspend fun storedNotes(): List<StoredNoteRow> = notes.values.filter { it.appendTo == null }.map { n ->
         val parts = notes.values.filter { it.appendTo == n.id }
@@ -124,7 +121,6 @@ internal class FakeNoteDao : NoteDao {
             rowCount = 1 + parts.size,
             textBytes = n.title.toByteArray().size + paragraphs.sumOf { it.text.toByteArray().size + (it.speaker?.toByteArray()?.size ?: 0) }.toLong(),
             paragraphs = paragraphs.size,
-            tags = tagCounts[n.id] ?: 0,
         )
     }
 

@@ -14,9 +14,9 @@ class RecordingStopTest {
 
     @Test
     fun onlyAnEmptyRecordingIsDropped() = runBlocking {
-        val empty = f.pipeline.startNote("empty", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val empty = f.pipeline.startNote("empty", PipelineFixture.NOW, 0, NoteMode.NOTE)
         empty.writeBytes(ByteArray(0))
-        val short = f.pipeline.startNote("short", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val short = f.pipeline.startNote("short", PipelineFixture.NOW, 0, NoteMode.NOTE)
         short.writeBytes(ByteArray(3200))
 
         assertFalse(f.pipeline.finishRecording("empty", null))
@@ -31,7 +31,7 @@ class RecordingStopTest {
 
     @Test
     fun aShortRecordingThatBrokeOffIsKeptAsFailed() = runBlocking {
-        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.NOTE)
         pcm.writeBytes(ByteArray(3200))
 
         f.pipeline.finishRecording("n1", IllegalStateException("The microphone stopped with error -3"))

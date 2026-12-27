@@ -189,7 +189,7 @@ class LiveTranscriptTest {
     @Test
     fun aFailingPreviewDoesNotTouchTheRecordingOrTheNote() = runBlocking {
         val f = PipelineFixture(root = tmp.root)
-        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val pcm = f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.NOTE)
         val cutter = FakeCutter(mapOf(1 to (0 to 1)))
         val live = LiveTranscript(scope, { cutter }, { throw IllegalStateException("The model could not be loaded") })
         val session = live.start()

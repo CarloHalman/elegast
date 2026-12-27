@@ -52,14 +52,12 @@ import nl.elegast.app.ui.TOUCH_TARGET
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.toggled
-import nl.elegast.app.ui.TagChips
 import nl.elegast.app.ui.ChipFlow
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
-import nl.elegast.core.Tag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.alpha
@@ -274,7 +272,7 @@ private fun OneNote(note: NoteSummary?) {
             else Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold)
             val now = remember { AppClock.now() }
             Row(Modifier.alpha(if (note == null) 0f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ModeMark(note?.mode ?: NoteMode.QUICK)
+                ModeMark(note?.mode ?: NoteMode.NOTE)
                 Meta(note?.let { dayTimeLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now) } ?: " ")
                 Meta(clock(note?.durationMs ?: 0L))
             }
@@ -294,7 +292,6 @@ private fun MassScope(
 ) {
     val p = LocalPalette.current
     // Null until loaded: each row below holds its place from the first frame, so nothing is pushed down when the lists arrive.
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
     val languages by remember { elegast.languages() }.collectAsStateWithLifecycle<List<String>?>(null)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,9 +301,6 @@ private fun MassScope(
                 Text(stringResource(R.string.export_to), color = p.muted)
                 DateBox(filter.to, onDate, Modifier.weight(1f))
             }
-        }
-        ChipRow(stringResource(R.string.export_tags), if (tags?.isEmpty() == true) stringResource(R.string.filter_no_tags) else null) {
-            TagChips(tags.orEmpty(), filter.tagIds) { onChange(filter.copy(tagIds = filter.tagIds.toggled(it))) }
         }
         ChipRow(stringResource(R.string.export_mode), null) {
             NoteMode.entries.forEach { mode ->

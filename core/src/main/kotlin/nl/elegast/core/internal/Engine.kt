@@ -37,10 +37,6 @@ import nl.elegast.core.Settings
 import nl.elegast.core.ShareExport
 import nl.elegast.core.ShareProblem
 import nl.elegast.core.StartResult
-import nl.elegast.core.Tag
-import nl.elegast.core.TagClipResult
-import nl.elegast.core.TagResult
-import nl.elegast.core.TagSaveFailure
 
 /** The tag of every log line of the core. Log lines carry errors only, never note text. */
 internal const val LOG_TAG = "Elegast"
@@ -55,20 +51,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // to record, export or delete notes. The queue tries again later.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(LOG_TAG, "Background work failed", e) })
     private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db")
-        // A damaged file is moved aside, never deleted: the default of Android would take all text, tags and edits with it.
+        // A damaged file is moved aside, never deleted: the default of Android would take all text and edits with it.
         .openHelperFactory(SetAsideOpenHelperFactory)
         .addCallback(ElegastDb.WriteSettings)
         .build()
     private val dao = db.notes()
-    private val tagDao = db.tags()
-    private val tagService = TagService(RoomTagStore(db))
     private val store = SettingsStore(context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE))
     // When the active model is not on the phone, a model that is takes over after its download and when a note waits.
     private val models = ModelManager(context, scope, store.value.activeModelId, onActivated = store::setActiveModel)
     private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
-    private val tagStep = TagStep(scope, tagService::tagNote, store = File(context.filesDir, "tag-save-failures"), noteExists = { dao.getNote(it) != null })
     // The model stays loaded while a stopped preview reads its last words; once it is done and no recording is starting,
     // it is let go like after a queue run.
     private val live: LiveTranscript = LiveTranscript(
@@ -79,16 +72,15 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
     private val queue: QueueRunner = QueueRunner(
         context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels),
-        pickModel = { models.activatePresent() }, tagPrompt = { tagStep.prompt.value }, afterNotesDeleted = ::afterDelete,
+        pickModel = { models.activatePresent() }, afterNotesDeleted = ::afterDelete,
     )
-    private val recorder: Recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
+    private val recorder: Recorder = Recorder(context, recordLock, scope, pipeline, speech, live, queue)
 
     /** For the bench build, which measures the reading on the phone. */
     internal val benchSpeech: SpeechEngine get() = speech
     internal val benchNotes: NoteDao get() = dao
     internal val benchModels: ModelManager get() = models
 
-    override val tagPrompt: StateFlow<String?> = tagStep.prompt
     override val liveTranscript: StateFlow<String> = live.text
     override val liveTentative: StateFlow<String> = live.tentative
     override val inputLevel: StateFlow<Float> = recorder.level
@@ -99,8 +91,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
         .stateIn(scope, SharingStarted.Eagerly, modelInfos(models.states.value, store.value.activeModelId))
 
     override val speakerModelState: StateFlow<ModelState> = speakerModels.state
-    override val tagSaveFailure: StateFlow<TagSaveFailure?> = tagStep.failure
-    override val tagSaveFailures: StateFlow<List<TagSaveFailure>> = tagStep.failures
 
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
@@ -148,7 +138,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun start(mode: NoteMode): StartResult =
         recorder.start(mode).also { if (it == StartResult.STARTED && mode == NoteMode.MEETING) downloadSpeakerModels() }
 
-    override fun stop(withTagStep: Boolean) = recorder.stop(withTagStep)
+    override fun stop() = recorder.stop()
 
     /** Called by the service once it is in the foreground. */
     fun beginRecording() = recorder.begin()
@@ -172,25 +162,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun notes(query: String, filter: NoteFilter): Flow<List<NoteSummary>> {
         val built = SearchQuery.notes(query, filter)
-        val notes = dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray()))
-        return combine(notes, tagDao.observeNoteLabels()) { list, labels ->
-            val byNote = labels.byNote()
-            list.map { it.toSummary(byNote[it.id]) }
-        }.flowOn(Dispatchers.Default)
+        return dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).map { list -> list.map { it.toSummary() } }.flowOn(Dispatchers.Default)
     }
 
     override fun note(id: String): Flow<Note?> =
-        combine(dao.observeNote(id), dao.observeSegments(id), tagDao.observeNoteLabels(), dao.observeParts(id)) { note, segments, labels, parts ->
-            note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id], parts)
+        combine(dao.observeNote(id), dao.observeSegments(id), dao.observeParts(id)) { note, segments, parts ->
+            note?.toNote(segments, parts)
         }.flowOn(Dispatchers.Default)
 
     override fun latestNotes(alsoId: String?): Flow<List<NoteSummary>> {
         val built = SearchQuery.latest(alsoId)
-        val notes = dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray()))
-        return combine(notes, tagDao.observeNoteLabels()) { list, labels ->
-            val byNote = labels.byNote()
-            list.map { it.toSummary(byNote[it.id]) }
-        }.flowOn(Dispatchers.Default)
+        return dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).map { list -> list.map { it.toSummary() } }.flowOn(Dispatchers.Default)
     }
 
     /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
@@ -214,8 +196,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     /** What follows every delete of notes, by hand or by the note limits. */
     private suspend fun afterDelete(ids: List<String>) {
-        // The tags that failed to save for a deleted note can never be saved: the typed words go with the note.
-        tagStep.forgetDeleted(ids)
         // Only tidies the search index: the notes are already gone when it fails.
         withContext(Dispatchers.IO) {
             try {
@@ -245,12 +225,11 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).first()
             }
         }
-        val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.byNote()
         val exportAudio = pipeline.startExportAudio()
         try {
             val items = entities.map { entity ->
                 val audio = if (options.audio) exportAudio.withParts(entity) else emptyList()
-                ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio.firstOrNull(), audio.drop(1))
+                ExportItem(entity.toNote(dao.getSegments(entity.id)), audio.firstOrNull(), audio.drop(1))
             }
             return shareExporter.export(items, options).let { it.copy(errors = it.errors + exportAudio.problems.map { p -> p.text }, problems = it.problems + exportAudio.problems) }
         } finally {
@@ -259,46 +238,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
         }
     }
 
-    // Tags
-
-    override fun tags(): Flow<List<Tag>> =
-        combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing).flowOn(Dispatchers.Default)
-
-    override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
-        tagStep.finish(noteId, typed, pickedTagIds)
-    }
-
-    override fun dismissTagPrompt(noteId: String) = tagStep.close(noteId)
-
-    override fun retryTagSave() {
-        tagStep.retry()
-    }
-
-    override fun dismissTagSaveFailure() = tagStep.dismissFailure()
-
-    override fun dismissTagSaveFailure(noteId: String) = tagStep.dismissFailure(noteId)
-
-    override fun startTagClip(): StartResult = recorder.startTagClip()
-
-    override suspend fun finishTagClip(): TagClipResult = recorder.finishTagClip()
-
-    override fun cancelTagClip() = recorder.cancelTagClip()
-
-    override suspend fun createTag(label: String): TagResult = tagService.add(label)
-
-    override suspend fun renameTag(id: String, label: String): TagResult = tagService.rename(id, label)
-
-    override suspend fun setTagAbout(id: String, about: String): TagResult = tagService.setAbout(id, about)
-
-    override suspend fun addTagAlias(id: String, alias: String): TagResult = tagService.addAlias(id, alias)
-
-    override suspend fun removeTagAlias(id: String, alias: String): TagResult = tagService.removeAlias(id, alias)
-
-    override suspend fun deleteTag(id: String): TagResult = tagService.delete(id)
-
     // Recording more into a note
 
-    override fun startAppend(noteId: String): StartResult = recorder.start(NoteMode.QUICK, appendTo = noteId)
+    override fun startAppend(noteId: String): StartResult = recorder.start(NoteMode.NOTE, appendTo = noteId)
 
     // Model and settings
 
@@ -350,7 +292,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun noteBytes(): Flow<Long> = dao.observeStoredNotes().map { notes -> notes.sumOf(NoteSize::of) }.flowOn(Dispatchers.Default)
 
     override suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?): Int =
-        pipeline.notesOverLimits(maxBytes?.coerceAtLeast(0), maxAgeMonths?.coerceAtLeast(1), setOfNotNull(tagStep.prompt.value)).size
+        pipeline.notesOverLimits(maxBytes?.coerceAtLeast(0), maxAgeMonths?.coerceAtLeast(1)).size
 
     override fun setLiveWords(on: Boolean) = store.setLiveWords(on)
 

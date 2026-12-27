@@ -27,7 +27,7 @@ class RecoveryTest {
     @Test
     fun recoveryLeavesTheRecordingThatIsRunningNowAlone() = runBlocking {
         // A widget tap can start a new recording while the engine still recovers from the last process.
-        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0, NoteMode.NOTE)
         pcm.writeBytes(ByteArray(32_000))
 
         f.pipeline.recover(activeId = "active")

@@ -75,7 +75,7 @@ internal class PipelineFixture(
             createdAt = createdAt,
             utcOffsetSeconds = 0,
             durationMs = 1000,
-            mode = NoteMode.QUICK.id,
+            mode = NoteMode.NOTE.id,
             language = null,
             title = title,
             audioPath = audio?.path,

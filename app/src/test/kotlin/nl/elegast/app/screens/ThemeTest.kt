@@ -40,13 +40,11 @@ class ThemeTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
-        setDefaultRecordAction(nl.elegast.core.NoteMode.NOTE)
         store.state
         fake.setNotes(
-            testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home")),
+            testNote("n1", "Call the plumber", text = "Call the plumber about the leak"),
             testNote("n2", "Broken", NoteStatus.FAILED, text = "", error = "No model"),
         )
-        fake.setTags(testTag("a", "home", noteCount = 1), testTag("b", "work"))
         fake.setModel(ModelState.Ready(1L shl 29))
         fake.setModels(ModelInfo("m1", "Test model", listOf("en"), 1L shl 28, ModelState.Ready(1L shl 29), active = true))
     }
@@ -70,10 +68,8 @@ class ThemeTest {
     private val record: @Composable () -> Unit = { RecordScreen(fake, {}, {}) }
         private val library: @Composable () -> Unit = { LibraryScreen(fake, {}, {}, {}) }
     private val noteScreen: @Composable () -> Unit = { NoteScreen(fake, "n1", {}, {}) }
-    private val settings: @Composable () -> Unit = { SettingsHome(fake, Appearance(), store, {}, {}, {}, {}, {}, {}) }
+    private val settings: @Composable () -> Unit = { SettingsHome(fake, Appearance(), store, {}, {}, {}, {}, {}) }
     private val appearance: @Composable () -> Unit = { AppearanceScreen(Appearance(), store) {} }
-    private val tags: @Composable () -> Unit = { TagsScreen(fake, {}, {}) }
-    private val tagPage: @Composable () -> Unit = { TagPage(fake, "a") {} }
     private val audio: @Composable () -> Unit = { AudioStorageScreen(fake) {} }
     private val model: @Composable () -> Unit = { ModelScreen(fake, {}) }
     private val exportOne: @Composable () -> Unit = { ExportScreen(fake, listOf("n1"), {}, {}) }
@@ -81,8 +77,6 @@ class ThemeTest {
 
     @Test fun recordLight() = both("Note", record, true)
     @Test fun recordDark() = both("Note", record, false)
-    @Test fun tagStepLight() { fake.setPrompt("n1"); both("Add tags", record, true) }
-    @Test fun tagStepDark() { fake.setPrompt("n1"); both("Add tags", record, false) }
     @Test fun libraryLight() = both("Call the plumber", library, true)
     @Test fun libraryDark() = both("Call the plumber", library, false)
     @Test fun noteLight() = both("Call the plumber about the leak", noteScreen, true)
@@ -91,10 +85,6 @@ class ThemeTest {
     @Test fun settingsDark() = both("Export notes", settings, false)
     @Test fun appearanceLight() = both("ACCENT COLOUR", appearance, true)
     @Test fun appearanceDark() = both("ACCENT COLOUR", appearance, false)
-    @Test fun tagsLight() = both("New tag", tags, true)
-    @Test fun tagsDark() = both("New tag", tags, false)
-    @Test fun tagPageLight() = both("MAIN LABEL", tagPage, true)
-    @Test fun tagPageDark() = both("MAIN LABEL", tagPage, false)
     @Test fun audioLight() = both("Do not keep audio", audio, true)
     @Test fun audioDark() = both("Do not keep audio", audio, false)
     @Test fun modelLight() = both("Test model", model, true)
@@ -111,9 +101,8 @@ class ThemeTest {
 
     @Test @Config(qualifiers = "+night") fun aFixedLightThemeIgnoresTheNightPhone() = render(ThemeMode.LIGHT, false, "Note", record)
 
-    @Test fun everyLookSettingRendersTheRecordScreenAndTheTagStep() {
+    @Test fun everyLookSettingRendersTheRecordScreen() {
         var look by mutableStateOf(Appearance())
-        fake.setPrompt(null)
         rule.setContent { ElegastTheme(look) { RecordScreen(fake, {}, {}) } }
         fun check() {
             rule.waitForIdle()
@@ -126,7 +115,7 @@ class ThemeTest {
         look = Appearance()
         for (font in AppFont.entries) { look = look.copy(font = font); check() }
         for (density in Density.entries) { look = look.copy(density = density); check() }
-        for (wave in WaveStyle.entries) { look = look.copy(wave = wave); fake.start(nl.elegast.core.NoteMode.QUICK); rule.waitForIdle(); rule.onNodeWithText("Stop").assertIsDisplayed(); fake.stop(false) }
+        for (wave in WaveStyle.entries) { look = look.copy(wave = wave); fake.start(nl.elegast.core.NoteMode.NOTE); rule.waitForIdle(); rule.onNodeWithText("Stop").assertIsDisplayed(); fake.stop() }
         for (radius in 0..10) { look = look.copy(radius = radius); check() }
         for (size in LiveTextSize.entries) { look = look.copy(liveTextSize = size); check() }
     }

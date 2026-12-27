@@ -19,7 +19,7 @@ class NoSpeechTitleTest {
 
         assertEquals("done", f.status("n1"))
         assertEquals("", f.dao.note("n1").title)
-        assertEquals("", f.dao.note("n1").toSummary(null).title)
+        assertEquals("", f.dao.note("n1").toSummary().title)
     }
 
     @Test
@@ -27,7 +27,7 @@ class NoSpeechTitleTest {
         f.row("old", NoteStatus.DONE, title = "(no speech)")
         f.row("words", NoteStatus.DONE, title = "Buy milk today")
 
-        assertEquals("", f.dao.note("old").toSummary(null).title)
-        assertEquals("Buy milk today", f.dao.note("words").toSummary(null).title)
+        assertEquals("", f.dao.note("old").toSummary().title)
+        assertEquals("Buy milk today", f.dao.note("words").toSummary().title)
     }
 }

@@ -26,9 +26,9 @@ class LibraryFilterTest {
 
     @Test
     fun theDateRangeCountsAsOnePart() {
-        val f = LibraryFilter(tagIds = setOf("a", "b"), from = LocalDate.of(2026, 12, 1), to = LocalDate.of(2026, 12, 5), languages = setOf("nl"))
-        assertEquals(3, f.activeCount)
-        assertEquals(4, f.copy(modes = setOf(NoteMode.MEETING)).activeCount)
+        val f = LibraryFilter(from = LocalDate.of(2026, 12, 1), to = LocalDate.of(2026, 12, 5), languages = setOf("nl"))
+        assertEquals(2, f.activeCount)
+        assertEquals(3, f.copy(modes = setOf(NoteMode.MEETING)).activeCount)
     }
 
     @Test
@@ -46,9 +46,8 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun tagsAndModeGoToTheCore() {
-        val core = LibraryFilter(tagIds = setOf("x"), modes = setOf(NoteMode.MEETING)).toCore()
-        assertEquals(setOf("x"), core.tagIds)
+    fun theModeGoesToTheCore() {
+        val core = LibraryFilter(modes = setOf(NoteMode.MEETING)).toCore()
         assertEquals(setOf(NoteMode.MEETING), core.modes)
     }
 
@@ -143,7 +142,7 @@ class LibraryFilterTest {
 
     @Test
     fun aRotationKeepsEveryPartOfTheFilter() {
-        val filter = LibraryFilter(setOf("t1", "t2"), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 9), setOf(NoteMode.QUICK), setOf("nl"))
+        val filter = LibraryFilter(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 9), setOf(NoteMode.NOTE), setOf("nl"))
 
         assertEquals(filter, LibraryFilter.fromSaved(filter.toSaved()))
     }

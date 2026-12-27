@@ -71,14 +71,14 @@ internal class NotePipeline(
     fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
 
     /**
-     * Makes the note row of a new recording, before the microphone starts, and returns the file to record into. A note
-     * or meeting also gets a small `<id>.mode` file with its mode, so recovery can make a meeting a meeting again when
+     * Makes the note row of a new recording, before the microphone starts, and returns the file to record into. A
+     * meeting also gets a small `<id>.mode` file with its mode, so recovery can make a meeting a meeting again when
      * the row is lost with the last database writes. A recording added to note [appendTo] gets `<id>.append` with that
      * id for the same reason, so its words still go to that note.
      */
     suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int, mode: NoteMode, appendTo: String? = null): File {
         val pcm = pcmFile(id)
-        if (mode != NoteMode.QUICK) withContext(Dispatchers.IO) { writeMode(id, mode) }
+        if (mode != NoteMode.NOTE) withContext(Dispatchers.IO) { writeMode(id, mode) }
         if (appendTo != null) withContext(Dispatchers.IO) { writeSidecar(appendFile(id), appendTo) }
         dao.insertNote(
             NoteEntity(
@@ -300,20 +300,20 @@ internal class NotePipeline(
                 it.fd.sync()
             }
         } catch (e: IOException) {
-            Log.w(LOG_TAG, "The mode of a note could not be saved: a recovered note would be a quick note", e)
+            Log.w(LOG_TAG, "The mode of a note could not be saved: a recovered meeting would be a plain note", e)
             modeFile(id).delete()
         }
     }
 
-    /** The mode saved by [writeMode], or [NoteMode.QUICK] when there is none or it is unreadable. */
+    /** The mode saved by [writeMode], or [NoteMode.NOTE] when there is none or it is unreadable. */
     private fun readMode(id: String): NoteMode {
         val saved = try {
             modeFile(id).takeIf { it.isFile }?.readText()?.trim()
         } catch (e: IOException) {
-            Log.d(LOG_TAG, "An unreadable mode file means a quick note.", e)
+            Log.d(LOG_TAG, "An unreadable mode file means a plain note.", e)
             null
         }
-        return NoteMode.entries.firstOrNull { it.id == saved } ?: NoteMode.QUICK
+        return NoteMode.entries.firstOrNull { it.id == saved } ?: NoteMode.NOTE
     }
 
     /** The finished audio file of a note in the recordings folder, whether or not its row knows it. */
@@ -515,7 +515,7 @@ internal class NotePipeline(
 
     /**
      * Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes
-     * keep their text and tags. Only a transcribed note with text loses its audio: without text the audio is the note.
+     * keep their text. Only a transcribed note with text loses its audio: without text the audio is the note.
      * A note rewritten by hand keeps its audio under the age and size limits, as the audio is how its text is checked;
      * only [keepNoAudio] removes it.
      *
@@ -559,7 +559,7 @@ internal class NotePipeline(
      * while all notes take more than [maxBytes] (see [NoteSize]). A null limit means no limit.
      *
      * Deleting a note destroys words, so only a note that is plainly finished may go: it is done, every part added to it
-     * is done, it is not in [keep] (the note in its tag step, the note being recorded), and its newest recording ended at
+     * is done, it is not in [keep] (the note being recorded), and its newest recording ended at
      * least [FRESH_MS] ago. A note that is recorded, waits, is read or failed is never chosen. Its size still counts, so a
      * size limit takes older notes in its place.
      *
@@ -587,8 +587,8 @@ internal class NotePipeline(
      * a batch at a time, so a long list stays within what one query may name, and a stopped worker stops between two
      * batches. Gives the ids deleted. Call it with the recording lock held: [activeId] is the note being recorded.
      */
-    suspend fun cleanupNotes(maxBytes: Long?, maxAgeMonths: Int?, activeId: String?, keep: Set<String>): List<String> {
-        val doomed = notesOverLimits(maxBytes, maxAgeMonths, keep + listOfNotNull(activeId))
+    suspend fun cleanupNotes(maxBytes: Long?, maxAgeMonths: Int?, activeId: String?): List<String> {
+        val doomed = notesOverLimits(maxBytes, maxAgeMonths, setOfNotNull(activeId))
         val gone = ArrayList<String>()
         for (batch in doomed.chunked(DELETE_BATCH)) {
             currentCoroutineContext().ensureActive()
@@ -599,7 +599,7 @@ internal class NotePipeline(
     }
 
     /**
-     * Deletes the notes with their text, tags and every file of theirs: the files the row names, and any other file of
+     * Deletes the notes with their text and every file of theirs: the files the row names, and any other file of
      * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
      * at the next start. The last shared file goes too, as it may hold their text. The note being recorded, [activeId],
      * is left out: its file is still being written, and the note can be deleted once it is stopped.

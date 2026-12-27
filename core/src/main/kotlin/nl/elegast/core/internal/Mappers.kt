@@ -10,13 +10,10 @@ import nl.elegast.core.Segment
 /** The value of [NoteStatus] in the database. */
 internal val NoteStatus.id: String get() = name.lowercase()
 
-/** The main labels of the tags per note, each list sorted the way the tag list is. */
-internal fun List<NoteLabel>.byNote(): Map<String, List<String>> = groupBy({ it.noteId }, { it.label }).mapValues { (_, labels) -> labels.sortedBy { Tags.fold(it) } }
-
 /** The English title that notes without words were once stored with. It reads as no title, like an empty one. */
 internal const val OLD_NO_SPEECH_TITLE = "(no speech)"
 
-internal fun NoteEntity.toSummary(tags: List<String>?) = NoteSummary(
+internal fun NoteEntity.toSummary() = NoteSummary(
     id = id,
     title = if (title == OLD_NO_SPEECH_TITLE) "" else title,
     createdAtMillis = createdAt,
@@ -27,14 +24,13 @@ internal fun NoteEntity.toSummary(tags: List<String>?) = NoteSummary(
     status = NoteStatus.entries.firstOrNull { it.id == status } ?: NoteStatus.FAILED,
     error = Failures.rawOfStored(error),
     audioRemoved = audioRemoved,
-    tags = tags.orEmpty(),
     audioPath = audioPath,
     errorReason = Failures.reasonOfStored(error),
     errorCount = Failures.countOfStored(error),
 )
 
-internal fun NoteEntity.toNote(segments: List<SegmentEntity>, tags: List<String>?, parts: List<NoteEntity> = emptyList()) = Note(
-    summary = toSummary(tags),
+internal fun NoteEntity.toNote(segments: List<SegmentEntity>, parts: List<NoteEntity> = emptyList()) = Note(
+    summary = toSummary(),
     segments = segments.map { Segment(it.index, it.startMs, it.endMs, it.speaker, it.text) },
-    parts = parts.map { NotePart(it.id, it.toSummary(null).status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error), Failures.countOfStored(it.error)) },
+    parts = parts.map { NotePart(it.id, it.toSummary().status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error), Failures.countOfStored(it.error)) },
 )

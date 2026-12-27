@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The 2 wide widget: a blue pill with a big part that starts a quick note and a small arrow part that opens the chooser for a note or a meeting. -->
+<!-- The 2 wide widget: a blue pill with a big part that starts a note and a small arrow part that opens the chooser for a note or a meeting. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -65,7 +65,7 @@
                     android:autoSizeMinTextSize="10sp"
                     android:autoSizeStepGranularity="1sp"
                     android:autoSizeTextType="uniform"
-                    android:text="@string/widget_quick_label"
+                    android:text="@string/widget_note_label"
                     android:textColor="@color/widget_white"
                     android:textSize="17sp"
                     android:textStyle="bold" />

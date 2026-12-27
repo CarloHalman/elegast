@@ -24,7 +24,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -43,7 +42,6 @@ import nl.elegast.app.ModelScreen
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.app.RecordScreen
-import nl.elegast.core.NoteMode
 import nl.elegast.app.ui.ElegastChip
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -100,16 +98,15 @@ class LayoutShiftTest {
         assertSameBounds("second field with an error", secondField, fields[1].getBoundsInRoot())
     }
 
-    @Test fun theMassExportRowsKeepTheirPlaceWhenTagsAndLanguagesArrive() {
+    @Test fun theMassExportRowsKeepTheirPlaceWhenTheLanguagesArrive() {
         rule.setScreen { ExportScreen(fake, null, onBack = {}, onMessage = {}) }
         rule.waitForIdle()
         val mode = rule.onNodeWithText("Mode").getBoundsInRoot()
         val language = rule.onNodeWithText("Language").getBoundsInRoot()
         val include = rule.onNodeWithText("INCLUDE").getBoundsInRoot()
-        fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
         fake.setNotes(testNote("n1", "First"), testNote("n2", "Second", language = "nl"))
         rule.waitForIdle()
-        rule.onNodeWithText("home").assertExists()
+        rule.onNodeWithText("Dutch").assertExists()
         assertSameBounds("mode row", mode, rule.onNodeWithText("Mode").getBoundsInRoot())
         assertSameBounds("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
         assertSameBounds("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
@@ -197,24 +194,28 @@ class LayoutShiftTest {
         assertEquals("height", main.bottom.value - main.top.value, mode.bottom.value - mode.top.value, 0.1f)
     }
 
-    @Test fun theRecordTimerHasDigitsOfOneWidthAndTheButtonIconStaysWhenItsLabelChanges() {
+    @Test fun theRecordTimerHasDigitsOfOneWidthAndStopTakesThePlaceOfBothButtons() {
         grantRecordPermissions()
-        setDefaultRecordAction(NoteMode.NOTE)
         rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
         rule.waitForIdle()
         assertEquals("tnum", rule.onNodeWithText("00:00").textLayout().layoutInput.style.fontFeatureSettings)
-        val icon = rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot()
-        val idle = rule.onNodeWithTag("record button").getBoundsInRoot()
-        val label = rule.onNode(hasText("Note"), useUnmergedTree = true).getBoundsInRoot()
+        val meeting = rule.onNodeWithTag("record meeting").getBoundsInRoot()
+        val note = rule.onNodeWithTag("record note").getBoundsInRoot()
+        assertEquals("both buttons on one line", meeting.top.value, note.top.value, 0.1f)
+        assertEquals("both buttons as high", meeting.bottom.value - meeting.top.value, note.bottom.value - note.top.value, 0.1f)
+        // The two halves may differ by one pixel when the width is odd.
+        assertEquals("both buttons as wide", meeting.right.value - meeting.left.value, note.right.value - note.left.value, 1.1f)
+        assertTrue("Note is on the right", note.left.value > meeting.right.value)
+        assertEquals("the gap is the side margin", 24f, note.left.value - meeting.right.value, 0.6f)
+        assertEquals("the side margin", 24f, meeting.left.value, 0.6f)
         pauseBetweenTaps()
-        rule.onNodeWithText("Note").performClick()
+        rule.onNodeWithTag("record note").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Stop").assertExists()
-        assertSameBounds("button icon", icon, rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot())
-        assertSameBounds("label", label, rule.onNode(hasText("Stop"), useUnmergedTree = true).getBoundsInRoot(), checkSize = false)
-        val stop = rule.onNodeWithTag("record button").getBoundsInRoot()
-        assertEquals("the button stays at its height", idle.top.value, stop.top.value, 0.1f)
-        assertEquals("the button keeps its height", idle.bottom.value - idle.top.value, stop.bottom.value - stop.top.value, 0.1f)
+        val stop = rule.onNodeWithTag("record stop").getBoundsInRoot()
+        assertEquals("Stop stays at the height of the buttons", meeting.top.value, stop.top.value, 0.1f)
+        assertEquals("Stop keeps the height of the buttons", meeting.bottom.value - meeting.top.value, stop.bottom.value - stop.top.value, 0.1f)
+        assertEquals("Stop starts where Meeting started", meeting.left.value, stop.left.value, 0.1f)
+        assertEquals("Stop ends where Note ended", note.right.value, stop.right.value, 0.1f)
         assertEquals("Stop is in the middle", rule.onRoot().getBoundsInRoot().right.value / 2, (stop.left.value + stop.right.value) / 2, 0.6f)
     }
 

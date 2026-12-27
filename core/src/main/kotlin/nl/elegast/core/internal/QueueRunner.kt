@@ -35,8 +35,6 @@ internal class QueueRunner(
     private val diarizer: Diarizer,
     /** Called when a note waits and the model cannot read: it may make a model that is on the phone active. */
     private val pickModel: () -> Unit = {},
-    /** The note whose tag step is open, if any. The note limits leave it. */
-    private val tagPrompt: () -> String? = { null },
     /** Called with the ids the note limits deleted, for what follows a delete by hand. */
     private val afterNotesDeleted: suspend (List<String>) -> Unit = {},
 ) {
@@ -151,7 +149,7 @@ internal class QueueRunner(
         return true
     }
 
-    /** Lets go of the model once nothing reads with it, such as after a spoken tag. */
+    /** Lets go of the model once nothing reads with it, such as after a live preview. */
     fun releaseWhenIdle() {
         scope.launch { queueLock.withLock { if (!live.running) speech.release() } }
     }
@@ -166,7 +164,7 @@ internal class QueueRunner(
     /**
      * Applies the storage limits. The note limits come first and delete whole notes, see [NotePipeline.cleanupNotes].
      * Then the audio limits delete the oldest audio files until they hold, or all of them when no audio is kept; those
-     * notes keep their text and tags.
+     * notes keep their text.
      */
     suspend fun cleanup() = retentionLock.withLock {
         val limits = settings.value
@@ -177,13 +175,13 @@ internal class QueueRunner(
     /**
      * Deletes the notes over the note limits. It waits for the first recovery, as until then a row may still miss its
      * parts or its state; the queue run after the recovery applies the limits. The recording lock is held, so no
-     * recording or added part starts meanwhile and the tag step that opens at a stop is seen.
+     * recording or added part starts meanwhile.
      */
     private suspend fun cleanupNotes(maxBytes: Long?, maxAgeMonths: Int?) {
         if (maxBytes == null && maxAgeMonths == null) return
         // Read under the recording lock, which the recovery holds when it sets it.
         val gone = recordLock.holding { activeId ->
-            if (recovered) pipeline.cleanupNotes(maxBytes, maxAgeMonths, activeId, setOfNotNull(tagPrompt())) else emptyList()
+            if (recovered) pipeline.cleanupNotes(maxBytes, maxAgeMonths, activeId) else emptyList()
         }
         if (gone.isNotEmpty()) afterNotesDeleted(gone)
     }

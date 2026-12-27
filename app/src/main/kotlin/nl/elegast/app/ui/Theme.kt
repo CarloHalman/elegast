@@ -38,7 +38,7 @@ class Palette(
     /** Orange: the record button while recording. */
     val rec: Color,
     val onRec: Color,
-    /** First and second marker colour, for example quick and meeting. */
+    /** First and second marker colour, for example note and meeting. */
     val mark1: Color,
     val mark2: Color,
     val scrim: Color,

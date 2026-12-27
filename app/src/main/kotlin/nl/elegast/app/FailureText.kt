@@ -6,10 +6,10 @@ import nl.elegast.core.ShareProblem
 
 /**
  * The text of a failure in the language of the phone. The core gives a code and raw English text for the log: only the
- * code is used here. A null or unknown code gives a plain "something went wrong". [args] fill the texts that name
- * something, [count] the ones that count notes.
+ * code is used here. A null or unknown code gives a plain "something went wrong". [count] fills the texts that count
+ * notes.
  */
-fun failureText(context: Context, reason: FailureReason?, args: List<String> = emptyList(), count: Int = 0): String {
+fun failureText(context: Context, reason: FailureReason?, count: Int = 0): String {
     val r = context.resources
     return when (reason) {
         FailureReason.NO_NETWORK -> r.getString(R.string.fail_no_network)
@@ -25,11 +25,6 @@ fun failureText(context: Context, reason: FailureReason?, args: List<String> = e
         FailureReason.NO_SPEAKER_LABELS -> r.getString(R.string.fail_no_labels)
         FailureReason.TRANSCRIPTION_CRASHED -> r.getQuantityString(R.plurals.fail_transcription_crashed, count, count)
         FailureReason.SAVE_FAILED -> r.getString(R.string.fail_save)
-        FailureReason.TAG_NEEDS_LABEL -> r.getString(R.string.fail_tag_needs_label)
-        FailureReason.TAG_GONE -> r.getString(R.string.fail_tag_gone)
-        FailureReason.ALIAS_EMPTY -> r.getString(R.string.fail_alias_empty)
-        FailureReason.ALIAS_TAKEN -> r.getString(R.string.fail_alias_taken, args.getOrElse(0) { "" }, args.getOrElse(1) { "" })
-        FailureReason.MAIN_ALIAS_STAYS -> r.getString(R.string.fail_main_alias)
         FailureReason.EXPORT_NO_NOTES -> r.getString(R.string.fail_export_no_notes)
         FailureReason.EXPORT_NOTHING_CHOSEN -> r.getString(R.string.fail_export_nothing_chosen)
         FailureReason.EXPORT_NO_AUDIO -> r.getString(R.string.fail_export_no_audio)

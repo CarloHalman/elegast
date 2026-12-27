@@ -59,7 +59,6 @@
     <string name="export_chooser">Notities exporteren</string>
     <string name="export_nothing">Er is niets geëxporteerd</string>
     <string name="export_problems">Enkele problemen: %1$s</string>
-    <string name="mode_quick_note">Snelle notitie</string>
     <string name="mode_note">Notitie</string>
     <string name="mode_meeting">Vergadering</string>
     <string name="export_title">Exporteren</string>
@@ -91,7 +90,6 @@
     <string name="export_loading">Laden</string>
     <string name="export_date_range">Periode</string>
     <string name="export_to">tot</string>
-    <string name="export_tags">Tags</string>
     <string name="export_mode">Soort</string>
     <string name="export_language">Taal</string>
     <string name="export_no_languages">Nog geen talen</string>
@@ -116,8 +114,8 @@
         <item quantity="one">%1$d notitie verwijderen?</item>
         <item quantity="other">%1$d notities verwijderen?</item>
     </plurals>
-    <string name="library_delete_text_one">De tekst, de tags en de audio van deze notitie worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
-    <string name="library_delete_text_many">De tekst, de tags en de audio van deze notities worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="library_delete_text_one">De tekst en de audio van deze notitie worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="library_delete_text_many">De tekst en de audio van deze notities worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="note_audio_deleted">audio verwijderd</string>
     <string name="note_retry">Opnieuw</string>
     <string name="status_recording">opname loopt</string>
@@ -125,19 +123,12 @@
     <string name="status_transcribing">wordt uitgeschreven</string>
     <string name="status_done">klaar</string>
     <string name="status_failed">mislukt</string>
-    <string name="mode_short_quick">Snel</string>
     <string name="mode_short_note">Notitie</string>
     <string name="mode_short_meeting">Vergadering</string>
     <string name="filter_date">Datum</string>
     <string name="filter_mode">Soort</string>
-    <string name="filter_tags">Tags</string>
     <string name="filter_language">Taal</string>
-    <plurals name="tag_count">
-        <item quantity="one">%1$d tag</item>
-        <item quantity="other">%1$d tags</item>
-    </plurals>
     <string name="filter_clear">Filters wissen</string>
-    <string name="filter_no_tags">Nog geen tags</string>
     <string name="filter_to">" tot "</string>
     <string name="filter_title">Filter</string>
     <string name="filter_date_range">Periode</string>
@@ -151,7 +142,6 @@
     <string name="note_retry_transcription">Uitschrijven opnieuw proberen</string>
     <string name="note_edit_text">Tekst bewerken</string>
     <string name="note_more_actions">Meer acties</string>
-    <string name="note_add_tags">Tags toevoegen</string>
     <string name="note_save_failed">De tekst kon niet worden opgeslagen. De notitie is ongewijzigd.</string>
     <string name="note_empty_done">Er zijn geen woorden gehoord in deze notitie.</string>
     <string name="note_empty_failed">Deze notitie kon niet worden uitgeschreven. De opname is bewaard. Gebruik de knop om opnieuw te proberen.</string>
@@ -159,8 +149,7 @@
     <string name="note_discard_title">Wijzigingen weggooien?</string>
     <string name="note_discard_text">De tekst van deze notitie blijft zoals hij was opgeslagen.</string>
     <string name="note_discard">Weggooien</string>
-    <string name="note_delete_text">De tekst, de tags en de audio van deze notitie worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
-    <string name="note_type_tags">Typ tags</string>
+    <string name="note_delete_text">De tekst en de audio van deze notitie worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="note_empty_paragraph">Leeg verwijdert deze alinea</string>
     <string name="speaker_label">Spreker %1$d</string>
     <string name="models_title">Uitschrijfmodellen</string>
@@ -193,11 +182,6 @@
         <item quantity="other">Het uitschrijven heeft de app %1$d keer gestopt. Probeer het opnieuw of verwijder de notitie.</item>
     </plurals>
     <string name="fail_save">Opslaan lukte niet</string>
-    <string name="fail_tag_needs_label">Een tag heeft een naam nodig</string>
-    <string name="fail_tag_gone">De tag bestaat niet meer</string>
-    <string name="fail_alias_empty">Een naam mag niet leeg zijn</string>
-    <string name="fail_alias_taken">\"%1$s\" is al een naam van de tag \"%2$s\"</string>
-    <string name="fail_main_alias">De hoofdnaam blijft altijd een naam van de tag</string>
     <string name="fail_export_no_notes">Er zijn geen notities om te exporteren</string>
     <string name="fail_export_nothing_chosen">Kies tekst, audio of allebei</string>
     <string name="fail_export_no_audio">Geen van deze notities heeft nog een audiobestand</string>
@@ -236,21 +220,17 @@
     <string name="hint_model_failed">Het uitschrijfmodel kon niet worden gedownload: %1$s. Notities worden opgenomen en wachten. Tik hier om het opnieuw te proberen.</string>
     <string name="hint_model_open">Open de modellen</string>
     <string name="record_stop_recording">Opname stoppen</string>
-    <string name="record_a_note">Een notitie opnemen</string>
-    <string name="record_more_types">Meer soorten notities</string>
     <string name="settings_title">Instellingen</string>
     <string name="settings_export">Notities exporteren</string>
     <string name="settings_export_sub">Een kopie delen of bewaren</string>
     <string name="settings_app">App</string>
     <string name="settings_appearance">Uiterlijk</string>
-    <string name="settings_tags">Tags</string>
     <string name="settings_storage">Opslag</string>
     <string name="settings_live_words">Live woorden</string>
     <string name="settings_live_words_sub">Toon woorden terwijl je praat</string>
     <string name="settings_preferences">Voorkeuren</string>
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Snelheid en geheugen op deze telefoon</string>
-    <string name="settings_default_action">Standaard opnameactie</string>
     <string name="settings_language">Taal</string>
     <string name="settings_language_phone">Taal van de telefoon</string>
     <string name="settings_language_sub">%1$s. Geldt vanaf de volgende notitie.</string>
@@ -280,7 +260,7 @@
     <string name="audio_keep_for">Bewaren gedurende</string>
     <string name="unit_gb">GB</string>
     <string name="unit_months">maanden</string>
-    <string name="audio_limits_hint">Een leeg veld betekent geen limiet. Als een limiet wordt overschreden, worden de oudste audiobestanden verwijderd. Notities, tekst en tags blijven. Standaard: 10 GB en 6 maanden.</string>
+    <string name="audio_limits_hint">Een leeg veld betekent geen limiet. Als een limiet wordt overschreden, worden de oudste audiobestanden verwijderd. Notities en tekst blijven. Standaard: 10 GB en 6 maanden.</string>
     <string name="audio_limits_off">Limieten staan uit zolang audio niet wordt bewaard</string>
     <string name="audio_saved_all">Alle wijzigingen opgeslagen</string>
     <string name="audio_fix_fields">Pas de velden hierboven aan</string>
@@ -294,7 +274,7 @@
     <string name="audio_stop_text">De audio van elke notitie die al is uitgeschreven wordt nu verwijderd en nieuwe notities bewaren geen audio. De transcripten blijven. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="audio_stop_confirm">Audio verwijderen</string>
     <string name="audio_limits_title">Deze limieten gebruiken?</string>
-    <string name="audio_limits_text">Audio boven de nieuwe limieten wordt nu verwijderd, de oudste eerst. Transcripten, tekst en tags worden nooit verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="audio_limits_text">Audio boven de nieuwe limieten wordt nu verwijderd, de oudste eerst. Transcripten en tekst worden nooit verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="audio_limits_confirm">Opslaan en verwijderen</string>
     <string name="savebar_revert">Terugzetten</string>
     <string name="savebar_save">Opslaan</string>
@@ -313,7 +293,7 @@
     <string name="limit_size_mb">%1$s MB</string>
     <string name="notes_of_mb">van %1$s MB</string>
     <string name="notes_summary">Notities: %1$s</string>
-    <string name="notes_limits_hint">Beide staan uit tot je ze instelt. Als een limiet wordt overschreden, worden de oudste notities verwijderd met hun audio en tags. Een notitie die nog wordt opgenomen of gelezen, wordt nooit verwijderd.</string>
+    <string name="notes_limits_hint">Beide staan uit tot je ze instelt. Als een limiet wordt overschreden, worden de oudste notities verwijderd met hun audio. Een notitie die nog wordt opgenomen of gelezen, wordt nooit verwijderd.</string>
     <string name="limit_invalid_mb">Gebruik een getal van %1$d of meer, of laat het leeg.</string>
     <string name="notes_counting">Notities boven de nieuwe limieten worden geteld</string>
     <string name="notes_deletes_none">Geen notitie zit nu boven de nieuwe limieten</string>
@@ -321,62 +301,22 @@
         <item quantity="one">Verwijdert nu %1$d notitie</item>
         <item quantity="other">Verwijdert nu %1$d notities</item>
     </plurals>
-    <string name="notes_limits_text_none">Geen notitie zit nu boven deze limieten. Vanaf nu wordt elke notitie die ze overschrijdt verwijderd met haar audio en tags. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="notes_limits_text_none">Geen notitie zit nu boven deze limieten. Vanaf nu wordt elke notitie die ze overschrijdt verwijderd met haar audio. Dit kan niet ongedaan worden gemaakt.</string>
     <plurals name="notes_limits_text">
-        <item quantity="one">%1$d notitie wordt nu verwijderd met haar audio en tags, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
-        <item quantity="other">%1$d notities worden nu verwijderd met hun audio en tags, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="one">%1$d notitie wordt nu verwijderd met haar audio, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">%1$d notities worden nu verwijderd met hun audio, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
     </plurals>
-    <string name="tags_title">Tags</string>
-    <string name="tags_empty">Nog geen tags. Een woord dat je in de tagstap typt, wordt een tag.</string>
     <string name="common_loading">Laden</string>
     <string name="note_not_found">Deze notitie bestaat niet meer</string>
-    <string name="tag_not_found">Deze tag bestaat niet meer</string>
-    <string name="tags_new_label">Naam van de nieuwe tag</string>
-    <string name="tags_new">Nieuwe tag</string>
-    <string name="tag_default_title">Tag</string>
-    <string name="tag_main_label">Hoofdnaam</string>
-    <string name="tag_about">Over</string>
-    <string name="tag_aliases">Aliassen</string>
-    <string name="tag_remove_alias">Alias %1$s verwijderen</string>
-    <string name="tag_alias_remove_title">De naam %1$s verwijderen?</string>
-    <string name="tag_alias_remove_text">Woorden die je met deze naam zegt of typt, worden niet meer deze tag. Je kunt de naam opnieuw toevoegen.</string>
-    <string name="tag_alias_remove">Verwijderen</string>
-    <string name="tag_new_alias">Nieuwe alias</string>
-    <string name="tag_aliases_hint">Woorden zoals deze worden omgezet in de hoofdnaam.</string>
-    <string name="tag_delete">Tag verwijderen</string>
-    <string name="tag_delete_no_note">Geen enkele notitie heeft hem.</string>
-    <plurals name="tag_delete_taken_off">
-        <item quantity="one">Hij wordt bij %1$d notitie weggehaald. De notitie en de tekst blijven.</item>
-        <item quantity="other">Hij wordt bij %1$d notities weggehaald. De notities en hun tekst blijven.</item>
-    </plurals>
-    <string name="tag_delete_text">De tag en zijn aliassen worden verwijderd. %1$s Dit kan niet ongedaan worden gemaakt.</string>
-    <string name="tagstep_title">Tags toevoegen</string>
-    <string name="tagstep_closes">Sluit over %1$d s</string>
-    <string name="tagstep_placeholder">Typ of spreek tags</string>
-    <string name="tagstep_empty">Nog geen tags. Een woord dat je hier typt, wordt een tag.</string>
-    <string name="tagstep_mic_missing">De microfoontoestemming ontbreekt</string>
-    <string name="tagstep_mic_failed">De microfoon kon niet starten</string>
-    <string name="tagstep_stop_dictating">Dicteren van tags stoppen</string>
-    <string name="tagstep_dictate">Tags dicteren</string>
-    <string name="tagfail_title">Tags niet opgeslagen</string>
-    <string name="tagfail_entry">Wat je invulde: %1$s</string>
-    <string name="tagfail_reason">Reden: %1$s</string>
-    <string name="tagfail_note">De notitie zelf is bewaard.</string>
-    <string name="tagfail_retry">Opnieuw proberen</string>
-    <string name="tagfail_dismiss">Sluiten</string>
-    <plurals name="tagfail_more">
-        <item quantity="one">Nog 1 notitie wacht met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
-        <item quantity="other">Nog %1$d notities wachten met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
-    </plurals>
     <string name="app_name">Elegast</string>
-    <string name="widget_description">Tik om een snelle notitie te starten, tik nogmaals om te stoppen. Ze wordt zonder tags bewaard.</string>
-    <string name="widget_quick_label">Snelle notitie</string>
-    <string name="widget_note_description">Tik om een snelle notitie te starten, met de pijl start je een notitie of vergadering. Tik nogmaals om te stoppen.</string>
+    <string name="widget_description">Tik om een notitie te starten, tik nogmaals om te stoppen.</string>
+    <string name="widget_note_label">Notitie</string>
+    <string name="widget_note_description">Tik om een notitie te starten, met de pijl start je een notitie of vergadering. Tik nogmaals om te stoppen.</string>
     <string name="widget_note_sub">Tik om te starten</string>
     <string name="widget_stop">Stop</string>
     <string name="widget_starting">Starten</string>
     <string name="widget_more">Meer soorten notities</string>
-    <string name="tile_label">Snelle notitie</string>
+    <string name="tile_label">Nieuwe notitie</string>
     <string name="tile_idle">Tik om op te nemen</string>
     <string name="tile_recording">Neemt op, tik om te stoppen</string>
     <!-- Meer inspreken in een open notitie -->

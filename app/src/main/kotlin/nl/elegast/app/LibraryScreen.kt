@@ -70,7 +70,6 @@ import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ellipsis
-import nl.elegast.app.ui.toggled
 import nl.elegast.app.ui.touchTarget
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteFilter
@@ -82,7 +81,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
 
-private enum class FilterPage { MAIN, MODE, TAGS, LANGUAGE }
+private enum class FilterPage { MAIN, MODE, LANGUAGE }
 
 /** Search by content, a filter menu and the list of notes. Long press selects notes for export or delete. */
 @Composable
@@ -96,7 +95,6 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
     var dateDialog by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val selected = rememberSaveable(saver = listSaver<SnapshotStateList<String>, String>({ ArrayList(it) }, { it.toMutableStateList() })) { mutableStateListOf<String>() }
-    val allTags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val coreFilter: NoteFilter = remember(filter) { filter.toCore() }
     val loadedNotes by remember(query, coreFilter) { elegast.notes(query, coreFilter) }.collectAsStateWithLifecycle<List<NoteSummary>?>(null)
     val notes = loadedNotes.orEmpty()
@@ -149,7 +147,6 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
                     open = menuOpen,
                     page = page,
                     filter = filter,
-                    tags = allTags,
                     languages = languages,
                     onPage = { page = it },
                     onChange = { filter = it },
@@ -241,7 +238,6 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                     if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))
                     if (note.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
                 }
-                if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
                 if (note.error != null || note.errorReason != null) Text(failureText(LocalContext.current, note.errorReason, count = note.errorCount), color = p.mark2, style = MaterialTheme.typography.bodySmall)
             }
             if (note.status == NoteStatus.FAILED) {
@@ -292,12 +288,11 @@ fun statusLabel(status: NoteStatus): String = stringResource(
 /** The name of a note mode as the screens show it. */
 @StringRes
 fun NoteMode.label(): Int = when (this) {
-    NoteMode.QUICK -> R.string.mode_short_quick
     NoteMode.NOTE -> R.string.mode_short_note
     NoteMode.MEETING -> R.string.mode_short_meeting
 }
 
-/** A round marker for a quick note, a rounded square for a note and a square one for a meeting, with its name. */
+/** A round marker for a note and a square one for a meeting, with its name. */
 @Composable
 fun ModeMark(mode: NoteMode) {
     val p = LocalPalette.current
@@ -311,7 +306,7 @@ fun ModeMark(mode: NoteMode) {
 @Composable
 fun ModeDot(mode: NoteMode, size: Dp = 8.dp) {
     val p = LocalPalette.current
-    Box(Modifier.size(size).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.QUICK) CircleShape else RoundedCornerShape(2.dp)))
+    Box(Modifier.size(size).background(if (mode == NoteMode.MEETING) p.mark2 else p.mark1, if (mode == NoteMode.NOTE) CircleShape else RoundedCornerShape(2.dp)))
 }
 
 @Composable
@@ -319,7 +314,6 @@ private fun FilterMenu(
     open: Boolean,
     page: FilterPage,
     filter: LibraryFilter,
-    tags: List<nl.elegast.core.Tag>,
     languages: List<String>,
     onPage: (FilterPage) -> Unit,
     onChange: (LibraryFilter) -> Unit,
@@ -333,7 +327,6 @@ private fun FilterMenu(
             FilterPage.MAIN -> {
                 FilterItem(stringResource(R.string.filter_date), dateSummary(filter), onDate)
                 FilterItem(stringResource(R.string.filter_mode), stringResource(filter.modes.singleOrNull()?.label() ?: R.string.filter_any), { onPage(FilterPage.MODE) })
-                FilterItem(stringResource(R.string.filter_tags), when (filter.tagIds.size) { 0 -> stringResource(R.string.filter_any); 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: pluralStringResource(R.plurals.tag_count, 1, 1); else -> pluralStringResource(R.plurals.tag_count, filter.tagIds.size, filter.tagIds.size) }, { onPage(FilterPage.TAGS) })
                 FilterItem(stringResource(R.string.filter_language), filter.languages.singleOrNull()?.let { languageName(LocalContext.current, it) } ?: stringResource(R.string.filter_any), { onPage(FilterPage.LANGUAGE) })
                 Divider(Modifier.padding(vertical = 4.dp))
                 DropdownMenuItem(
@@ -350,15 +343,6 @@ private fun FilterMenu(
                 CheckItem(stringResource(R.string.filter_any), filter.modes.isEmpty()) { onChange(filter.copy(modes = emptySet())); onPage(FilterPage.MAIN) }
                 NoteMode.entries.forEach { mode ->
                     CheckItem(stringResource(mode.label()), filter.modes == setOf(mode)) { onChange(filter.copy(modes = setOf(mode))); onPage(FilterPage.MAIN) }
-                }
-            }
-            FilterPage.TAGS -> {
-                BackItem(onPage)
-                if (tags.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.filter_no_tags), color = p.muted) }, enabled = false, onClick = { })
-                tags.forEach { tag ->
-                    CheckItem(tag.label, tag.id in filter.tagIds) {
-                        onChange(filter.copy(tagIds = filter.tagIds.toggled(tag.id)))
-                    }
                 }
             }
             FilterPage.LANGUAGE -> {

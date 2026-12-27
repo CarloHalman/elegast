@@ -9,7 +9,7 @@ import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /**
- * The 1 wide home screen widget: a round record button. One tap starts a quick note, the next tap stops it. A running note
+ * The 1 wide home screen widget: a round record button. One tap starts a note, the next tap stops it. A running note
  * shows an orange button with a stop square and its time, so the state does not rest on colour alone.
  */
 class QuickNoteWidget : RecordWidget() {
@@ -21,8 +21,8 @@ class QuickNoteWidget : RecordWidget() {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
             views.setInt(R.id.widget_button, "setBackgroundResource", if (recording) R.drawable.widget_button_orange else R.drawable.widget_button_white)
             views.setImageViewResource(R.id.widget_button_icon, if (recording) R.drawable.ic_widget_stop_ink else R.drawable.ic_widget_mic)
-            views.showTimer(state, R.id.widget_label, R.id.widget_timer, context.getString(R.string.widget_quick_label), context.getString(R.string.widget_starting))
-            views.setOnClickPendingIntent(R.id.widget_root, tapIntent(context, REQUEST_CODE, NoteMode.QUICK, recording))
+            views.showTimer(state, R.id.widget_label, R.id.widget_timer, context.getString(R.string.widget_note_label), context.getString(R.string.widget_starting))
+            views.setOnClickPendingIntent(R.id.widget_root, tapIntent(context, REQUEST_CODE, NoteMode.NOTE, recording))
             return views
         }
     }

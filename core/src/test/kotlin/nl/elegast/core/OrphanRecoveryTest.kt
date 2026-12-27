@@ -85,7 +85,6 @@ class OrphanRecoveryTest {
     fun aMeetingWhoseRowWasLostIsAMeetingAgain() = runBlocking {
         f.pipeline.startNote("m1", PipelineFixture.NOW, 0, NoteMode.MEETING).writeBytes(ByteArray(64_000))
         f.pipeline.startNote("n1", PipelineFixture.NOW, 0, NoteMode.NOTE).writeBytes(ByteArray(64_000))
-        f.pipeline.startNote("q1", PipelineFixture.NOW, 0, NoteMode.QUICK).writeBytes(ByteArray(64_000))
 
         // A new process whose database lost the last writes, rows included.
         val after = f.restartWith(FakeNoteDao())
@@ -93,8 +92,8 @@ class OrphanRecoveryTest {
 
         assertEquals("meeting", after.dao.note("m1").mode)
         assertEquals("note", after.dao.note("n1").mode)
-        assertEquals("quick", after.dao.note("q1").mode)
-        assertFalse(f.file("q1.mode").exists())
+        // A plain note needs no mode file: a note without one comes back as a note.
+        assertFalse(f.file("n1.mode").exists())
     }
 
     @Test
@@ -108,7 +107,7 @@ class OrphanRecoveryTest {
     }
 
     @Test
-    fun aModeFileThatSaysNothingUsefulIsAQuickNote() = runBlocking {
+    fun aModeFileThatSaysNothingUsefulIsAPlainNote() = runBlocking {
         f.file("a.mode").writeText("something else")
         f.pcm("a")
         f.file("b.mode").writeBytes(ByteArray(0))
@@ -116,8 +115,8 @@ class OrphanRecoveryTest {
 
         f.pipeline.recover(activeId = null)
 
-        assertEquals("quick", f.dao.note("a").mode)
-        assertEquals("quick", f.dao.note("b").mode)
+        assertEquals("note", f.dao.note("a").mode)
+        assertEquals("note", f.dao.note("b").mode)
     }
 
     @Test
@@ -149,7 +148,7 @@ class OrphanRecoveryTest {
 
     @Test
     fun theRunningRecordingIsNoOrphan() = runBlocking {
-        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0, NoteMode.QUICK)
+        val pcm = f.pipeline.startNote("active", PipelineFixture.NOW, 0, NoteMode.NOTE)
         pcm.writeBytes(ByteArray(32_000))
 
         f.pipeline.recover(activeId = "active")

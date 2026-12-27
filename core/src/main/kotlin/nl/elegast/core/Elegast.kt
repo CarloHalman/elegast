@@ -13,9 +13,6 @@ interface Elegast {
     val modelState: StateFlow<ModelState>
     val settings: StateFlow<Settings>
 
-    /** The id of a just stopped note that waits for its tag step, or null. See [stop] and [finishTagging]. */
-    val tagPrompt: StateFlow<String?>
-
     /**
      * The words heard so far in the running recording. Empty when nothing is shown. The words said last arrive a moment
      * after the stop, when the preview has read them, and stay until the next recording starts.
@@ -41,42 +38,13 @@ interface Elegast {
     /** Fetches the speaker models, about 34 MB. Does nothing when they are there or on their way. Starting a meeting does it too. */
     fun downloadSpeakerModels() {}
 
-    /**
-     * The tags of a note that could not be saved, such as on a full storage, with what was entered, or null. The tag
-     * step has closed by then, so the screen shows the reason and offers [retryTagSave]. A later save of the same note
-     * that works clears it.
-     */
-    val tagSaveFailure: StateFlow<TagSaveFailure?> get() = NO_TAG_FAILURE
-
-    /**
-     * Every note whose tags could not be saved, one entry per note, oldest first; [tagSaveFailure] is the first. A later
-     * failure of another note never replaces an entry, and they are kept over a restart of the app.
-     */
-    val tagSaveFailures: StateFlow<List<TagSaveFailure>> get() = NO_TAG_FAILURES
-
-    /** Saves every entry of [tagSaveFailures] again. Does nothing when there is none. */
-    fun retryTagSave() {}
-
-    /** Forgets [tagSaveFailure] when the user gives up on it. */
-    fun dismissTagSaveFailure() {}
-
-    /** Forgets the entry of note [noteId] in [tagSaveFailures]. */
-    fun dismissTagSaveFailure(noteId: String) {}
-
     fun cancelSpeakerModelDownload() {}
 
-    /**
-     * Starts a note of this [mode]. An open tag step is closed without tags first. The result says why nothing started,
-     * for example when the microphone permission is missing.
-     */
+    /** Starts a note of this [mode]. The result says why nothing started, for example when the microphone permission is missing. */
     fun start(mode: NoteMode): StartResult
 
-    /**
-     * Stops the running recording. The note is then transcribed in the background. With [withTagStep] the id of the
-     * kept note appears in [tagPrompt] before [recordingState] goes back to idle. Nothing appears when the recording
-     * held no sound, and never for a note of a mode that does not [NoteMode.asksForTags].
-     */
-    fun stop(withTagStep: Boolean = false)
+    /** Stops the running recording. The note is saved and then transcribed in the background. */
+    fun stop()
 
     /** Notes newest first. An empty [query] matches every note. The query searches the transcript text. */
     fun notes(query: String = "", filter: NoteFilter = NoteFilter()): Flow<List<NoteSummary>>
@@ -158,9 +126,9 @@ interface Elegast {
 
     /**
      * Sets the note limits. A note older than [maxAgeMonths] months is deleted, and while all notes together take more
-     * than [maxBytes] the oldest go first. A note goes as with [delete]: its audio, tags and added parts go with it. A
+     * than [maxBytes] the oldest go first. A note goes as with [delete]: its audio and added parts go with it. A
      * null value means no limit, and both are off unless the user sets them. A note is never deleted while it is
-     * recorded, waits for or is in its reading, is in its tag step, has an added part that is not done, or ended less
+     * recorded, waits for or is in its reading, has an added part that is not done, or ended less
      * than a minute ago. [maxAgeMonths] is at least 1.
      */
     fun setNoteLimits(maxBytes: Long?, maxAgeMonths: Int?)
@@ -184,47 +152,11 @@ interface Elegast {
      */
     fun setSpeechLanguage(code: String?)
 
-    /** Every tag, sorted by label. */
-    fun tags(): Flow<List<Tag>>
-
-    /**
-     * Gives the note its tags and closes the tag step; it also adds tags to a note that has no tag step open, such as one
-     * kept from the library. Tags a note has stay. [typed] is split on spaces and commas and every word is resolved
-     * to a tag, a word that matches no tag makes a new one. [pickedTagIds] are existing tags. It returns at once: the save
-     * runs in the core and finishes also when the calling screen is gone.
-     */
-    fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>)
-
-    /** Closes the tag step of note [noteId] without tags. The step of a newer note stays open. */
-    fun dismissTagPrompt(noteId: String)
-
-    /** Starts recording a short spoken clip of tag words. It stops by itself after [TAG_CLIP_MAX_MS]. */
-    fun startTagClip(): StartResult
-
-    /** Stops the clip and reads it. The words are lowercase without punctuation, ready to be used as typed words. */
-    suspend fun finishTagClip(): TagClipResult
-
-    fun cancelTagClip()
-
-    /** Makes a tag with this label. Refused when the label is empty or already a name of a tag. */
-    suspend fun createTag(label: String): TagResult
-
-    suspend fun renameTag(id: String, label: String): TagResult
-
-    suspend fun setTagAbout(id: String, about: String): TagResult
-
-    suspend fun addTagAlias(id: String, alias: String): TagResult
-
-    suspend fun removeTagAlias(id: String, alias: String): TagResult
-
-    /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
-    suspend fun deleteTag(id: String): TagResult
-
     // Recording more into a note
 
     /**
      * Starts a recording whose text is added to the end of note [noteId], after a paragraph break, instead of making a
-     * new note. Stop it with [stop]: there is no tag step and no speaker step for it. Its audio stays a file of its own,
+     * new note. Stop it with [stop]: there is no speaker step for it. Its audio stays a file of its own,
      * listed in [Note.parts], so the note plays and exports every part in order. Only a note that is done can take more;
      * for any other note, or one that is itself an added part, the recording does not start.
      */
@@ -237,12 +169,6 @@ interface Elegast {
 
         /** The [liveTentative] of an implementation without live words. */
         val NO_WORDS: StateFlow<String> = MutableStateFlow("")
-
-        /** The [tagSaveFailure] of an implementation that cannot fail to save. */
-        val NO_TAG_FAILURE: StateFlow<TagSaveFailure?> = MutableStateFlow(null)
-
-        /** The [tagSaveFailures] of an implementation that cannot fail to save. */
-        val NO_TAG_FAILURES: StateFlow<List<TagSaveFailure>> = MutableStateFlow(emptyList())
 
         /** The [speakerModelState] of an implementation without meeting mode. */
         val NO_SPEAKER_MODELS: StateFlow<ModelState> = MutableStateFlow(ModelState.Missing)
@@ -257,27 +183,17 @@ interface Elegast {
     }
 }
 
-/**
- * What kind of note a recording is. A [QUICK] note is saved and gone: it never gets a tag step after it stops. A [NOTE]
- * and a [MEETING] open the tag step, see [asksForTags]. Tags can be added to any note later with [Elegast.finishTagging].
- */
+/** What kind of note a recording is: a [NOTE], or a [MEETING] that is split by speaker after it is read. */
 enum class NoteMode(val id: String) {
-    QUICK("quick"),
     NOTE("note"),
     MEETING("meeting");
 
-    /** True when the tag step opens after a recording of this mode that was stopped with the tag step. */
-    val asksForTags: Boolean get() = this != QUICK
-
     companion object {
-        fun fromId(id: String): NoteMode = entries.firstOrNull { it.id == id } ?: QUICK
+        fun fromId(id: String): NoteMode = entries.firstOrNull { it.id == id } ?: NOTE
     }
 }
 
 enum class NoteStatus { RECORDING, PENDING, TRANSCRIBING, DONE, FAILED }
-
-/** The longest spoken tag clip in milliseconds. The core stops the microphone there, and a screen finishes the clip then. */
-const val TAG_CLIP_MAX_MS = 30_000L
 
 enum class StartResult {
     STARTED,
@@ -349,15 +265,14 @@ data class ModelInfo(
 )
 
 /**
- * A range of days, both ends inclusive and optional, modes, tags and languages. A note matches when it has any of the
- * tags, is of any of the modes and is in any of the languages; an empty set means no narrowing. The day of a note is its
+ * A range of days, both ends inclusive and optional, modes and languages. A note matches when it is of any of the modes
+ * and is in any of the languages; an empty set means no narrowing. The day of a note is its
  * date in the time zone it was made in, the date the screens show.
  */
 data class NoteFilter(
     val fromDate: LocalDate? = null,
     val toDate: LocalDate? = null,
     val modes: Set<NoteMode> = emptySet(),
-    val tagIds: Set<String> = emptySet(),
     /** Language codes such as `en`. */
     val languages: Set<String> = emptySet(),
 )
@@ -376,8 +291,6 @@ data class NoteSummary(
     val error: String?,
     /** True when the audio file was deleted to keep within the audio limits. */
     val audioRemoved: Boolean = false,
-    /** Main labels of the tags. */
-    val tags: List<String> = emptyList(),
     /** The absolute path of the kept audio file, or null when there is none (not saved yet, or deleted, see [audioRemoved]). */
     val audioPath: String? = null,
     /** Why the note failed or lacks speaker labels: null when [error] is null, [FailureReason.UNKNOWN] for an error saved without a code. */
@@ -454,7 +367,7 @@ sealed interface ExportSelection {
     /** The notes with these ids. One id exports one note. */
     data class Notes(val ids: List<String>) : ExportSelection
 
-    /** The notes the list would show for this [query] and [filter]: a date range, tags, a mode and a language. */
+    /** The notes the list would show for this [query] and [filter]: a date range, a mode and a language. */
     data class Matching(val filter: NoteFilter, val query: String = "") : ExportSelection
 
     data object Everything : ExportSelection
@@ -479,28 +392,6 @@ data class ShareExport(
     /** The same things as [errors], with a code each for the screen to translate. */
     val problems: List<ShareProblem> = emptyList(),
 )
-
-data class Tag(
-    val id: String,
-    val label: String,
-    val about: String,
-    /** Every name that resolves to this tag, the main label included. */
-    val aliases: List<String>,
-    val noteCount: Int,
-)
-
-sealed interface TagResult {
-    data object Ok : TagResult
-
-    /** [message] is the raw English text for the log. Screens show [reason]; [args] fill its text. */
-    data class Refused(val message: String, val reason: FailureReason = FailureReason.UNKNOWN, val args: List<String> = emptyList()) : TagResult
-}
-
-/** [error] is the raw English text for the log, [reason] says what to show. */
-data class TagClipResult(val words: List<String>, val error: String? = null, val reason: FailureReason? = null)
-
-/** The entry of a tag step that could not be saved, kept so nothing typed is lost. [reason] is the raw cause for the log, [code] says what to show. */
-data class TagSaveFailure(val noteId: String, val typed: String, val pickedTagIds: List<String>, val reason: String, val code: FailureReason = FailureReason.UNKNOWN)
 
 /** One thing the user should know about an export file. [text] is the raw English text, [count] the notes it is about. */
 data class ShareProblem(val reason: FailureReason, val count: Int, val text: String)
@@ -545,13 +436,6 @@ enum class FailureReason {
 
     /** A database write failed. */
     SAVE_FAILED,
-    TAG_NEEDS_LABEL,
-    TAG_GONE,
-    ALIAS_EMPTY,
-
-    /** [TagResult.Refused.args]: the name, then the label of the tag that holds it. */
-    ALIAS_TAKEN,
-    MAIN_ALIAS_STAYS,
     EXPORT_NO_NOTES,
     EXPORT_NOTHING_CHOSEN,
     EXPORT_NO_AUDIO,

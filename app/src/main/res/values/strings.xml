@@ -59,7 +59,6 @@
     <string name="export_chooser">Export notes</string>
     <string name="export_nothing">Nothing was exported</string>
     <string name="export_problems">Some problems: %1$s</string>
-    <string name="mode_quick_note">Quick note</string>
     <string name="mode_note">Note</string>
     <string name="mode_meeting">Meeting</string>
     <string name="export_title">Export</string>
@@ -91,7 +90,6 @@
     <string name="export_loading">Loading</string>
     <string name="export_date_range">Date range</string>
     <string name="export_to">to</string>
-    <string name="export_tags">Tags</string>
     <string name="export_mode">Mode</string>
     <string name="export_language">Language</string>
     <string name="export_no_languages">No languages yet</string>
@@ -116,8 +114,8 @@
         <item quantity="one">Delete %1$d note?</item>
         <item quantity="other">Delete %1$d notes?</item>
     </plurals>
-    <string name="library_delete_text_one">The text, the tags and the audio of this note are deleted. This cannot be undone.</string>
-    <string name="library_delete_text_many">The text, the tags and the audio of these notes are deleted. This cannot be undone.</string>
+    <string name="library_delete_text_one">The text and the audio of this note are deleted. This cannot be undone.</string>
+    <string name="library_delete_text_many">The text and the audio of these notes are deleted. This cannot be undone.</string>
     <string name="note_audio_deleted">audio deleted</string>
     <string name="note_retry">Retry</string>
     <string name="status_recording">recording</string>
@@ -125,19 +123,12 @@
     <string name="status_transcribing">transcribing</string>
     <string name="status_done">done</string>
     <string name="status_failed">failed</string>
-    <string name="mode_short_quick">Quick</string>
     <string name="mode_short_note">Note</string>
     <string name="mode_short_meeting">Meeting</string>
     <string name="filter_date">Date</string>
     <string name="filter_mode">Mode</string>
-    <string name="filter_tags">Tags</string>
     <string name="filter_language">Language</string>
-    <plurals name="tag_count">
-        <item quantity="one">%1$d tag</item>
-        <item quantity="other">%1$d tags</item>
-    </plurals>
     <string name="filter_clear">Clear filters</string>
-    <string name="filter_no_tags">No tags yet</string>
     <string name="filter_to">" to "</string>
     <string name="filter_title">Filter</string>
     <string name="filter_date_range">Date range</string>
@@ -151,7 +142,6 @@
     <string name="note_retry_transcription">Try the transcription again</string>
     <string name="note_edit_text">Edit text</string>
     <string name="note_more_actions">More actions</string>
-    <string name="note_add_tags">Add tags</string>
     <string name="note_save_failed">The text could not be saved. The note is unchanged.</string>
     <string name="note_empty_done">No words were heard in this note.</string>
     <string name="note_empty_failed">This note could not be transcribed. The recording is kept. Use the retry button.</string>
@@ -159,8 +149,7 @@
     <string name="note_discard_title">Discard your changes?</string>
     <string name="note_discard_text">The text of this note stays as it was saved.</string>
     <string name="note_discard">Discard</string>
-    <string name="note_delete_text">The text, the tags and the audio of this note are deleted. This cannot be undone.</string>
-    <string name="note_type_tags">Type tags</string>
+    <string name="note_delete_text">The text and the audio of this note are deleted. This cannot be undone.</string>
     <string name="note_empty_paragraph">Empty removes this paragraph</string>
     <string name="speaker_label">Speaker %1$d</string>
     <string name="models_title">Transcription models</string>
@@ -193,11 +182,6 @@
         <item quantity="other">The transcription stopped the app %1$d times. Retry it, or delete the note.</item>
     </plurals>
     <string name="fail_save">It could not be saved</string>
-    <string name="fail_tag_needs_label">A tag needs a label</string>
-    <string name="fail_tag_gone">The tag no longer exists</string>
-    <string name="fail_alias_empty">A name cannot be empty</string>
-    <string name="fail_alias_taken">\"%1$s\" is already a name of the tag \"%2$s\"</string>
-    <string name="fail_main_alias">The main label always stays a name of the tag</string>
     <string name="fail_export_no_notes">There are no notes to export</string>
     <string name="fail_export_nothing_chosen">Choose text, audio or both</string>
     <string name="fail_export_no_audio">None of these notes has an audio file left</string>
@@ -236,21 +220,17 @@
     <string name="hint_model_failed">The transcription model could not be downloaded: %1$s. Notes are recorded and wait. Tap here to try again.</string>
     <string name="hint_model_open">Open the models</string>
     <string name="record_stop_recording">Stop recording</string>
-    <string name="record_a_note">Record a note</string>
-    <string name="record_more_types">More note types</string>
     <string name="settings_title">Settings</string>
     <string name="settings_export">Export notes</string>
     <string name="settings_export_sub">Share or save a copy</string>
     <string name="settings_app">App</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_tags">Tags</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_live_words">Live words</string>
     <string name="settings_live_words_sub">Show words while you speak</string>
     <string name="settings_preferences">Preferences</string>
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Speed and memory on this phone</string>
-    <string name="settings_default_action">Default record action</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_phone">Phone language</string>
     <string name="settings_language_sub">%1$s. Applies from the next note.</string>
@@ -280,7 +260,7 @@
     <string name="audio_keep_for">Keep for</string>
     <string name="unit_gb">GB</string>
     <string name="unit_months">months</string>
-    <string name="audio_limits_hint">An empty field means no limit. When a limit is passed, the oldest audio files are deleted. Notes, text and tags stay. Default: 10 GB and 6 months.</string>
+    <string name="audio_limits_hint">An empty field means no limit. When a limit is passed, the oldest audio files are deleted. Notes and text stay. Default: 10 GB and 6 months.</string>
     <string name="audio_limits_off">Limits are off while audio is not kept</string>
     <string name="audio_saved_all">All changes saved</string>
     <string name="audio_fix_fields">Fix the fields above</string>
@@ -294,7 +274,7 @@
     <string name="audio_stop_text">The audio of every note that is already transcribed is deleted now, and new notes keep no audio. The transcripts stay. This cannot be undone.</string>
     <string name="audio_stop_confirm">Delete audio</string>
     <string name="audio_limits_title">Use these limits?</string>
-    <string name="audio_limits_text">Audio over the new limits is deleted now, oldest first. Transcripts, text and tags are never deleted. This cannot be undone.</string>
+    <string name="audio_limits_text">Audio over the new limits is deleted now, oldest first. Transcripts and text are never deleted. This cannot be undone.</string>
     <string name="audio_limits_confirm">Save and delete</string>
     <string name="savebar_revert">Revert</string>
     <string name="savebar_save">Save</string>
@@ -313,7 +293,7 @@
     <string name="limit_size_mb">%1$s MB</string>
     <string name="notes_of_mb">of %1$s MB</string>
     <string name="notes_summary">Notes: %1$s</string>
-    <string name="notes_limits_hint">Both are off unless you set them. When a limit is passed, the oldest notes are deleted with their audio and tags. A note that is still recorded or read is never deleted.</string>
+    <string name="notes_limits_hint">Both are off unless you set them. When a limit is passed, the oldest notes are deleted with their audio. A note that is still recorded or read is never deleted.</string>
     <string name="limit_invalid_mb">Use a number of %1$d or more, or leave it empty.</string>
     <string name="notes_counting">Counting the notes over the new limits</string>
     <string name="notes_deletes_none">No note is over the new limits now</string>
@@ -321,62 +301,22 @@
         <item quantity="one">Deletes %1$d note now</item>
         <item quantity="other">Deletes %1$d notes now</item>
     </plurals>
-    <string name="notes_limits_text_none">No note is over these limits now. From now on, every note that passes them is deleted with its audio and tags. This cannot be undone.</string>
+    <string name="notes_limits_text_none">No note is over these limits now. From now on, every note that passes them is deleted with its audio. This cannot be undone.</string>
     <plurals name="notes_limits_text">
-        <item quantity="one">%1$d note is deleted now with its audio and tags, and from now on every note that passes these limits. This cannot be undone.</item>
-        <item quantity="other">%1$d notes are deleted now with their audio and tags, and from now on every note that passes these limits. This cannot be undone.</item>
+        <item quantity="one">%1$d note is deleted now with its audio, and from now on every note that passes these limits. This cannot be undone.</item>
+        <item quantity="other">%1$d notes are deleted now with their audio, and from now on every note that passes these limits. This cannot be undone.</item>
     </plurals>
-    <string name="tags_title">Tags</string>
-    <string name="tags_empty">No tags yet. A word you type in the tag step becomes a tag.</string>
     <string name="common_loading">Loading</string>
     <string name="note_not_found">This note is not there any more</string>
-    <string name="tag_not_found">This tag is not there any more</string>
-    <string name="tags_new_label">Label of the new tag</string>
-    <string name="tags_new">New tag</string>
-    <string name="tag_default_title">Tag</string>
-    <string name="tag_main_label">Main label</string>
-    <string name="tag_about">About</string>
-    <string name="tag_aliases">Aliases</string>
-    <string name="tag_remove_alias">Remove alias %1$s</string>
-    <string name="tag_alias_remove_title">Remove the name %1$s?</string>
-    <string name="tag_alias_remove_text">Words that you say or type as this name are no longer turned into this tag. You can add the name again.</string>
-    <string name="tag_alias_remove">Remove</string>
-    <string name="tag_new_alias">New alias</string>
-    <string name="tag_aliases_hint">Words like these are turned into the main label.</string>
-    <string name="tag_delete">Delete tag</string>
-    <string name="tag_delete_no_note">No note has it.</string>
-    <plurals name="tag_delete_taken_off">
-        <item quantity="one">It is taken off %1$d note. The note and its text stay.</item>
-        <item quantity="other">It is taken off %1$d notes. The notes and their text stay.</item>
-    </plurals>
-    <string name="tag_delete_text">The tag and its aliases are removed. %1$s This cannot be undone.</string>
-    <string name="tagstep_title">Add tags</string>
-    <string name="tagstep_closes">Closes in %1$d s</string>
-    <string name="tagstep_placeholder">Type or speak tags</string>
-    <string name="tagstep_empty">No tags yet. A word you type here becomes a tag.</string>
-    <string name="tagstep_mic_missing">The microphone permission is missing</string>
-    <string name="tagstep_mic_failed">The microphone could not start</string>
-    <string name="tagstep_stop_dictating">Stop dictating tags</string>
-    <string name="tagstep_dictate">Dictate tags</string>
-    <string name="tagfail_title">Tags not saved</string>
-    <string name="tagfail_entry">What you entered: %1$s</string>
-    <string name="tagfail_reason">Reason: %1$s</string>
-    <string name="tagfail_note">The note itself is kept.</string>
-    <string name="tagfail_retry">Retry</string>
-    <string name="tagfail_dismiss">Dismiss</string>
-    <plurals name="tagfail_more">
-        <item quantity="one">One more note waits with tags that were not saved. Retry saves them all.</item>
-        <item quantity="other">%1$d more notes wait with tags that were not saved. Retry saves them all.</item>
-    </plurals>
     <string name="app_name">Elegast</string>
-    <string name="widget_description">Tap to start a quick note, tap again to stop. It is saved without tags.</string>
-    <string name="widget_quick_label">Quick note</string>
-    <string name="widget_note_description">Tap to start a quick note, the arrow starts a note or a meeting. Tap again to stop.</string>
+    <string name="widget_description">Tap to start a note, tap again to stop.</string>
+    <string name="widget_note_label">Note</string>
+    <string name="widget_note_description">Tap to start a note, the arrow starts a note or a meeting. Tap again to stop.</string>
     <string name="widget_note_sub">Tap to start</string>
     <string name="widget_stop">Stop</string>
     <string name="widget_starting">Starting</string>
     <string name="widget_more">More note types</string>
-    <string name="tile_label">Quick note</string>
+    <string name="tile_label">New note</string>
     <string name="tile_idle">Tap to record</string>
     <string name="tile_recording">Recording, tap to stop</string>
     <!-- Recording more into an open note -->

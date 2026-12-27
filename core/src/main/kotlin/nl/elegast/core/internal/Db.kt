@@ -17,8 +17,10 @@ import androidx.room.RawQuery
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.Flow
 import nl.elegast.core.NoteStatus
 
@@ -44,7 +46,7 @@ internal data class NoteEntity(
      * The note this row is a later recording of, or null for a note of its own. Such a part is no note in the list: its
      * text goes to the end of that note once read, and its audio stays its own file. See [NoteDao.appendTranscript].
      * It has no index on purpose: a new index makes the automatic migration rebuild the notes table, and dropping the old
-     * table takes the text and tags with it through their foreign keys. Notes are few, so a scan is cheap.
+     * table takes the text with it through its foreign key. Notes are few, so a scan is cheap.
      */
     @ColumnInfo(name = "append_to", defaultValue = "NULL") val appendTo: String? = null,
 )
@@ -97,49 +99,11 @@ internal data class StoredNoteRow(
     /** The title, paragraph texts and speaker names in UTF-8 bytes. */
     @ColumnInfo(name = "text_bytes") val textBytes: Long,
     val paragraphs: Int,
-    val tags: Int,
 )
 
 @Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "segments_fts")
 internal data class SegmentFts(val text: String)
-
-@Entity(tableName = "tags")
-internal data class TagEntity(
-    @PrimaryKey val id: String,
-    val label: String,
-    val about: String,
-)
-
-/** Every label and alias of a tag, with the folded form that must be unique over all tags. */
-@Entity(
-    tableName = "tag_aliases",
-    foreignKeys = [ForeignKey(TagEntity::class, ["id"], ["tag_id"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("tag_id")],
-)
-internal data class TagAliasEntity(
-    @PrimaryKey @ColumnInfo(name = "alias_fold") val aliasFold: String,
-    val alias: String,
-    @ColumnInfo(name = "tag_id") val tagId: String,
-)
-
-@Entity(
-    tableName = "note_tags",
-    primaryKeys = ["note_id", "tag_id"],
-    foreignKeys = [
-        ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(TagEntity::class, ["id"], ["tag_id"], onDelete = ForeignKey.CASCADE),
-    ],
-    indices = [Index("tag_id")],
-)
-internal data class NoteTagEntity(
-    @ColumnInfo(name = "note_id") val noteId: String,
-    @ColumnInfo(name = "tag_id") val tagId: String,
-)
-
-internal data class NoteLabel(val noteId: String, val label: String)
-
-internal data class TagCount(val tagId: String, val count: Int)
 
 /** The notes of their own with their parts and sizes, for the note limits. See [StoredNoteRow]. */
 internal const val STORED_NOTES =
@@ -148,13 +112,12 @@ internal const val STORED_NOTES =
         "(SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id AND p.status != 'done') AS open_parts, " +
         "1 + (SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id) AS row_count, " +
         "LENGTH(CAST(n.title AS BLOB)) + COALESCE((SELECT SUM(LENGTH(CAST(s.text AS BLOB)) + COALESCE(LENGTH(CAST(s.speaker AS BLOB)), 0)) FROM segments s WHERE s.note_id = n.id), 0) AS text_bytes, " +
-        "(SELECT COUNT(*) FROM segments s WHERE s.note_id = n.id) AS paragraphs, " +
-        "(SELECT COUNT(*) FROM note_tags t WHERE t.note_id = n.id) AS tags " +
+        "(SELECT COUNT(*) FROM segments s WHERE s.note_id = n.id) AS paragraphs " +
         "FROM notes n WHERE n.append_to IS NULL ORDER BY n.rowid"
 
 @Dao
 internal interface NoteDao {
-    @RawQuery(observedEntities = [NoteEntity::class, SegmentEntity::class, NoteTagEntity::class])
+    @RawQuery(observedEntities = [NoteEntity::class, SegmentEntity::class])
     fun observeNotes(query: SupportSQLiteQuery): Flow<List<NoteEntity>>
 
     @Query("SELECT * FROM notes WHERE id = :id")
@@ -412,79 +375,35 @@ internal fun partFirstIndex(taken: List<Int>, position: Int, count: Int): Int {
 /** The paragraph numbers each added part has, see [partFirstIndex]. A part never gets near this many paragraphs. */
 internal const val PART_INDEX_BLOCK = 1 shl 16
 
-/** The tag queries run on the calling thread, inside a transaction where they change data. */
-@Dao
-internal interface TagDao {
-    @Query("SELECT * FROM tags")
-    fun allTags(): List<TagEntity>
-
-    @Query("SELECT * FROM tags")
-    fun observeTags(): Flow<List<TagEntity>>
-
-    @Query("SELECT * FROM tag_aliases")
-    fun observeAliases(): Flow<List<TagAliasEntity>>
-
-    @Query("SELECT tag_id AS tagId, COUNT(*) AS count FROM note_tags GROUP BY tag_id")
-    fun observeCounts(): Flow<List<TagCount>>
-
-    @Query("SELECT note_tags.note_id AS noteId, tags.label AS label FROM note_tags JOIN tags ON tags.id = note_tags.tag_id")
-    fun observeNoteLabels(): Flow<List<NoteLabel>>
-
-    @Query("SELECT note_tags.note_id AS noteId, tags.label AS label FROM note_tags JOIN tags ON tags.id = note_tags.tag_id")
-    fun allNoteLabels(): List<NoteLabel>
-
-    @Query("SELECT * FROM tags WHERE id = :id")
-    fun tag(id: String): TagEntity?
-
-    @Query("SELECT tag_id FROM tag_aliases WHERE alias_fold = :fold")
-    fun aliasOwner(fold: String): String?
-
-    @Query("SELECT alias FROM tag_aliases WHERE tag_id = :id")
-    fun aliases(id: String): List<String>
-
-    @Insert
-    fun insertTag(tag: TagEntity)
-
-    @Insert
-    fun insertAlias(alias: TagAliasEntity)
-
-    @Query("DELETE FROM tag_aliases WHERE tag_id = :id AND alias_fold = :fold")
-    fun deleteAlias(id: String, fold: String)
-
-    @Query("UPDATE tags SET label = :label WHERE id = :id")
-    fun updateLabel(id: String, label: String)
-
-    @Query("UPDATE tags SET about = :about WHERE id = :id")
-    fun updateAbout(id: String, about: String)
-
-    @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (:noteId, :tagId)")
-    fun addNoteTag(noteId: String, tagId: String)
-
-    @Query("DELETE FROM tags WHERE id = :id")
-    fun deleteTag(id: String)
-}
-
 @DeleteTable(tableName = "tag_links")
 internal class DropTagLinks : AutoMigrationSpec
+
+/** Version 7 has no tags. A note once kept as a quick note becomes a plain note. */
+@DeleteTable(tableName = "note_tags")
+@DeleteTable(tableName = "tag_aliases")
+@DeleteTable(tableName = "tags")
+internal class DropTags : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL("UPDATE notes SET mode = 'note' WHERE mode NOT IN ('note', 'meeting')")
+    }
+}
 
 @Database(
     entities = [
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
-        TagEntity::class, TagAliasEntity::class, NoteTagEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7, spec = DropTags::class),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {
     abstract fun notes(): NoteDao
-
-    abstract fun tags(): TagDao
 
     /** Merges the search index, so the words of deleted notes do not stay in its older parts. */
     fun optimizeSearch() = openHelper.writableDatabase.execSQL("INSERT INTO segments_fts(segments_fts) VALUES('optimize')")

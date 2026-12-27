@@ -9,7 +9,7 @@ import org.junit.Test
 
 class LastNoteTest {
     private fun note(id: String, createdAt: Long, status: NoteStatus = NoteStatus.DONE) =
-        NoteSummary(id, id, createdAt, 0, 1_000, NoteMode.QUICK, "en", status, null)
+        NoteSummary(id, id, createdAt, 0, 1_000, NoteMode.NOTE, "en", status, null)
 
     @Test fun noNotesGiveNoLink() {
         assertNull(lastNote(emptyList(), null, 0))

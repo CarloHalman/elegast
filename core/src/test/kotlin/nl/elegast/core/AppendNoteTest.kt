@@ -35,7 +35,7 @@ class AppendNoteTest {
     private var clock = PipelineFixture.NOW
 
     /** Records part [id] to note "n1" and stops it, as the recorder does. */
-    private fun recordPart(id: String, seconds: Int = 1, mode: NoteMode = NoteMode.QUICK) = runBlocking {
+    private fun recordPart(id: String, seconds: Int = 1, mode: NoteMode = NoteMode.NOTE) = runBlocking {
         val pcm = f.pipeline.startNote(id, ++clock, 0, mode, appendTo = "n1")
         pcm.writeBytes(ByteArray(seconds * 32_000) { 1 })
         assertTrue(f.pipeline.finishRecording(id, null))
@@ -84,7 +84,7 @@ class AppendNoteTest {
         val segments = f.dao.getSegments("n1")
         assertEquals(listOf("One", "Buy milk today", "Later"), segments.map { it.text })
         assertEquals(5000L, segments[2].startMs)
-        val note = f.dao.note("n1").toNote(segments, null, f.dao.getParts("n1"))
+        val note = f.dao.note("n1").toNote(segments, f.dao.getParts("n1"))
         assertEquals(listOf("p1", "p2"), note.parts.map { it.id })
         assertEquals(listOf(f.dao.note("n1").audioPath, f.dao.note("p1").audioPath, f.dao.note("p2").audioPath), note.audioPaths)
         assertEquals(6000L, note.totalDurationMs)
@@ -108,7 +108,7 @@ class AppendNoteTest {
     @Test
     fun aMeetingPartIsReadWithoutSpeakers() {
         doneNote("Hello all", mode = NoteMode.MEETING)
-        // The recorder keeps a part as a quick note; even one marked a meeting gets no speakers.
+        // The recorder keeps a part as a plain note; even one marked a meeting gets no speakers.
         recordPart("p1", mode = NoteMode.MEETING)
         var asked = false
 
@@ -134,7 +134,7 @@ class AppendNoteTest {
     @Test
     fun aKillWhileAddingLeavesTheNoteAndTheNewAudioIsReadAfterTheRestart() = runBlocking {
         doneNote("First thought")
-        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.QUICK, appendTo = "n1")
+        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.NOTE, appendTo = "n1")
         pcm.writeBytes(ByteArray(32_000) { 1 })
         // The process dies while recording: the row says recording, the file holds what was heard.
         val restarted = f.restartWith(f.dao.copy())
@@ -152,7 +152,7 @@ class AppendNoteTest {
     fun aPartWhoseRowWasLostComesBackAsAPartOfItsNote() = runBlocking {
         doneNote("First thought")
         val beforeStart = f.dao.copy()
-        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.QUICK, appendTo = "n1")
+        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.NOTE, appendTo = "n1")
         pcm.writeBytes(ByteArray(32_000) { 1 })
         // A power loss undid the insert of the row; the files stayed.
         val restarted = f.restartWith(beforeStart)
@@ -334,7 +334,7 @@ class AppendNoteTest {
     @Test
     fun aPartBeingRecordedWhenItsNoteIsDeletedBecomesANoteOfItsOwn() = runBlocking {
         doneNote("First thought")
-        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.QUICK, appendTo = "n1")
+        val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.NOTE, appendTo = "n1")
         pcm.writeBytes(ByteArray(32_000) { 1 })
 
         f.pipeline.delete(listOf("n1"), activeId = "p1")
@@ -427,7 +427,7 @@ class AppendNoteTest {
         assertEquals(listOf("n1.ogg", "p1.ogg"), files.map { it?.name })
         assertEquals("a.ogg", Export.audioName("a.md", files[0]!!))
         assertEquals("a_part2.ogg", Export.audioName("a.md", files[1]!!, part = 2))
-        val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), null, f.dao.getParts("n1"))
+        val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), f.dao.getParts("n1"))
         val markdown = Export.markdown(note, "a.ogg", listOf("a_part2.ogg"))
         assertTrue(markdown, markdown.contains("audio: a.ogg\naudio_added:\n  - a_part2.ogg\n"))
         assertTrue(markdown, markdown.contains("duration_seconds: 3.0\n"))
@@ -449,7 +449,7 @@ class AppendNoteTest {
         val files = f.pipeline.startExportAudio().withParts(f.dao.note("n1"))
 
         assertEquals(listOf(null, null, "p2.ogg"), files.map { it?.name })
-        val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), null, f.dao.getParts("n1"))
+        val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), f.dao.getParts("n1"))
         assertEquals(listOf(null, null, f.dao.note("p2").audioPath), note.audioTrack.map { it.path })
         assertEquals(listOf(2000L, 1000L, 3000L), note.audioTrack.map { it.durationMs })
         val zip = nl.elegast.core.internal.ShareBundle.build(

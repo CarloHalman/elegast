@@ -73,16 +73,11 @@ fun grantRecordPermissions() {
     shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
 }
 
-/** Sets the default record action, as the setting does. Without it a new install records a quick note. */
-fun setDefaultRecordAction(mode: nl.elegast.core.NoteMode) {
-    nl.elegast.app.RecordPrefs(ApplicationProvider.getApplicationContext<Application>()).defaultAction = mode
-}
-
 /** Where the test clock starts, in milliseconds. */
 const val TEST_CLOCK_START = 1_000_000L
 
 /**
- * Makes the timers of the record screen and the tag step follow the Compose test clock, so a test decides how much
+ * Makes the timers of the record screen follow the Compose test clock, so a test decides how much
  * time passes. Robolectric leaves the system wall clock running in real time.
  */
 fun ComposeTestRule.useTestClock() {

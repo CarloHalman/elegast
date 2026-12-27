@@ -28,18 +28,14 @@ import nl.elegast.core.Settings
 import nl.elegast.core.ShareExport
 import nl.elegast.core.ShareProblem
 import nl.elegast.core.StartResult
-import nl.elegast.core.Tag
-import nl.elegast.core.TagClipResult
-import nl.elegast.core.TagResult
-import nl.elegast.core.TagSaveFailure
 
 /**
  * An in memory [Elegast] for the screen tests. It follows the rules of the interface that the screens lean on: one
- * recording at a time, a stop that holds sound opens the tag step, a start closes an open tag step, a tag step is
- * saved once. Every call is kept in a list so a test can see what the screens asked for.
+ * recording at a time, and a stopped note waits in the list for its text. Every call is kept in a list so a test can
+ * see what the screens asked for.
  */
 class FakeElegast : Elegast {
-    // The view model of the tag clip asks the source for the core, so the newest fake is what the app gets.
+    // The widgets and the tile ask the source for the core, so the newest fake is what the app gets.
     init {
         ElegastSource.override = this
     }
@@ -47,31 +43,21 @@ class FakeElegast : Elegast {
     private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     private val _model = MutableStateFlow<ModelState>(ModelState.Missing)
     private val _settings = MutableStateFlow(Settings())
-    private val _prompt = MutableStateFlow<String?>(null)
     private val _live = MutableStateFlow("")
     private val _liveTentative = MutableStateFlow("")
     private val _level = MutableStateFlow(0f)
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
-    private val _tags = MutableStateFlow<List<Tag>>(emptyList())
     private val _kept = MutableStateFlow(0L)
 
     override val recordingState: StateFlow<RecordingState> = _recording
     override val modelState: StateFlow<ModelState> = _model
     override val settings: StateFlow<Settings> = _settings
-    override val tagPrompt: StateFlow<String?> = _prompt
     override val liveTranscript: StateFlow<String> = _live
     override val liveTentative: StateFlow<String> = _liveTentative
     override val inputLevel: StateFlow<Float> = _level
 
     /** What the next [start] answers when nothing is recording. */
     var nextStartResult: StartResult = StartResult.STARTED
-
-    /** Whether a recording that stops held sound, so that the tag step opens. */
-    var heardSound = true
-
-    /** The text that [finishTagClip] gives back. */
-    var clipResult = TagClipResult(emptyList())
-    var clipStartResult: StartResult = StartResult.STARTED
 
     /** The time the next recording reports as its start. */
     var clockMillis: () -> Long = { AppClock.now() }
@@ -80,9 +66,7 @@ class FakeElegast : Elegast {
 
     val startCalls = mutableListOf<NoteMode>()
     val startResults = mutableListOf<StartResult>()
-    val stopCalls = mutableListOf<Boolean>()
-    val finishTaggingCalls = mutableListOf<Triple<String, String, List<String>>>()
-    var dismissPromptCalls = 0
+    var stopCalls = 0
     val noteQueries = mutableListOf<Pair<String, NoteFilter>>()
     val retried = mutableListOf<String>()
     val deleted = mutableListOf<List<String>>()
@@ -93,10 +77,6 @@ class FakeElegast : Elegast {
     val modelUrls = mutableListOf<String>()
     val audioLimitCalls = mutableListOf<Pair<Long?, Int?>>()
     val keepNoAudioCalls = mutableListOf<Boolean>()
-    val tagCalls = mutableListOf<String>()
-    var tagClipStarts = 0
-    var tagClipCancels = 0
-    var tagClipFinishes = 0
 
     // Setup helpers for the tests.
 
@@ -109,10 +89,7 @@ class FakeElegast : Elegast {
     fun setLevel(level: Float) { _level.value = level }
     fun setKeptBytes(bytes: Long) { _kept.value = bytes }
     fun setNotes(vararg notes: Note) { _notes.value = notes.toList() }
-    fun setTags(vararg tags: Tag) { _tags.value = tags.toList() }
     fun setRecording(state: RecordingState) { _recording.value = state }
-    fun setPrompt(noteId: String?) { _prompt.value = noteId }
-    fun tagList(): List<Tag> = _tags.value
     fun noteList(): List<Note> = _notes.value
 
     /** How many recordings were really started. */
@@ -126,22 +103,18 @@ class FakeElegast : Elegast {
         }
         startResults += result
         if (result == StartResult.STARTED) {
-            // A new note closes an open tag step without tags.
-            _prompt.value = null
             counter++
             _recording.value = RecordingState.Recording("note-$counter", clockMillis(), mode)
         }
         return result
     }
 
-    override fun stop(withTagStep: Boolean) {
-        stopCalls += withTagStep
+    override fun stop() {
+        stopCalls++
         val state = _recording.value as? RecordingState.Recording ?: return
-        state.appendTo?.let { partStopped(it, state.noteId) }
-        if (withTagStep && heardSound && state.mode.asksForTags) {
-            _notes.value = listOf(testNote(state.noteId, "", NoteStatus.PENDING)) + _notes.value
-            _prompt.value = state.noteId
-        }
+        val appendTo = state.appendTo
+        if (appendTo != null) partStopped(appendTo, state.noteId)
+        else _notes.value = listOf(testNote(state.noteId, "", NoteStatus.PENDING, mode = state.mode)) + _notes.value
         _recording.value = RecordingState.Idle
     }
 
@@ -164,10 +137,6 @@ class FakeElegast : Elegast {
         if (filter.toDate != null && day > filter.toDate) return false
         if (filter.modes.isNotEmpty() && s.mode !in filter.modes) return false
         if (filter.languages.isNotEmpty() && s.language !in filter.languages) return false
-        if (filter.tagIds.isNotEmpty()) {
-            val labels = _tags.value.filter { it.id in filter.tagIds }.map { it.label }
-            if (s.tags.none { it in labels }) return false
-        }
         return true
     }
 
@@ -298,128 +267,6 @@ class FakeElegast : Elegast {
         _settings.value = _settings.value.copy(liveWords = on)
     }
 
-    /** While set, [tags] gives nothing until it is completed, so a test sees the first frame of a screen before its tags load. */
-    var tagsGate: CompletableDeferred<Unit>? = null
-
-    override fun tags(): Flow<List<Tag>> = flow {
-        tagsGate?.await()
-        emitAll(_tags.map { list -> list.sortedBy { it.label.lowercase() } })
-    }
-
-    override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
-        finishTaggingCalls += Triple(noteId, typed, pickedTagIds)
-        val known = _notes.value.firstOrNull { it.summary.id == noteId } ?: return
-        val words = typed.split(' ', ',').filter { it.isNotBlank() }
-        val labels = mutableListOf<String>()
-        for (word in words) {
-            val existing = _tags.value.firstOrNull { tag -> tag.aliases.any { fold(it) == fold(word) } }
-            if (existing == null) {
-                counter++
-                _tags.value = _tags.value + Tag("tag-$counter", word, "", listOf(word), 1)
-                labels += word
-            } else {
-                labels += existing.label
-            }
-        }
-        labels += _tags.value.filter { it.id in pickedTagIds }.map { it.label }
-        labels.addAll(0, known.summary.tags)
-        _notes.value = _notes.value.map { n ->
-            if (n.summary.id == noteId) n.copy(summary = n.summary.copy(tags = labels.distinct())) else n
-        }
-        if (_prompt.value == noteId) _prompt.value = null
-    }
-
-    private val _tagFailure = MutableStateFlow<TagSaveFailure?>(null)
-    private val _tagFailures = MutableStateFlow<List<TagSaveFailure>>(emptyList())
-    override val tagSaveFailure: StateFlow<TagSaveFailure?> = _tagFailure
-    override val tagSaveFailures: StateFlow<List<TagSaveFailure>> = _tagFailures
-    var retryTagSaveCalls = 0
-    var dismissTagSaveFailureCalls = 0
-
-    fun setTagSaveFailure(failure: TagSaveFailure?) = setTagSaveFailures(listOfNotNull(failure))
-
-    fun setTagSaveFailures(failures: List<TagSaveFailure>) {
-        _tagFailures.value = failures
-        _tagFailure.value = failures.firstOrNull()
-    }
-
-    override fun retryTagSave() {
-        retryTagSaveCalls++
-    }
-
-    override fun dismissTagSaveFailure() {
-        dismissTagSaveFailureCalls++
-        setTagSaveFailures(_tagFailures.value.drop(1))
-    }
-
-    override fun dismissTagSaveFailure(noteId: String) {
-        dismissTagSaveFailureCalls++
-        setTagSaveFailures(_tagFailures.value.filter { it.noteId != noteId })
-    }
-
-    override fun dismissTagPrompt(noteId: String) {
-        dismissPromptCalls++
-        if (_prompt.value == noteId) _prompt.value = null
-    }
-
-    override fun startTagClip(): StartResult {
-        tagClipStarts++
-        return clipStartResult
-    }
-
-    override suspend fun finishTagClip(): TagClipResult {
-        tagClipFinishes++
-        return clipResult
-    }
-
-    override fun cancelTagClip() {
-        tagClipCancels++
-    }
-
-    private fun taken(name: String): TagResult.Refused =
-        TagResult.Refused("That name is already used", FailureReason.ALIAS_TAKEN, listOf(name.trim(), _tags.value.first { tag -> tag.aliases.any { fold(it) == fold(name) } }.label))
-
-    override suspend fun createTag(label: String): TagResult {
-        tagCalls += "create:$label"
-        if (label.isBlank()) return TagResult.Refused("The label is empty", FailureReason.TAG_NEEDS_LABEL)
-        if (_tags.value.any { tag -> tag.aliases.any { fold(it) == fold(label) } }) return taken(label)
-        counter++
-        _tags.value = _tags.value + Tag("tag-$counter", label.trim(), "", listOf(label.trim()), 0)
-        return TagResult.Ok
-    }
-
-    override suspend fun renameTag(id: String, label: String): TagResult {
-        tagCalls += "rename:$id:$label"
-        if (_tags.value.any { it.id != id && it.aliases.any { a -> fold(a) == fold(label) } }) return taken(label)
-        _tags.value = _tags.value.map { if (it.id == id) it.copy(label = label.trim(), aliases = (listOf(label.trim()) + it.aliases.drop(1))) else it }
-        return TagResult.Ok
-    }
-
-    override suspend fun setTagAbout(id: String, about: String): TagResult {
-        tagCalls += "about:$id:$about"
-        _tags.value = _tags.value.map { if (it.id == id) it.copy(about = about.trim()) else it }
-        return TagResult.Ok
-    }
-
-    override suspend fun addTagAlias(id: String, alias: String): TagResult {
-        tagCalls += "alias+:$id:$alias"
-        if (_tags.value.any { it.aliases.any { a -> fold(a) == fold(alias) } }) return taken(alias)
-        _tags.value = _tags.value.map { if (it.id == id) it.copy(aliases = it.aliases + alias.trim()) else it }
-        return TagResult.Ok
-    }
-
-    override suspend fun removeTagAlias(id: String, alias: String): TagResult {
-        tagCalls += "alias-:$id:$alias"
-        _tags.value = _tags.value.map { if (it.id == id) it.copy(aliases = it.aliases - alias) else it }
-        return TagResult.Ok
-    }
-
-    override suspend fun deleteTag(id: String): TagResult {
-        tagCalls += "delete:$id"
-        _tags.value = _tags.value.filter { it.id != id }
-        return TagResult.Ok
-    }
-
     // Recording more into a note: like the core, only a done note takes more, and the part shows in Note.parts.
 
     val appendCalls = mutableListOf<String>()
@@ -437,7 +284,7 @@ class FakeElegast : Elegast {
         if (result == StartResult.STARTED) {
             counter++
             val partId = "part-$counter"
-            _recording.value = RecordingState.Recording(partId, clockMillis(), NoteMode.QUICK, appendTo = noteId)
+            _recording.value = RecordingState.Recording(partId, clockMillis(), NoteMode.NOTE, appendTo = noteId)
             setParts(noteId, note!!.parts + NotePart(partId, NoteStatus.RECORDING, null, 0, null))
         }
         return result
@@ -462,9 +309,8 @@ fun testNote(
     status: NoteStatus = NoteStatus.DONE,
     text: String = title,
     createdAtMillis: Long = 1_700_000_000_000L,
-    mode: NoteMode = NoteMode.QUICK,
+    mode: NoteMode = NoteMode.NOTE,
     language: String? = "en",
-    tags: List<String> = emptyList(),
     durationMs: Long = 12_000,
     error: String? = null,
     audioRemoved: Boolean = false,
@@ -472,9 +318,7 @@ fun testNote(
     errorReason: FailureReason? = error?.let { FailureReason.UNKNOWN },
     errorCount: Int = 0,
 ): Note = Note(
-    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath, errorReason, errorCount),
+    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, audioPath, errorReason, errorCount),
     if (text.isEmpty()) emptyList() else listOf(Segment(0, 0, durationMs, null, text)),
 )
 
-fun testTag(id: String, label: String, about: String = "", noteCount: Int = 0, aliases: List<String> = listOf(label)): Tag =
-    Tag(id, label, about, aliases, noteCount)

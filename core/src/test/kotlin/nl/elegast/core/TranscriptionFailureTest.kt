@@ -158,7 +158,7 @@ class TranscriptionFailureTest {
 
         f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) { throw java.net.UnknownHostException("no host") }
 
-        val summary = f.dao.note("n1").toSummary(null)
+        val summary = f.dao.note("n1").toSummary()
         assertEquals(FailureReason.NO_NETWORK, summary.errorReason)
         assertEquals("no host", summary.error)
     }

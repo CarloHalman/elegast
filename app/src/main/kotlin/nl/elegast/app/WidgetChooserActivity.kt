@@ -50,8 +50,7 @@ class WidgetChooserActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The launcher says where the widget sits, so the chooser can open right under it.
         val anchor = intent.sourceBounds
-        // The big part of the widget starts the default action, so the chooser offers the other kinds.
-        val modes = chooserModes(RecordPrefs(this).defaultAction)
+        val modes = chooserModes()
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
@@ -133,5 +132,5 @@ private fun ChooserRow(mode: NoteMode, onClick: () -> Unit) {
     }
 }
 
-/** The kinds of note the chooser lists: every kind except the one the big part of the widget starts. */
-internal fun chooserModes(default: NoteMode): List<NoteMode> = NoteMode.entries.filter { it != default }
+/** The kinds of note the chooser lists: a note and a meeting. */
+internal fun chooserModes(): List<NoteMode> = NoteMode.entries

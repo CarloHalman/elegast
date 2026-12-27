@@ -33,12 +33,12 @@ import org.junit.runner.RunWith
 class LibrarySelectShiftTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
-    private val titles = listOf("Plain note", "Tagged note", "Failed note", "A very long title that never fits on one line of a small phone screen at all", "Meeting note", "No language")
+    private val titles = listOf("Plain note", "Second note", "Failed note", "A very long title that never fits on one line of a small phone screen at all", "Meeting note", "No language")
 
     private fun showLibrary(fontScale: Float = 1f, width: Dp = Dp.Unspecified) {
         fake.setNotes(
             testNote("n1", titles[0]),
-            testNote("n2", titles[1], tags = listOf("home", "work")),
+            testNote("n2", titles[1]),
             testNote("n3", titles[2], status = NoteStatus.FAILED, error = "boom"),
             testNote("n4", titles[3], audioRemoved = true),
             testNote("n5", titles[4], mode = NoteMode.MEETING),

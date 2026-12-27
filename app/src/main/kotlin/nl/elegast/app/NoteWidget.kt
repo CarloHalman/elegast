@@ -12,8 +12,8 @@ import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /**
- * The 2 wide home screen widget: a blue pill. The big part starts the note of the "Default record action" setting (a quick note at first) and stops a running note again. The arrow
- * part opens a small floating chooser with the other kinds of note, as a widget cannot hold a dropdown, and a pick starts that
+ * The 2 wide home screen widget: a blue pill. The big part starts a note and stops a running note again. The arrow
+ * part opens a small floating chooser with the kinds of note, a note or a meeting, as a widget cannot hold a dropdown, and a pick starts that
  * note at once. A running note turns it orange with a stop square and its time, and the arrow part fades.
  */
 class NoteWidget : RecordWidget() {
@@ -35,7 +35,7 @@ class NoteWidget : RecordWidget() {
         /** The widget for a recording [state]. [widthDp] is the width the launcher gave it, or null when it is not known. */
         internal fun views(context: Context, state: RecordingState, widthDp: Int? = null): RemoteViews {
             val recording = state != RecordingState.Idle
-            val mode = RecordPrefs(context).defaultAction
+            val mode = NoteMode.NOTE
             val views = RemoteViews(context.packageName, R.layout.widget_note)
             views.setInt(R.id.widget_root, "setBackgroundResource", if (recording) R.drawable.widget_bg_orange else R.drawable.widget_bg_blue)
             // The herb is an opaque colour blended to the background, so it has no see through setting to show an overlap.

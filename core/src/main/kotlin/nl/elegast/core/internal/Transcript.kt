@@ -52,7 +52,7 @@ internal object Splitting {
 
 /**
  * Reads a recorded file: [cutter] finds the pieces of speech and [read] reads each one. The caller holds the model only
- * inside [read], one piece at a time, so a spoken tag or the live preview of the next recording waits for one piece and
+ * inside [read], one piece at a time, so the live preview of the next recording waits for one piece and
  * not for the whole note.
  */
 internal suspend fun transcribeSpeech(pcm: File, cutter: SpeechCutter, read: suspend (Speech) -> TranscriptResult): TranscriptResult {

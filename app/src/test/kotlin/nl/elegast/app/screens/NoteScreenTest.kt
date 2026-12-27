@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.FailureReason
@@ -43,15 +42,13 @@ class NoteScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun showsTitleFactsTagsAndText() {
-        fake.setNotes(testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home", "urgent"), language = "nl"))
+    @Test fun showsTitleFactsAndText() {
+        fake.setNotes(testNote("n1", "Call the plumber", text = "Call the plumber about the leak", language = "nl"))
         show()
         rule.onAllNodesWithText("Call the plumber").assertCountEquals(1)
         rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
-        rule.onNodeWithText("home").assertIsDisplayed()
-        rule.onNodeWithText("urgent").assertIsDisplayed()
         rule.onNodeWithText("Dutch").assertIsDisplayed()
-        rule.onNodeWithText("Quick").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("00:12").assertIsDisplayed()
     }
 
@@ -217,9 +214,9 @@ class NoteScreenTest {
         rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
-    @Test fun aVeryLongTitleAndTagStayInside() {
+    @Test fun aVeryLongTitleStaysInside() {
         val long = "word".repeat(300)
-        fake.setNotes(testNote("n1", long, tags = listOf(long)))
+        fake.setNotes(testNote("n1", long))
         show()
         rule.onNodeWithContentDescription("Back").assertIsDisplayed()
         rule.onNodeWithContentDescription("More actions").assertIsDisplayed()
@@ -232,32 +229,10 @@ class NoteScreenTest {
         assertEquals(1, backs)
     }
 
-    @Test fun aNoteModeHasItsOwnName() {
-        fake.setNotes(testNote("m", "Standup", mode = NoteMode.NOTE))
+    @Test fun aMeetingHasItsOwnName() {
+        fake.setNotes(testNote("m", "Standup", mode = NoteMode.MEETING))
         show("m")
-        rule.onNodeWithText("Note").assertIsDisplayed()
-    }
-
-    @Test fun tagsCanBeAddedLaterFromTheNote() {
-        fake.setNotes(testNote("n1", "Plans", tags = listOf("home")))
-        show()
-        rule.onNodeWithText("Add tags").performClick()
-        rule.onNode(hasSetTextAction()).performTextInput("work ideas")
-        rule.onNodeWithText("Add").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(Triple("n1", "work ideas", emptyList<String>())), fake.finishTaggingCalls)
-        rule.onNodeWithText("work").assertIsDisplayed()
-        rule.onNodeWithText("home").assertIsDisplayed()
-    }
-
-    @Test fun tagsCanBeTickedLaterFromTheNote() {
-        fake.setTags(testTag("t1", "work"))
-        fake.setNotes(testNote("n1", "Plans", tags = listOf("home")))
-        show()
-        rule.onNodeWithText("Add tags").performClick()
-        rule.onNodeWithText("work").performClick()
-        rule.onNodeWithText("Add").performClick()
-        assertEquals(listOf(Triple("n1", "", listOf("t1"))), fake.finishTaggingCalls)
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
     }
 
     @Test fun exportAndDeleteLiveOnlyInTheMenu() {
@@ -431,7 +406,7 @@ class NoteScreenTest {
         rule.onNodeWithContentDescription("Record more").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Stop and add to the note").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(false), fake.stopCalls)
+        assertEquals(1, fake.stopCalls)
         rule.onAllNodesWithText("Adding to this note").assertCountEquals(0)
         rule.onNodeWithText("Adding the new recording", substring = true).assertExists()
     }
@@ -492,7 +467,7 @@ class NoteScreenTest {
     @Test fun theFactsScrollWithTheText() {
         fake.setNotes(twoParagraphs())
         show()
-        val facts = rule.onNodeWithText("Quick").getBoundsInRoot()
+        val facts = rule.onNodeWithText("Note").getBoundsInRoot()
         val text = rule.onNodeWithText("First part").getBoundsInRoot()
         // Both are in the one scrolling list: the facts sit right above the first paragraph.
         assertEquals(true, facts.bottom < text.top)
@@ -501,31 +476,9 @@ class NoteScreenTest {
     @Test fun theEndOfTheTranscriptionChangesOnlyTheStateWord() {
         fake.setNotes(testNote("n1", "Later", NoteStatus.TRANSCRIBING, text = "", language = null))
         show()
-        val add = rule.onNodeWithText("Add tags").getBoundsInRoot()
+        val mode = rule.onNodeWithText("Note").getBoundsInRoot()
         fake.setNotes(testNote("n1", "Later", NoteStatus.DONE, text = "", language = "en"))
         rule.waitForIdle()
-        assertSameBounds("add tags", add, rule.onNodeWithText("Add tags").getBoundsInRoot(), checkSize = false)
-    }
-
-    // A failed tag add shows where it was made (#112)
-
-    @Test fun aTagSaveThatFailedForThisNoteShowsOnTheNoteScreen() {
-        fake.setNotes(twoParagraphs())
-        show()
-        fake.setTagSaveFailure(nl.elegast.core.TagSaveFailure("n1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE))
-        rule.waitForIdle()
-        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
-        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
-        rule.onNodeWithText("Dismiss").performClick()
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
-    }
-
-    @Test fun aTagSaveThatFailedForAnotherNoteIsNotShownHere() {
-        fake.setNotes(twoParagraphs())
-        show()
-        fake.setTagSaveFailure(nl.elegast.core.TagSaveFailure("other", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE))
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+        assertSameBounds("mode", mode, rule.onNodeWithText("Note").getBoundsInRoot())
     }
 }

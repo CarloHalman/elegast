@@ -14,7 +14,6 @@ import android.content.Context
 
 /** What the filter menu of the library holds. Every part is optional. */
 data class LibraryFilter(
-    val tagIds: Set<String> = emptySet(),
     val from: LocalDate? = null,
     val to: LocalDate? = null,
     /** The library picks one mode, the export screen several. Empty means every mode. */
@@ -24,27 +23,25 @@ data class LibraryFilter(
 ) {
     /** How many parts are set. A date range counts as one. */
     val activeCount: Int
-        get() = listOf(tagIds.isNotEmpty(), from != null || to != null, modes.isNotEmpty(), languages.isNotEmpty()).count { it }
+        get() = listOf(from != null || to != null, modes.isNotEmpty(), languages.isNotEmpty()).count { it }
 
     /** The filter as plain values that survive a rotation and the app being stopped in the background. */
-    fun toSaved(): List<Any> = listOf(ArrayList(tagIds), from?.toString().orEmpty(), to?.toString().orEmpty(), modes.map { it.name }, ArrayList(languages))
+    fun toSaved(): List<Any> = listOf(from?.toString().orEmpty(), to?.toString().orEmpty(), modes.map { it.name }, ArrayList(languages))
 
     fun toCore(): NoteFilter = NoteFilter(
         fromDate = from,
         toDate = to,
         modes = modes,
-        tagIds = tagIds,
         languages = languages,
     )
 
     companion object {
         /** Gives back a filter from [toSaved]. */
         fun fromSaved(saved: List<Any?>): LibraryFilter = LibraryFilter(
-            tagIds = (saved[0] as List<*>).filterIsInstance<String>().toSet(),
-            from = (saved[1] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
-            to = (saved[2] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
-            modes = (saved[3] as List<*>).filterIsInstance<String>().map { NoteMode.valueOf(it) }.toSet(),
-            languages = (saved[4] as List<*>).filterIsInstance<String>().toSet(),
+            from = (saved[0] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
+            to = (saved[1] as String).ifEmpty { null }?.let { LocalDate.parse(it) },
+            modes = (saved[2] as List<*>).filterIsInstance<String>().mapNotNull { name -> NoteMode.entries.firstOrNull { it.name == name } }.toSet(),
+            languages = (saved[3] as List<*>).filterIsInstance<String>().toSet(),
         )
 
         val Saver = listSaver<LibraryFilter, Any>(save = { it.toSaved() }, restore = { fromSaved(it) })

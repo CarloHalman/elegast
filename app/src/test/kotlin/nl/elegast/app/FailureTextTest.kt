@@ -17,7 +17,7 @@ class FailureTextTest {
 
     @Test fun everyReasonHasAText() {
         for (reason in FailureReason.entries) {
-            val text = failureText(context, reason, args = listOf("a", "b"), count = 2)
+            val text = failureText(context, reason, count = 2)
             assertTrue("$reason", text.isNotBlank())
         }
     }
@@ -27,8 +27,7 @@ class FailureTextTest {
         assertEquals("Something went wrong", failureText(context, FailureReason.UNKNOWN))
     }
 
-    @Test fun theNamesAndCountsAreFilledIn() {
-        assertEquals("\"work\" is already a name of the tag \"Job\"", failureText(context, FailureReason.ALIAS_TAKEN, listOf("work", "Job")))
+    @Test fun theCountsAreFilledIn() {
         assertEquals("2 notes have no audio file left, so they have none in the export", failureText(context, ShareProblem(FailureReason.EXPORT_AUDIO_MISSING, 2, "x")))
     }
 

@@ -12,7 +12,7 @@ internal object ElegastSource {
     fun get(context: Context): Elegast = override ?: Elegast.get(context)
 }
 
-/** The time the timers on the record screen and the tag step read. A test sets [source] to its own clock. */
+/** The time the timers on the record screen read. A test sets [source] to its own clock. */
 internal object AppClock {
     @Volatile
     var source: () -> Long = System::currentTimeMillis

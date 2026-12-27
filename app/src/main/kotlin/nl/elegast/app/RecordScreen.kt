@@ -27,7 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,67 +75,66 @@ fun startOrAsk(context: Context, askPermission: () -> Unit, start: () -> Unit) {
     if (microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) askPermission() else start()
 }
 
+/** Starts a note of a mode or stops the running one. A second tap right after the first does nothing, and then it gives false. */
+class RecordControl(private val tap: (NoteMode?) -> Boolean) {
+    fun start(mode: NoteMode): Boolean = tap(mode)
+
+    fun stop(): Boolean = tap(null)
+}
+
 /**
- * Starts or stops a note of [mode]. Without the microphone permission it asks for it, and the note starts once it is
- * granted. Stopping opens the tag step, except for a quick note.
- * A second tap right after the first does nothing, and then the toggle gives false.
+ * The record control of a screen. Without the microphone permission a start asks for it, and the note starts once it is
+ * granted. A stopped note is saved and shows in the library.
  */
 @Composable
-fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boolean) -> Boolean {
+fun rememberRecordControl(elegast: Elegast): RecordControl {
     val context = LocalContext.current
+    // The kind of note that waits for the permission answer; kept when the screen is made again meanwhile.
+    var asking by rememberSaveable { mutableStateOf(NoteMode.NOTE) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startNote(context, elegast, mode)
+        if (granted) startNote(context, elegast, asking)
     }
     val guard = remember { TapGuard() }
-    return remember(elegast, mode) {
-        toggle@{ recording: Boolean ->
-            if (!guard.accept(SystemClock.uptimeMillis())) return@toggle false
-            if (recording) {
-                elegast.stop(withTagStep = true)
+    return remember(elegast) {
+        RecordControl tap@{ mode ->
+            if (!guard.accept(SystemClock.uptimeMillis())) return@tap false
+            if (mode == null) {
+                elegast.stop()
             } else {
-                startOrAsk(context, { ask.launch(Manifest.permission.RECORD_AUDIO) }) { startNote(context, elegast, mode) }
+                startOrAsk(context, {
+                    asking = mode
+                    ask.launch(Manifest.permission.RECORD_AUDIO)
+                }) { startNote(context, elegast, mode) }
             }
             true
         }
     }
 }
 
-/**
- * The main screen: the live words at the top, a small waveform with the timer, and the record button at the bottom.
- * While a note waits for its tags the tag step takes the place of the middle part and the button stays where it is.
- */
+/** The main screen: the live words at the top, a small waveform with the timer, and the two start buttons above the library. */
 @Composable
 fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit, onOpenNote: (String) -> Unit = {}, onModels: () -> Unit = onSettings) {
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
-    val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-    val modes = rememberRecordModes(elegast)
-    val mode = modes.mode
-    val step = prompt
+    val control = rememberRecordControl(elegast)
 
     Box(Modifier.fillMaxSize()) {
-        HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else if (step != null) 0.7f else 1f)
-        if (step != null) {
-            // The note id keys the step, so every new note starts with an empty step.
-            androidx.compose.runtime.key(step) { TagStepScreen(elegast, step, recording, mode, modes::toggle, modes::pick) }
-        } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
-                    IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
-                }
-                TagSaveFailureNotice(elegast, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                LiveTranscript(elegast, recording, Modifier.weight(1f), onModels)
-                Meter(elegast, recording)
-                RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)
-                LibraryShelf(onLibrary)
+        HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else 1f)
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
+                IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
             }
+            LiveTranscript(elegast, recording, Modifier.weight(1f), onModels)
+            Meter(elegast, recording)
+            RecordButtons(recording, { val _ = control.start(it) }, { val _ = control.stop() })
+            LibraryShelf(onLibrary)
         }
     }
 }
 
 /**
  * The library button as the shelf at the bottom of the screen: a bar over the full width and down to the bottom edge, with the
- * navigation bar below it, drawn as part of the bottom section. The record button sits above it.
+ * navigation bar below it, drawn as part of the bottom section. The record buttons sit above it.
  */
 @Composable
 private fun LibraryShelf(onClick: () -> Unit) {
@@ -154,15 +155,15 @@ private fun LibraryShelf(onClick: () -> Unit) {
     }
 }
 
-/** The record button and the meter above it are 396 dp wide with 24 dp at the sides, or as wide as the screen allows. */
+/** The record buttons and the meter above them are 396 dp wide with 24 dp at the sides, or as wide as the screen allows. */
 internal fun Modifier.recordWidth(): Modifier =
     fillMaxWidth().padding(horizontal = RECORD_SIDE_MARGIN).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 396.dp).fillMaxWidth()
 
-/** The space left and right of the record button and the voice bar. */
-private val RECORD_SIDE_MARGIN = 24.dp
+/** The space left and right of the record buttons and the voice bar, and between the two buttons. */
+internal val RECORD_SIDE_MARGIN = 24.dp
 
 /** The height of the library shelf, its top line included. */
 internal val SHELF_HEIGHT = 56.dp
 
-/** The space between the record button and what is below it. */
+/** The space between the record buttons and what is below them. */
 internal val RECORD_BOTTOM_MARGIN = 16.dp

@@ -11,23 +11,18 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
@@ -36,15 +31,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.After
-import androidx.test.core.app.ActivityScenario
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
-/** The tag card over the home screen, the mode chooser, and the two widgets as the launcher draws them. */
+/** The mode chooser, the two widgets as the launcher draws them, and the tile. */
 @RunWith(AndroidJUnit4::class)
 class WidgetScreensTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -54,16 +47,9 @@ class WidgetScreensTest {
     @Before fun setUp() {
         grantRecordPermissions()
         fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = "", mode = NoteMode.NOTE))
-        fake.setTags(testTag("a", "home", noteCount = 2), testTag("b", "work", noteCount = 1))
         app.getSharedPreferences("widget", 0).edit().clear().commit()
         // A request of an earlier test that nobody took must not start a note here.
         TileRequests.take()
-    }
-
-    private fun showCard() {
-        fake.setPrompt("note-1")
-        rule.setScreen { TagCardScreen(fake, "note-1") }
-        rule.waitForIdle()
     }
 
     /** The widget as the launcher builds it, as a view tree. */
@@ -71,64 +57,9 @@ class WidgetScreensTest {
 
     private fun View.text(id: Int): TextView = findViewById(id)
 
-    @Test fun theCardShowsItsPartsAndTheTagsAsChips() {
-        showCard()
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-        rule.onNodeWithText("Note").assertIsDisplayed()
-        rule.onNodeWithText("Closes in 5 s").assertIsDisplayed()
-        rule.onNodeWithText("Type or speak tags").assertIsDisplayed()
-        rule.onNodeWithText("home").assertIsDisplayed()
-        rule.onNodeWithText("work").assertIsDisplayed()
-        rule.onNodeWithText("OK").assertIsDisplayed()
-    }
-
-    @Test fun withoutTagsTheCardSaysWordsBecomeTags() {
-        fake.setTags()
-        showCard()
-        rule.onNodeWithText("No tags yet. A word you type here becomes a tag.").assertIsDisplayed()
-    }
-
-    @Test fun typedWordsAndTickedTagsAreSavedOnOk() {
-        showCard()
-        rule.onNode(hasSetTextAction()).performTextInput("plumber")
-        rule.onNodeWithText("work").performClick()
-        rule.onNodeWithText("OK").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(Triple("note-1", "plumber", listOf("b"))), fake.finishTaggingCalls)
-        assertNull(fake.tagPrompt.value)
-    }
-
-    @Test fun aTouchedCardStopsCountingAndWaitsForOk() {
-        showCard()
-        rule.onNode(hasSetTextAction()).performTextInput("idea")
-        rule.passTime(20_000)
-        rule.settle()
-        rule.waitForIdle()
-        assertTrue(fake.finishTaggingCalls.isEmpty())
-        rule.onNodeWithText("OK").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(Triple("note-1", "idea", emptyList<String>())), fake.finishTaggingCalls)
-    }
-
-    @Test fun anUntouchedCardClosesByItself() {
-        showCard()
-        rule.passTime(5_600)
-        rule.settle()
-        rule.waitForIdle()
-        assertEquals(1, fake.finishTaggingCalls.size)
-    }
-
-    @Test fun backSavesTheCard() {
-        showCard()
-        rule.onNode(hasSetTextAction()).performTextInput("later")
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitForIdle()
-        assertEquals(1, fake.finishTaggingCalls.size)
-    }
-
     @Test fun theChooserListsNoteAndMeetingAndBothCanBePicked() {
         val picked = mutableListOf<NoteMode>()
-        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = { picked += it }, onDismiss = {}) }
+        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(), onPick = { picked += it }, onDismiss = {}) }
         rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("Meeting").assertIsDisplayed()
         // The rows are tall enough to hit.
@@ -141,16 +72,16 @@ class WidgetScreensTest {
 
     @Test fun theChooserDismissesOnATapOutsideTheCardButNotOnARow() {
         var dismissed = 0
-        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = {}, onDismiss = { dismissed++ }) }
+        rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(), onPick = {}, onDismiss = { dismissed++ }) }
         rule.onNodeWithText("Meeting").performClick()
         assertEquals(0, dismissed)
         rule.onRoot().performTouchInput { click(Offset(2f, 2f)) }
         assertEquals(1, dismissed)
     }
 
-    @Test fun theWideWidgetStartsAQuickNoteAndTheArrowOpensTheChooser() {
+    @Test fun theWideWidgetStartsANoteAndTheArrowOpensTheChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Idle))
-        assertEquals("Quick note", view.text(R.id.widget_title).text.toString())
+        assertEquals("Note", view.text(R.id.widget_title).text.toString())
         assertEquals("Tap to start", view.text(R.id.widget_sub).text.toString())
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_sub).visibility)
         assertEquals(View.GONE, view.findViewById<View>(R.id.widget_timer).visibility)
@@ -166,7 +97,7 @@ class WidgetScreensTest {
         val narrow = render(NoteWidget.views(app, RecordingState.Idle, widthDp = 110))
         assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_title).visibility)
         assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_sub).visibility)
-        assertEquals("the icon still names what it does", "Quick note", narrow.findViewById<View>(R.id.widget_start).contentDescription.toString())
+        assertEquals("the icon still names what it does", "Note", narrow.findViewById<View>(R.id.widget_start).contentDescription.toString())
         val unknown = render(NoteWidget.views(app, RecordingState.Idle))
         assertEquals("without a known width the label stays", View.VISIBLE, unknown.findViewById<View>(R.id.widget_title).visibility)
     }
@@ -186,43 +117,29 @@ class WidgetScreensTest {
         assertTrue(!view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
     }
 
-    @Test fun theSmallWidgetShowsItsLabelThenTheTimerOfAQuickNote() {
+    @Test fun theSmallWidgetShowsItsLabelThenTheTimerOfANote() {
         val idle = render(QuickNoteWidget.views(app, RecordingState.Idle))
-        assertEquals("Quick note", idle.text(R.id.widget_label).text.toString())
+        assertEquals("Note", idle.text(R.id.widget_label).text.toString())
         assertEquals(View.GONE, idle.findViewById<View>(R.id.widget_timer).visibility)
         assertTrue(idle.findViewById<View>(R.id.widget_root).hasOnClickListeners())
-        val running = render(QuickNoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis(), NoteMode.QUICK)))
+        val running = render(QuickNoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis(), NoteMode.NOTE)))
         assertEquals(View.GONE, running.findViewById<View>(R.id.widget_label).visibility)
         assertEquals(View.VISIBLE, running.findViewById<View>(R.id.widget_timer).visibility)
         val starting = render(QuickNoteWidget.views(app, RecordingState.Starting))
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
     }
 
-    @Test fun theChooserOffersTheKindsThatAreNotTheDefaultAction() {
-        assertEquals(listOf(NoteMode.NOTE, NoteMode.MEETING), chooserModes(NoteMode.QUICK))
-        assertEquals(listOf(NoteMode.QUICK, NoteMode.MEETING), chooserModes(NoteMode.NOTE))
-    }
-
-    @Test fun theWideWidgetFollowsTheDefaultRecordAction() {
-        ElegastSource.override = fake
-        try {
-            RecordPrefs(app).defaultAction = NoteMode.NOTE
-            assertEquals("Note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
-            RecordPrefs(app).defaultAction = NoteMode.QUICK
-            assertEquals("Quick note", render(NoteWidget.views(app, RecordingState.Idle)).text(R.id.widget_title).text.toString())
-        } finally {
-            app.getSharedPreferences("record", 0).edit().clear().commit()
-            ElegastSource.override = null
-        }
+    @Test fun theChooserOffersNoteAndMeeting() {
+        assertEquals(listOf(NoteMode.NOTE, NoteMode.MEETING), chooserModes())
     }
 
     @Test fun theAppClosesWhenTheNoteOfTheTileIsStopped() {
         ElegastSource.override = fake
         try {
             val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             assertTrue(!controller.get().isFinishing)
-            fake.stop(withTagStep = false)
+            fake.stop()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             assertTrue(controller.get().isFinishing)
         } finally {
@@ -233,9 +150,9 @@ class WidgetScreensTest {
     @Test fun theAppStaysOpenWhenItWasNotOpenedByTheTile() {
         ElegastSource.override = fake
         try {
-            fake.start(NoteMode.QUICK)
+            fake.start(NoteMode.NOTE)
             val controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
-            fake.stop(withTagStep = false)
+            fake.stop()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             assertTrue(!controller.get().isFinishing)
         } finally {
@@ -244,12 +161,12 @@ class WidgetScreensTest {
     }
 
     @Test fun theHerbWatermarkHasNoSeeThroughSettingSoItIsOneShade() {
-        listOf(NoteWidget.views(app, RecordingState.Idle), NoteWidget.views(app, RecordingState.Recording("n", 0, NoteMode.QUICK)), QuickNoteWidget.views(app, RecordingState.Idle)).forEach {
+        listOf(NoteWidget.views(app, RecordingState.Idle), NoteWidget.views(app, RecordingState.Recording("n", 0, NoteMode.NOTE)), QuickNoteWidget.views(app, RecordingState.Idle)).forEach {
             assertEquals(1f, render(it).findViewById<View>(R.id.widget_watermark).alpha, 0f)
         }
     }
 
-    @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartAQuickNote() {
+    @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartANote() {
         val intent = tileLaunch(app, RecordingState.Idle)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
         // The intent carries nothing: the launcher screen is open to every app, so the request goes inside the process.
@@ -262,7 +179,7 @@ class WidgetScreensTest {
 
     /** The extras the tile used to put in its intent, as another app could send them. */
     private fun foreignRequest(shownRecording: Boolean) = Intent(app, MainActivity::class.java)
-        .putExtra("nl.elegast.app.extra.RECORD_MODE", NoteMode.QUICK.id)
+        .putExtra("nl.elegast.app.extra.RECORD_MODE", NoteMode.NOTE.id)
         .putExtra("nl.elegast.app.extra.SHOWN_RECORDING", shownRecording)
         .putExtra("nl.elegast.app.extra.FROM_TILE", true)
 
@@ -273,7 +190,7 @@ class WidgetScreensTest {
             assertEquals(emptyList<NoteMode>(), fake.startCalls)
             controller.newIntent(foreignRequest(false))
             assertEquals(emptyList<NoteMode>(), fake.startCalls)
-            assertEquals(emptyList<Boolean>(), fake.stopCalls)
+            assertEquals(0, fake.stopCalls)
         } finally {
             ElegastSource.override = null
         }
@@ -282,13 +199,13 @@ class WidgetScreensTest {
     @Test fun anIntentFromAnotherAppCannotStopANote() {
         ElegastSource.override = fake
         try {
-            fake.start(NoteMode.QUICK)
+            fake.start(NoteMode.NOTE)
             val controller = Robolectric.buildActivity(MainActivity::class.java, foreignRequest(true)).setup()
             controller.newIntent(foreignRequest(true))
-            assertEquals(emptyList<Boolean>(), fake.stopCalls)
+            assertEquals(0, fake.stopCalls)
             assertTrue(fake.recordingState.value is RecordingState.Recording)
             // The screen does not close the app when this note ends either: it was not the tile that asked.
-            fake.stop(withTagStep = false)
+            fake.stop()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             assertTrue(!controller.get().isFinishing)
         } finally {
@@ -317,7 +234,7 @@ class WidgetScreensTest {
             val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
             assertEquals(emptyList<NoteMode>(), fake.startCalls)
             controller.newIntent(tileLaunch(app, RecordingState.Idle))
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             // It was taken, so a later start of the screen does not start a second note.
             assertNull(TileRequests.take())
         } finally {
@@ -338,7 +255,7 @@ class WidgetScreensTest {
             tileLaunch(app, RecordingState.Idle)
             now += TileRequests.MAX_AGE_MS
             Robolectric.buildActivity(MainActivity::class.java, intent).setup()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         } finally {
             AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
@@ -387,14 +304,14 @@ class WidgetScreensTest {
         AppClock.elapsedSource = { now }
         try {
             val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             // Made again with the tile's intent and no new tap: nothing starts.
             controller.recreate()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             // A request from before the screen was made again is not taken by it either.
             tileLaunch(app, RecordingState.Idle)
             controller.recreate()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             // Any start other than the tile's own then drops it.
             controller.newIntent(Intent(Intent.ACTION_MAIN).setClass(app, MainActivity::class.java))
             assertNull(TileRequests.take())
@@ -427,7 +344,7 @@ class WidgetScreensTest {
             val controller = Robolectric.buildActivity(MainActivity::class.java, launcher).setup(state)
             assertEquals(emptyList<NoteMode>(), fake.startCalls)
             controller.newIntent(tile)
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         } finally {
             AppClock.elapsedSource = SystemClock::elapsedRealtime
             ElegastSource.override = null
@@ -440,7 +357,7 @@ class WidgetScreensTest {
         try {
             val state = stateOfAnEndedScreen()
             Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup(state)
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
             assertNull(TileRequests.take())
         } finally {
             AppClock.elapsedSource = SystemClock::elapsedRealtime
@@ -463,74 +380,55 @@ class WidgetScreensTest {
         }
     }
 
-    @Test fun theSmallWidgetTapStartsAQuickNote() {
+    @Test fun theSmallWidgetTapStartsANote() {
         ElegastSource.override = fake
         try {
             val intent = Intent(app, QuickNoteActivity::class.java)
             Robolectric.buildActivity(QuickNoteActivity::class.java, intent).create().get()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
-        } finally {
-            ElegastSource.override = null
-        }
-    }
-
-    @Test fun theAppStartsAQuickNoteAtOnceWhenTheTileAsksForOne() {
-        ElegastSource.override = fake
-        try {
-            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).create().get()
-            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
-        } finally {
-            ElegastSource.override = null
-        }
-    }
-
-    @Test fun theAppStopsTheRunningNoteWhenTheTileAsksWhileANoteWithTagsRuns() {
-        ElegastSource.override = fake
-        try {
-            fake.start(NoteMode.NOTE)
-            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, fake.recordingState.value)).create().get()
-            assertEquals(listOf(true), fake.stopCalls)
             assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         } finally {
             ElegastSource.override = null
         }
     }
 
-    @Test fun theTileStopsAQuickNoteItselfAndOpensTheScreenForTheRest() {
-        assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Idle))
-        assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Starting))
-        assertEquals(TileTap.STOP_HERE, tileTap(RecordingState.Recording("n", 0, NoteMode.QUICK)))
-        assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Recording("n", 0, NoteMode.NOTE)))
+    @Test fun theAppStartsANoteAtOnceWhenTheTileAsksForOne() {
+        ElegastSource.override = fake
+        try {
+            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).create().get()
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
+        } finally {
+            ElegastSource.override = null
+        }
     }
 
-    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE)
+    @Test fun theAppStopsTheRunningNoteWhenTheTileAsksWhileANoteRuns() {
+        ElegastSource.override = fake
+        try {
+            fake.start(NoteMode.NOTE)
+            Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, fake.recordingState.value)).create().get()
+            assertEquals(1, fake.stopCalls)
+            assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
+        } finally {
+            ElegastSource.override = null
+        }
+    }
 
-    @Test fun theFailureCardShowsOverTheDimmedScreenWithRetryAndDismiss() {
-        fake.setTagSaveFailure(failure)
-        rule.setScreen { TagSaveFailureScreen(fake) }
-        rule.waitForIdle()
-        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
-        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
-        rule.onNodeWithText("Retry").performClick()
-        assertEquals(1, fake.retryTagSaveCalls)
-        rule.onNodeWithText("Dismiss").performClick()
-        rule.waitForIdle()
-        assertEquals(1, fake.dismissTagSaveFailureCalls)
-        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    @Test fun theTileStopsEveryRecordingItselfAndOpensTheScreenToStart() {
+        assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Idle))
+        assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Starting))
+        assertEquals(TileTap.STOP_HERE, tileTap(RecordingState.Recording("n", 0, NoteMode.NOTE)))
+        assertEquals(TileTap.STOP_HERE, tileTap(RecordingState.Recording("n", 0, NoteMode.MEETING)))
     }
 }
 
-/** The transparent screen of the widgets while a tag save fails. */
+/** The transparent screen of the widgets: a tap while a note records stops it, saves it and closes. */
 @RunWith(AndroidJUnit4::class)
-class QuickNoteFailureTest {
-    @get:Rule val rule = createEmptyComposeRule()
+class QuickNoteStopTest {
     private val fake = FakeElegast()
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE)
 
     @Before fun setUp() {
         grantRecordPermissions()
-        fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = "", mode = NoteMode.NOTE))
         ElegastSource.override = fake
         TileRequests.take()
     }
@@ -539,38 +437,27 @@ class QuickNoteFailureTest {
         ElegastSource.override = null
     }
 
-    private fun open(mode: NoteMode): QuickNoteActivity {
-        var opened: QuickNoteActivity? = null
-        ActivityScenario.launch<QuickNoteActivity>(
-            Intent(app, QuickNoteActivity::class.java).putExtra(QuickNoteActivity.EXTRA_MODE, mode.id),
-        ).onActivity { opened = it }
-        return opened!!
+    private fun open(mode: NoteMode, shownRecording: Boolean): QuickNoteActivity {
+        val intent = Intent(app, QuickNoteActivity::class.java)
+            .putExtra(QuickNoteActivity.EXTRA_MODE, mode.id)
+            .putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, shownRecording)
+        return Robolectric.buildActivity(QuickNoteActivity::class.java, intent).create().get()
     }
 
-    @Test fun theWidgetScreenStaysOpenForATagSaveThatFailsAndClosesOnDismiss() {
+    @Test fun aWidgetTapWhileANoteRecordsStopsItAndClosesWithoutACard() {
         fake.start(NoteMode.NOTE)
-        val activity = open(NoteMode.NOTE)
-        rule.waitForIdle()
-        // The tap stopped the running note and its tag card is open. Then the save fails and the step closes.
-        assertEquals(listOf(true), fake.stopCalls)
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-        fake.setTagSaveFailure(failure)
-        fake.setPrompt(null)
-        rule.waitForIdle()
-        assertTrue(!activity.isFinishing)
-        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
-        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
-        rule.onNodeWithText("Dismiss").performClick()
-        rule.waitForIdle()
-        assertEquals(1, fake.dismissTagSaveFailureCalls)
-        rule.waitUntil(5_000) { activity.isFinishing }
+        val activity = open(NoteMode.NOTE, shownRecording = true)
+        assertTrue(activity.isFinishing)
+        assertEquals(1, fake.stopCalls)
+        assertEquals(RecordingState.Idle, fake.recordingState.value)
+        assertEquals("note-1", fake.noteList().single().summary.id)
     }
 
-    @Test fun aFailureFromBeforeDoesNotHoldTheWidgetScreenOpen() {
-        fake.setTagSaveFailure(failure)
-        fake.start(NoteMode.QUICK)
-        val activity = open(NoteMode.QUICK)
-        rule.waitUntil(5_000) { activity.isFinishing }
-        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    @Test fun aWidgetTapWhileAMeetingRecordsStopsItToo() {
+        fake.start(NoteMode.MEETING)
+        val activity = open(NoteMode.NOTE, shownRecording = true)
+        assertTrue(activity.isFinishing)
+        assertEquals(1, fake.stopCalls)
+        assertEquals(NoteMode.MEETING, fake.noteList().single().summary.mode)
     }
 }

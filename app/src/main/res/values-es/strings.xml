@@ -61,7 +61,6 @@
     <string name="export_chooser">Exportar notas</string>
     <string name="export_nothing">No se exportó nada</string>
     <string name="export_problems">Algunos problemas: %1$s</string>
-    <string name="mode_quick_note">Nota rápida</string>
     <string name="mode_note">Nota</string>
     <string name="mode_meeting">Reunión</string>
     <string name="export_title">Exportar</string>
@@ -94,7 +93,6 @@
     <string name="export_loading">Cargando</string>
     <string name="export_date_range">Rango de fechas</string>
     <string name="export_to">a</string>
-    <string name="export_tags">Etiquetas</string>
     <string name="export_mode">Tipo</string>
     <string name="export_language">Idioma</string>
     <string name="export_no_languages">Aún no hay idiomas</string>
@@ -121,8 +119,8 @@
         <item quantity="many">¿Eliminar %1$d notas?</item>
         <item quantity="other">¿Eliminar %1$d notas?</item>
     </plurals>
-    <string name="library_delete_text_one">Se eliminan el texto, las etiquetas y el audio de esta nota. No se puede deshacer.</string>
-    <string name="library_delete_text_many">Se eliminan el texto, las etiquetas y el audio de estas notas. No se puede deshacer.</string>
+    <string name="library_delete_text_one">Se eliminan el texto y el audio de esta nota. No se puede deshacer.</string>
+    <string name="library_delete_text_many">Se eliminan el texto y el audio de estas notas. No se puede deshacer.</string>
     <string name="note_audio_deleted">audio eliminado</string>
     <string name="note_retry">Reintentar</string>
     <string name="status_recording">grabando</string>
@@ -130,20 +128,12 @@
     <string name="status_transcribing">transcribiendo</string>
     <string name="status_done">listo</string>
     <string name="status_failed">falló</string>
-    <string name="mode_short_quick">Rápida</string>
     <string name="mode_short_note">Nota</string>
     <string name="mode_short_meeting">Reunión</string>
     <string name="filter_date">Fecha</string>
     <string name="filter_mode">Tipo</string>
-    <string name="filter_tags">Etiquetas</string>
     <string name="filter_language">Idioma</string>
-    <plurals name="tag_count">
-        <item quantity="one">%1$d etiqueta</item>
-        <item quantity="many">%1$d etiquetas</item>
-        <item quantity="other">%1$d etiquetas</item>
-    </plurals>
     <string name="filter_clear">Borrar filtros</string>
-    <string name="filter_no_tags">Aún no hay etiquetas</string>
     <string name="filter_to">" a "</string>
     <string name="filter_title">Filtro</string>
     <string name="filter_date_range">Rango de fechas</string>
@@ -157,7 +147,6 @@
     <string name="note_retry_transcription">Reintentar la transcripción</string>
     <string name="note_edit_text">Editar texto</string>
     <string name="note_more_actions">Más acciones</string>
-    <string name="note_add_tags">Añadir etiquetas</string>
     <string name="note_save_failed">No se pudo guardar el texto. La nota no ha cambiado.</string>
     <string name="note_empty_done">No se oyeron palabras en esta nota.</string>
     <string name="note_empty_failed">No se pudo transcribir esta nota. La grabación se conserva. Usa el botón de reintentar.</string>
@@ -165,8 +154,7 @@
     <string name="note_discard_title">¿Descartar los cambios?</string>
     <string name="note_discard_text">El texto de esta nota se queda como se guardó.</string>
     <string name="note_discard">Descartar</string>
-    <string name="note_delete_text">Se eliminan el texto, las etiquetas y el audio de esta nota. No se puede deshacer.</string>
-    <string name="note_type_tags">Escribe etiquetas</string>
+    <string name="note_delete_text">Se eliminan el texto y el audio de esta nota. No se puede deshacer.</string>
     <string name="note_empty_paragraph">Vacío elimina este párrafo</string>
     <string name="speaker_label">Hablante %1$d</string>
     <string name="models_title">Modelos de transcripción</string>
@@ -200,11 +188,6 @@
         <item quantity="other">La transcripción detuvo la app %1$d veces. Reinténtala o elimina la nota.</item>
     </plurals>
     <string name="fail_save">No se pudo guardar</string>
-    <string name="fail_tag_needs_label">Una etiqueta necesita un nombre</string>
-    <string name="fail_tag_gone">La etiqueta ya no existe</string>
-    <string name="fail_alias_empty">Un nombre no puede estar vacío</string>
-    <string name="fail_alias_taken">\"%1$s\" ya es un nombre de la etiqueta \"%2$s\"</string>
-    <string name="fail_main_alias">El nombre principal siempre sigue siendo un nombre de la etiqueta</string>
     <string name="fail_export_no_notes">No hay notas para exportar</string>
     <string name="fail_export_nothing_chosen">Elige texto, audio o ambos</string>
     <string name="fail_export_no_audio">Ninguna de estas notas tiene ya un archivo de audio</string>
@@ -243,21 +226,17 @@
     <string name="hint_model_failed">No se pudo descargar el modelo de transcripción: %1$s. Las notas se graban y esperan. Toca aquí para intentarlo de nuevo.</string>
     <string name="hint_model_open">Abrir los modelos</string>
     <string name="record_stop_recording">Detener la grabación</string>
-    <string name="record_a_note">Grabar una nota</string>
-    <string name="record_more_types">Más tipos de nota</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_export">Exportar notas</string>
     <string name="settings_export_sub">Compartir o guardar una copia</string>
     <string name="settings_app">Aplicación</string>
     <string name="settings_appearance">Apariencia</string>
-    <string name="settings_tags">Etiquetas</string>
     <string name="settings_storage">Almacenamiento</string>
     <string name="settings_live_words">Palabras en vivo</string>
     <string name="settings_live_words_sub">Muestra las palabras mientras hablas</string>
     <string name="settings_preferences">Preferencias</string>
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Velocidad y memoria de este teléfono</string>
-    <string name="settings_default_action">Acción de grabación predeterminada</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_phone">Idioma del teléfono</string>
     <string name="settings_language_sub">%1$s. Se aplica desde la próxima nota.</string>
@@ -287,7 +266,7 @@
     <string name="audio_keep_for">Conservar durante</string>
     <string name="unit_gb">GB</string>
     <string name="unit_months">meses</string>
-    <string name="audio_limits_hint">Un campo vacío significa sin límite. Cuando se supera un límite, se eliminan los archivos de audio más antiguos. Las notas, el texto y las etiquetas se quedan. Predeterminado: 10 GB y 6 meses.</string>
+    <string name="audio_limits_hint">Un campo vacío significa sin límite. Cuando se supera un límite, se eliminan los archivos de audio más antiguos. Las notas y el texto se quedan. Predeterminado: 10 GB y 6 meses.</string>
     <string name="audio_limits_off">Los límites están desactivados mientras no se guarde audio</string>
     <string name="audio_saved_all">Todos los cambios guardados</string>
     <string name="audio_fix_fields">Corrige los campos de arriba</string>
@@ -301,7 +280,7 @@
     <string name="audio_stop_text">El audio de cada nota ya transcrita se elimina ahora y las notas nuevas no guardan audio. Las transcripciones se quedan. No se puede deshacer.</string>
     <string name="audio_stop_confirm">Eliminar audio</string>
     <string name="audio_limits_title">¿Usar estos límites?</string>
-    <string name="audio_limits_text">El audio que supera los nuevos límites se elimina ahora, empezando por el más antiguo. Las transcripciones, el texto y las etiquetas nunca se eliminan. No se puede deshacer.</string>
+    <string name="audio_limits_text">El audio que supera los nuevos límites se elimina ahora, empezando por el más antiguo. Las transcripciones y el texto nunca se eliminan. No se puede deshacer.</string>
     <string name="audio_limits_confirm">Guardar y eliminar</string>
     <string name="savebar_revert">Revertir</string>
     <string name="savebar_save">Guardar</string>
@@ -320,7 +299,7 @@
     <string name="limit_size_mb">%1$s MB</string>
     <string name="notes_of_mb">de %1$s MB</string>
     <string name="notes_summary">Notas: %1$s</string>
-    <string name="notes_limits_hint">Los dos están desactivados hasta que los pongas. Cuando se supera un límite, se eliminan las notas más antiguas con su audio y sus etiquetas. Una nota que aún se graba o se lee nunca se elimina.</string>
+    <string name="notes_limits_hint">Los dos están desactivados hasta que los pongas. Cuando se supera un límite, se eliminan las notas más antiguas con su audio. Una nota que aún se graba o se lee nunca se elimina.</string>
     <string name="limit_invalid_mb">Usa un número de %1$d o más, o déjalo vacío.</string>
     <string name="notes_counting">Contando las notas que superan los nuevos límites</string>
     <string name="notes_deletes_none">Ninguna nota supera ahora los nuevos límites</string>
@@ -329,64 +308,23 @@
         <item quantity="many">Elimina %1$d notas ahora</item>
         <item quantity="other">Elimina %1$d notas ahora</item>
     </plurals>
-    <string name="notes_limits_text_none">Ninguna nota supera ahora estos límites. A partir de ahora, cada nota que los supere se elimina con su audio y sus etiquetas. No se puede deshacer.</string>
+    <string name="notes_limits_text_none">Ninguna nota supera ahora estos límites. A partir de ahora, cada nota que los supere se elimina con su audio. No se puede deshacer.</string>
     <plurals name="notes_limits_text">
-        <item quantity="one">%1$d nota se elimina ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
-        <item quantity="many">%1$d notas se eliminan ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
-        <item quantity="other">%1$d notas se eliminan ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+        <item quantity="one">%1$d nota se elimina ahora con su audio, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+        <item quantity="many">%1$d notas se eliminan ahora con su audio, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+        <item quantity="other">%1$d notas se eliminan ahora con su audio, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
     </plurals>
-    <string name="tags_title">Etiquetas</string>
-    <string name="tags_empty">Aún no hay etiquetas. Una palabra que escribas en el paso de etiquetas se convierte en etiqueta.</string>
     <string name="common_loading">Cargando</string>
     <string name="note_not_found">Esta nota ya no existe</string>
-    <string name="tag_not_found">Esta etiqueta ya no existe</string>
-    <string name="tags_new_label">Nombre de la nueva etiqueta</string>
-    <string name="tags_new">Nueva etiqueta</string>
-    <string name="tag_default_title">Etiqueta</string>
-    <string name="tag_main_label">Nombre principal</string>
-    <string name="tag_about">Acerca de</string>
-    <string name="tag_aliases">Alias</string>
-    <string name="tag_remove_alias">Quitar el alias %1$s</string>
-    <string name="tag_alias_remove_title">¿Quitar el nombre %1$s?</string>
-    <string name="tag_alias_remove_text">Las palabras que digas o escribas con este nombre ya no se convierten en esta etiqueta. Puedes añadir el nombre otra vez.</string>
-    <string name="tag_alias_remove">Quitar</string>
-    <string name="tag_new_alias">Nuevo alias</string>
-    <string name="tag_aliases_hint">Palabras como estas se convierten en el nombre principal.</string>
-    <string name="tag_delete">Eliminar etiqueta</string>
-    <string name="tag_delete_no_note">Ninguna nota la tiene.</string>
-    <plurals name="tag_delete_taken_off">
-        <item quantity="one">Se quita de %1$d nota. La nota y su texto se quedan.</item>
-        <item quantity="many">Se quita de %1$d notas. Las notas y su texto se quedan.</item>
-        <item quantity="other">Se quita de %1$d notas. Las notas y su texto se quedan.</item>
-    </plurals>
-    <string name="tag_delete_text">Se eliminan la etiqueta y sus alias. %1$s No se puede deshacer.</string>
-    <string name="tagstep_title">Añadir etiquetas</string>
-    <string name="tagstep_closes">Se cierra en %1$d s</string>
-    <string name="tagstep_placeholder">Escribe o di etiquetas</string>
-    <string name="tagstep_empty">Aún no hay etiquetas. Una palabra que escribas aquí se convierte en etiqueta.</string>
-    <string name="tagstep_mic_missing">Falta el permiso del micrófono</string>
-    <string name="tagstep_mic_failed">No se pudo iniciar el micrófono</string>
-    <string name="tagstep_stop_dictating">Dejar de dictar etiquetas</string>
-    <string name="tagstep_dictate">Dictar etiquetas</string>
-    <string name="tagfail_title">Etiquetas no guardadas</string>
-    <string name="tagfail_entry">Lo que escribiste: %1$s</string>
-    <string name="tagfail_reason">Motivo: %1$s</string>
-    <string name="tagfail_note">La nota en sí se conserva.</string>
-    <string name="tagfail_retry">Reintentar</string>
-    <string name="tagfail_dismiss">Descartar</string>
-    <plurals name="tagfail_more">
-        <item quantity="one">1 nota más espera con etiquetas no guardadas. Reintentar las guarda todas.</item>
-        <item quantity="other">%1$d notas más esperan con etiquetas no guardadas. Reintentar las guarda todas.</item>
-    </plurals>
     <string name="app_name">Elegast</string>
-    <string name="widget_description">Toca para empezar una nota rápida, toca otra vez para parar. Se guarda sin etiquetas.</string>
-    <string name="widget_quick_label">Nota rápida</string>
-    <string name="widget_note_description">Toca para empezar una nota rápida; la flecha inicia una nota o una reunión. Toca otra vez para parar.</string>
+    <string name="widget_description">Toca para empezar una nota, toca otra vez para parar.</string>
+    <string name="widget_note_label">Nota</string>
+    <string name="widget_note_description">Toca para empezar una nota; la flecha inicia una nota o una reunión. Toca otra vez para parar.</string>
     <string name="widget_note_sub">Toca para empezar</string>
     <string name="widget_stop">Detener</string>
     <string name="widget_starting">Iniciando</string>
     <string name="widget_more">Más tipos de nota</string>
-    <string name="tile_label">Nota rápida</string>
+    <string name="tile_label">Nota nueva</string>
     <string name="tile_idle">Toca para grabar</string>
     <string name="tile_recording">Grabando, toca para parar</string>
     <!-- Grabar más en una nota abierta -->

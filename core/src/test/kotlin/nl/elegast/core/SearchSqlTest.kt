@@ -14,7 +14,7 @@ class SearchSqlTest {
     private val db: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
 
     init {
-        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/6.json").readText()
+        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/7.json").readText()
         val pattern = Regex("\"tableName\":\\s*\"([^\"]+)\"|\"createSql\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"|\"(CREATE TRIGGER [^\"]*)\"")
         var table = ""
         for (match in pattern.findAll(schema)) {
@@ -34,7 +34,7 @@ class SearchSqlTest {
 
     private fun note(id: String, createdAt: Long = 0, offsetSeconds: Int = 0, text: String = "") {
         db.prepareStatement(
-            "INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status) VALUES (?, ?, ?, 0, 'quick', '', 'done')",
+            "INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status) VALUES (?, ?, ?, 0, 'note', '', 'done')",
         ).use {
             it.setString(1, id)
             it.setLong(2, createdAt)
@@ -119,7 +119,7 @@ class SearchSqlTest {
     @Test
     fun aRecordingAddedToANoteIsNoNoteOfItsOwnAndItsWordsFindTheNote() {
         note("main", text = "first thought")
-        exec("INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status, append_to) VALUES ('part', 5, 0, 0, 'quick', '', 'done', 'main')")
+        exec("INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status, append_to) VALUES ('part', 5, 0, 0, 'note', '', 'done', 'main')")
         // The words of the part are saved on the note it was added to.
         exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, paragraph_break, text) VALUES ('main', 1, 0, 0, 1, 'later addition')")
 

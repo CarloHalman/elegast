@@ -19,12 +19,12 @@ class ShareBundleTest {
     // 2026-12-25T13:07:33Z
     private val created = 1_798_204_053_000L
 
-    private fun note(id: String, title: String, text: String, tags: List<String> = emptyList()) = Note(
-        NoteSummary(id, title, created, 3600, 63_400, NoteMode.QUICK, "en", NoteStatus.DONE, null, tags = tags),
+    private fun note(id: String, title: String, text: String) = Note(
+        NoteSummary(id, title, created, 3600, 63_400, NoteMode.NOTE, "en", NoteStatus.DONE, null),
         listOf(Segment(0, 0, 5_000, null, text)),
     )
 
-    private fun waiting(id: String) = Note(NoteSummary(id, "", created, 3600, 63_400, NoteMode.QUICK, null, NoteStatus.PENDING, null), emptyList())
+    private fun waiting(id: String) = Note(NoteSummary(id, "", created, 3600, 63_400, NoteMode.NOTE, null, NoteStatus.PENDING, null), emptyList())
 
     private fun unzip(bytes: ByteArray): Map<String, String> {
         val out = LinkedHashMap<String, String>()
@@ -44,7 +44,7 @@ class ShareBundleTest {
 
     @Test
     fun oneNoteIsOneMarkdownFileWithTheFolderExportText() {
-        val n = note("a", "Call the plumber", "Call the plumber today.", listOf("home"))
+        val n = note("a", "Call the plumber", "Call the plumber today.")
         val file = ShareBundle.build(listOf(ExportItem(n)), ExportOptions(), created, 3600)!!
         assertEquals("text/markdown", file.mimeType)
         assertEquals(Export.fileName(n), file.name)

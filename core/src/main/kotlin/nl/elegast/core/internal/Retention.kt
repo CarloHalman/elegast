@@ -26,11 +26,8 @@ internal object NoteSize {
     const val ROW_BYTES = 200L
     const val PARAGRAPH_BYTES = 40L
 
-    /** One tag on the note. */
-    const val TAG_BYTES = 80L
-
     fun of(note: StoredNoteRow): Long =
-        note.textBytes + note.rowCount * ROW_BYTES + note.paragraphs * PARAGRAPH_BYTES + note.tags * TAG_BYTES
+        note.textBytes + note.rowCount * ROW_BYTES + note.paragraphs * PARAGRAPH_BYTES
 }
 
 internal object Retention {

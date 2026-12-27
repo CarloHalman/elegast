@@ -41,8 +41,8 @@ class LibraryScreenTest {
     private val opened = mutableListOf<String>()
     private val exported = mutableListOf<List<String>?>()
 
-    private val plumber = testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home"), createdAtMillis = 1_700_000_300_000L)
-    private val meeting = testNote("n2", "Budget review", text = "The budget is fine", mode = NoteMode.MEETING, language = "nl", tags = listOf("work"), createdAtMillis = 1_700_000_200_000L)
+    private val plumber = testNote("n1", "Call the plumber", text = "Call the plumber about the leak", createdAtMillis = 1_700_000_300_000L)
+    private val meeting = testNote("n2", "Budget review", text = "The budget is fine", mode = NoteMode.MEETING, language = "nl", createdAtMillis = 1_700_000_200_000L)
     private val failed = testNote("n3", "Broken note", NoteStatus.FAILED, text = "", error = "The model is missing", createdAtMillis = 1_700_000_100_000L)
 
     private fun show() {
@@ -67,7 +67,7 @@ class LibraryScreenTest {
         show()
         rule.onNodeWithText("Call the plumber").assertIsDisplayed()
         rule.onNodeWithText("Budget review").assertIsDisplayed()
-        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("NL").assertIsDisplayed()
         rule.onNodeWithText("Meeting").assertIsDisplayed()
         rule.onAllNodesWithText("00:12").assertCountEquals(2)
@@ -169,7 +169,6 @@ class LibraryScreenTest {
 
     @Test fun modeFilterNarrowsTheListAndShowsABadge() {
         fake.setNotes(plumber, meeting)
-        fake.setTags(testTag("t1", "home"), testTag("t2", "work"))
         show()
         openFilter()
         rule.menuItem("Mode").performClick()
@@ -183,22 +182,16 @@ class LibraryScreenTest {
         rule.onNodeWithText("1").assertIsDisplayed()
     }
 
-    @Test fun tagAndLanguageFiltersCombine() {
+    @Test fun modeAndLanguageFiltersCombine() {
         fake.setNotes(plumber, meeting)
-        fake.setTags(testTag("t1", "home"), testTag("t2", "work"))
         show()
         openFilter()
-        rule.menuItem("Tags").performClick()
+        rule.menuItem("Mode").performClick()
         rule.waitForIdle()
-        rule.menuItem("work").performClick()
+        rule.menuItem("Meeting").performClick()
         rule.waitForIdle()
-        assertEquals(setOf("t2"), fake.noteQueries.last().second.tagIds)
-        // A tag stays ticked, the menu stays on its page, so a second tag can be added.
-        rule.menuItem("home").performClick()
-        rule.waitForIdle()
-        assertEquals(setOf("t1", "t2"), fake.noteQueries.last().second.tagIds)
-        rule.menuItem("Filter").performClick()
-        rule.waitForIdle()
+        // A picked mode takes the menu back to its first page, so the language is the next pick.
+        assertEquals(setOf(NoteMode.MEETING), fake.noteQueries.last().second.modes)
         rule.menuItem("Language").performClick()
         rule.waitForIdle()
         rule.menuItem("Dutch").performClick()
@@ -215,7 +208,7 @@ class LibraryScreenTest {
         openFilter()
         rule.menuItem("Mode").performClick()
         rule.waitForIdle()
-        rule.menuItem("Quick").performClick()
+        rule.menuItem("Note").performClick()
         rule.waitForIdle()
         rule.onAllNodesWithText("Budget review").assertCountEquals(0)
         openFilter()
@@ -225,15 +218,10 @@ class LibraryScreenTest {
         rule.onNodeWithText("Budget review").assertIsDisplayed()
     }
 
-    @Test fun filterWithoutMatchSaysSoAndNoTagsYetIsShown() {
+    @Test fun filterWithoutMatchSaysSo() {
         fake.setNotes(plumber)
         show()
         openFilter()
-        rule.menuItem("Tags").performClick()
-        rule.waitForIdle()
-        rule.menuItem("No tags yet").assertIsDisplayed()
-        rule.menuItem("Filter").performClick()
-        rule.waitForIdle()
         rule.menuItem("Mode").performClick()
         rule.waitForIdle()
         rule.menuItem("Meeting").performClick()

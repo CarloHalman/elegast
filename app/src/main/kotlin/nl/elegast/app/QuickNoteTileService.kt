@@ -12,14 +12,13 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 
 /**
- * The quick settings tile: a toggle for a quick note. It shows the sprig and "Quick note", with the hint "Tap to record" or
+ * The quick settings tile: a toggle for a note. It shows the sprig and its label, with the hint "Tap to record" or
  * "Recording, tap to stop"; the tile colours come from the system.
  *
  * A tap that starts a note opens the app on the record screen with a record request, and the note starts there at once: a
  * microphone service may only be started from a visible screen, the screen closes the quick settings panel, and the app also
  * asks for the microphone permission. The request goes to the screen inside the process ([TileRequests]) and never in the
- * intent, as the launcher screen is open to every app and must not act on what an intent says. A tap that stops a quick note stops it right here, as the notification button does.
- * A note that asks for tags opens the app, which stops it and shows the tag step.
+ * intent, as the launcher screen is open to every app and must not act on what an intent says. A tap that stops a running note stops it right here, as the notification button does.
  */
 class QuickNoteTileService : TileService() {
     override fun onStartListening() = refreshTile(this, qsTile, Elegast.get(this).recordingState.value)
@@ -55,7 +54,7 @@ class QuickNoteTileService : TileService() {
 }
 
 /**
- * The tap that opens the app on the record screen with a request to start a quick note, or to stop the running one. It posts
+ * The tap that opens the app on the record screen with a request to start a note, or to stop the running one. It posts
  * the request and gives the plain intent that opens the screen: the intent carries nothing.
  */
 internal fun tileLaunch(context: Context, state: RecordingState): Intent {
@@ -65,7 +64,7 @@ internal fun tileLaunch(context: Context, state: RecordingState): Intent {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 }
 
-/** What a tap on the tile asks of the app screen: a quick note, or the stop of the note the tile showed as running. */
+/** What a tap on the tile asks of the app screen: a note, or the stop of the note the tile showed as running. */
 internal data class TileRequest(val shownRecording: Boolean)
 
 /**
@@ -111,9 +110,9 @@ internal object TileRequests {
 
 internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 
-/** A running quick note stops without a screen. Everything else opens the app: to start, to ask for the microphone, or to tag a note. */
+/** A running note stops without a screen. Everything else opens the app: to start, or to ask for the microphone. */
 internal fun tileTap(state: RecordingState): TileTap =
-    if (state is RecordingState.Recording && !state.mode.asksForTags) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
+    if (state is RecordingState.Recording) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
 
 internal fun refreshTile(context: Context, tile: Tile?, state: RecordingState) {
     tile ?: return

@@ -47,7 +47,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.res.stringResource
 import nl.elegast.app.R
-import nl.elegast.core.Tag
 
 /** 83 seconds is 01:23, an hour or more is 1:01:23. */
 fun clock(ms: Long): String {
@@ -142,14 +141,6 @@ fun <T> List<T>.toggled(item: T): List<T> = if (item in this) this - item else t
 @Composable
 fun ChipFlow(content: @Composable () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
-}
-
-/** One chip for each tag, checked when its id is in [picked]. [onToggle] gets the id of the tapped tag. */
-@Composable
-fun TagChips(tags: List<Tag>, picked: Collection<String>, onToggle: (String) -> Unit) {
-    ChipFlow {
-        tags.forEach { tag -> ElegastChip(tag.label, tag.id in picked, { onToggle(tag.id) }) }
-    }
 }
 
 /** A small round filter chip with a check mark when [selected]. */

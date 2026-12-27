@@ -4,14 +4,9 @@ import nl.elegast.app.*
 
 import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -21,17 +16,12 @@ import androidx.test.core.app.ApplicationProvider
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteMode
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,12 +47,8 @@ class RecordScreenTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
-        // Most tests are about a note that asks for tags. The default of a new install is tried on its own.
-        defaultAction(NoteMode.NOTE)
         LiveLines.shared.clear()
     }
-
-    private fun defaultAction(mode: NoteMode) = setDefaultRecordAction(mode)
 
     private var models = 0
 
@@ -71,15 +57,16 @@ class RecordScreenTest {
         rule.waitForIdle()
     }
 
-    /** The big part of the record button, whatever its state says. */
+    /** The Note button while idle, the Stop button while recording. */
     private fun record() {
         pauseBetweenTaps()
-        rule.onNode(hasText("Note") or hasText("Quick note") or hasText("Stop")).performClick()
+        rule.onNode(hasTestTag("record note") or hasTestTag("record stop")).performClick()
     }
 
     @Test fun idleScreenShowsTheButtonsAndTheMissingModelHint() {
         show()
         rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
         rule.onNodeWithText("Library").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
         rule.onNodeWithText("00:00").assertIsDisplayed()
@@ -194,7 +181,7 @@ class RecordScreenTest {
         assertEquals(1, settings)
     }
 
-    @Test fun tappingRecordStartsAndTappingStopOpensTheTagStep() {
+    @Test fun tappingNoteStartsAndTappingStopJustSaves() {
         show()
         record()
         rule.waitForIdle()
@@ -202,8 +189,10 @@ class RecordScreenTest {
         rule.onNodeWithText("Stop").assertIsDisplayed()
         record()
         rule.waitForIdle()
-        assertEquals(listOf(true), fake.stopCalls)
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        assertEquals(1, fake.stopCalls)
+        assertEquals(RecordingState.Idle, fake.recordingState.value)
+        rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
     }
 
     @Test fun theLiveWordsAndTheTimerShowWhileRecording() {
@@ -239,7 +228,6 @@ class RecordScreenTest {
     }
 
     @Test fun theLinesKeepFadingAfterTheNoteEnds() {
-        defaultAction(NoteMode.QUICK)
         show()
         record()
         fake.setLive("Remind me to call")
@@ -254,8 +242,7 @@ class RecordScreenTest {
         rule.onAllNodesWithText("Remind me to call").assertCountEquals(0)
     }
 
-    @Test fun theLastWordsThatArriveAfterTheStopOfAQuickNoteAreShown() {
-        defaultAction(NoteMode.QUICK)
+    @Test fun theLastWordsThatArriveAfterTheStopOfANoteAreShown() {
         show()
         record()
         fake.setLive("Remind me to call", tentative = "to call")
@@ -338,14 +325,6 @@ class RecordScreenTest {
         assertEquals(1, fake.startCalls.size)
     }
 
-    @Test fun theMeetingEntryOfTheMenuIsEnabled() {
-        show()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.waitForIdle()
-        rule.menuItem("Meeting").assertIsDisplayed()
-        rule.menuItem("Meeting").assertIsEnabled()
-    }
-
     // The stress sequences.
 
     @Test fun recordTappedTwiceFastStartsOneNote() = tapFast(2)
@@ -354,19 +333,34 @@ class RecordScreenTest {
 
     @Test fun recordTappedTenTimesFastStartsOneNote() = tapFast(10)
 
+    @Test fun meetingTappedTenTimesFastStartsOneMeeting() {
+        show()
+        val button = rule.onNodeWithTag("record meeting")
+        rule.tapAtOnce(*Array(10) { button })
+        assertEquals(listOf(StartResult.STARTED), fake.startResults)
+        assertEquals(listOf(NoteMode.MEETING), fake.startCalls)
+        assertEquals(0, fake.stopCalls)
+    }
+
+    @Test fun noteAndMeetingTappedInOneFrameStartOnlyTheFirst() {
+        show()
+        rule.tapAtOnce(rule.onNodeWithTag("record note"), rule.onNodeWithTag("record meeting"))
+        assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
+        assertEquals(1, fake.recordingsStarted)
+    }
+
     /** Every tap sees the screen as it was before the first one, as when the finger is faster than a frame. */
     private fun tapFast(times: Int) {
         show()
-        val button = rule.onNodeWithText("Note")
+        val button = rule.onNodeWithTag("record note")
         rule.tapAtOnce(*Array(times) { button })
         assertEquals("one note is recorded", 1, fake.recordingsStarted)
         assertEquals("the other taps of the burst do nothing", listOf(StartResult.STARTED), fake.startResults)
-        assertTrue("the taps never stop the note", fake.stopCalls.isEmpty())
+        assertEquals("the taps never stop the note", 0, fake.stopCalls)
         rule.onNodeWithText("Stop").assertIsDisplayed()
-        assertEquals(null, fake.tagPrompt.value)
         record()
         rule.waitForIdle()
-        assertEquals("a tap after the burst stops the note", listOf(true), fake.stopCalls)
+        assertEquals("a tap after the burst stops the note", 1, fake.stopCalls)
     }
 
     @Test fun recordTappedTenTimesWithAFrameBetweenEachEndsInAConsistentState() {
@@ -375,235 +369,140 @@ class RecordScreenTest {
             record()
             rule.waitForIdle()
         }
-        // Start, stop, start, stop and so on: ten taps leave the recorder idle with the tag step of the last note open.
+        // Start, stop, start, stop and so on: ten taps leave the recorder idle with five notes saved.
         assertEquals(5, fake.recordingsStarted)
-        assertEquals(List(5) { true }, fake.stopCalls)
+        assertEquals(5, fake.stopCalls)
         assertEquals(RecordingState.Idle, fake.recordingState.value)
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-    }
-
-    @Test fun startThenStopAtOnceOpensTheTagStepOfThatNote() {
-        show()
-        record()
-        rule.waitForIdle()
-        record()
-        rule.waitForIdle()
-        assertEquals(RecordingState.Idle, fake.recordingState.value)
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-        assertEquals("note-1", fake.tagPrompt.value)
-    }
-
-    @Test fun startThenStopAtOnceWithoutSoundShowsNoTagStep() {
-        fake.heardSound = false
-        show()
-        record()
-        rule.waitForIdle()
-        record()
-        rule.waitForIdle()
+        assertEquals(5, fake.noteList().size)
         rule.onNodeWithText("Note").assertIsDisplayed()
-        rule.onAllNodesWithText("Add tags").assertCountEquals(0)
     }
 
     @Test fun startAndStopInOneFrameStartsOnceAndStopsOnce() {
         show()
-        val start = rule.onNodeWithText("Note")
+        val start = rule.onNodeWithTag("record note")
         // The second tap comes before the screen shows the recording, and does nothing.
         rule.tapAtOnce(start, start)
         assertEquals(listOf(StartResult.STARTED), fake.startResults)
         assertTrue(fake.recordingState.value is RecordingState.Recording)
         pauseBetweenTaps()
-        val stop = rule.onNodeWithText("Stop")
+        val stop = rule.onNodeWithTag("record stop")
         rule.tapAtOnce(stop, stop)
         assertEquals(RecordingState.Idle, fake.recordingState.value)
-        assertEquals(listOf(true), fake.stopCalls)
-        assertEquals("note-1", fake.tagPrompt.value)
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        assertEquals(1, fake.stopCalls)
+        rule.onNodeWithText("Note").assertIsDisplayed()
     }
 
     @Test fun theNoteStartedElsewhereShowsAtOnce() {
         show()
-        fake.start(nl.elegast.core.NoteMode.NOTE)
+        fake.start(NoteMode.NOTE)
         rule.waitForIdle()
         rule.onNodeWithText("Stop").assertIsDisplayed()
-    }
-
-    @Test fun theBigButtonStartsANoteThatGetsTheTagStep() {
-        show()
-        record()
-        assertEquals(listOf(nl.elegast.core.NoteMode.NOTE), fake.startCalls)
-        pauseBetweenTaps()
-        record()
-        rule.waitForIdle()
-        assertEquals("note-1", fake.tagPrompt.value)
-    }
-
-    @Test fun theMenuEntryStartsAQuickNoteWithoutATagStep() {
-        show()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.onNodeWithText("Quick note").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(nl.elegast.core.NoteMode.QUICK), fake.startCalls)
-        pauseBetweenTaps()
-        record()
-        rule.waitForIdle()
-        assertEquals(listOf(true), fake.stopCalls)
-        assertEquals(null, fake.tagPrompt.value)
-        rule.onNodeWithText("Note").assertIsDisplayed()
-    }
-
-    @Test fun aNewInstallHasQuickNoteOnTheBigButtonAndTheMenuOffersTheOtherTwo() {
-        ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("record", 0).edit().clear().commit()
-        show()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.waitForIdle()
-        rule.menuItem("Note").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
-        rule.onAllNodesWithText("Quick note").assertCountEquals(1)
-    }
-
-    @Test fun theMenuOffersTheOtherModesAndNotTheDefaultOne() {
-        show()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.waitForIdle()
-        rule.menuItem("Quick note").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
-        rule.onAllNodesWithContentDescription("Last used").assertCountEquals(0)
-        assertEquals("the default action is on the big button, not in the menu", 0, rule.onAllNodes(hasText("Note") and hasAnyAncestor(isPopup())).fetchSemanticsNodes().size)
-    }
-
-    @Test fun theBigPartStartsTheDefaultAction() {
-        defaultAction(NoteMode.QUICK)
-        show()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
-        record()
-        assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
-        pauseBetweenTaps()
-        record()
-        rule.waitForIdle()
-        assertEquals("a quick note has no tag step", null, fake.tagPrompt.value)
-    }
-
-    @Test fun aModeChosenInTheMenuStartsAtOnceAndTheButtonKeepsItsDefault() {
-        defaultAction(NoteMode.QUICK)
-        show()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.menuItem("Note").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
-        assertEquals(NoteMode.QUICK, RecordPrefs(ApplicationProvider.getApplicationContext<Application>()).defaultAction)
-        pauseBetweenTaps()
-        record()
-        rule.waitForIdle()
-        assertEquals("a note gets the tag step", "note-1", fake.tagPrompt.value)
-    }
-
-    @Test fun theDefaultActionIsReadForTheWidgets() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        defaultAction(NoteMode.NOTE)
-        assertEquals(NoteMode.NOTE, RecordPrefs(context).defaultAction)
-        RecordPrefs(context).defaultAction = NoteMode.MEETING
-        assertEquals(NoteMode.MEETING, RecordPrefs(context).defaultAction)
-    }
-
-    @Test fun theMeetingEntryStartsAMeeting() {
-        show()
-        rule.onNodeWithContentDescription("More note types").performClick()
-        rule.menuItem("Meeting").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(NoteMode.MEETING), fake.startCalls)
-        pauseBetweenTaps()
-        record()
-        rule.waitForIdle()
-        assertEquals("a meeting gets the tag step", "note-1", fake.tagPrompt.value)
-    }
-
-    @Test fun whileRecordingAQuickNoteHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.QUICK)
-
-    @Test fun whileRecordingANoteHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.NOTE)
-
-    @Test fun whileRecordingAMeetingHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.MEETING)
-
-    private fun noArrowWhileRecording(mode: NoteMode) {
-        run {
-            val f = FakeElegast()
-            defaultAction(mode)
-            rule.setScreen { RecordScreen(f, onLibrary = {}, onSettings = {}) }
-            rule.waitForIdle()
-            val arrow = rule.onNodeWithContentDescription("More note types").getBoundsInRoot()
-            val middle = rule.onRoot().getBoundsInRoot().width / 2
-            val label = when (mode) { NoteMode.QUICK -> "Quick note"; NoteMode.NOTE -> "Note"; NoteMode.MEETING -> "Meeting" }
-            // Icon and label are in the middle of the whole button, not of the part left of the arrow (allowing for the width of the other label).
-            assertEquals("$mode: idle group in the middle", middle.value, (groupLeft() + rule.onNode(hasText(label), useUnmergedTree = true).getBoundsInRoot().right).value / 2, 8f)
-            pauseBetweenTaps()
-            rule.onNode(hasText(label) or hasText("Stop")).performClick()
-            rule.waitForIdle()
-            rule.onNodeWithText("Stop").assertExists()
-            rule.onAllNodesWithContentDescription("More note types").assertCountEquals(0)
-            val stop = rule.onNodeWithTag("record button").getBoundsInRoot()
-            val root = rule.onRoot().getBoundsInRoot()
-            near(root.width / 2, (stop.left + stop.right) / 2)
-            assertTrue("$mode: the arrow's place is not part of Stop", stop.right <= arrow.left)
-            pauseBetweenTaps()
-            rule.onRoot().performTouchInput { click(Offset(((arrow.left + arrow.right) / 2).toPx(), ((arrow.top + arrow.bottom) / 2).toPx())) }
-            rule.waitForIdle()
-            assertEquals("$mode: a tap where the arrow was does not stop", emptyList<Boolean>(), f.stopCalls)
-            assertEquals("$mode: and does not open the tag step", null, f.tagPrompt.value)
-            assertEquals(1, f.startCalls.size)
-        }
-    }
-
-    @Test fun theArrowAndTheMenuComeBackWhenTheNoteIsStopped() {
-        defaultAction(NoteMode.QUICK)
-        show()
-        record()
-        rule.waitForIdle()
-        rule.onAllNodesWithContentDescription("More note types").assertCountEquals(0)
-        record()
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("More note types").assertIsDisplayed()
         rule.onAllNodesWithText("Meeting").assertCountEquals(0)
     }
 
-    private fun groupLeft(): Dp = rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot().left
+    @Test fun theNoteButtonStartsANote() {
+        show()
+        rule.onNodeWithText("Note").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
+    }
+
+    @Test fun theMeetingButtonStartsAMeetingThatStopsLikeANote() {
+        show()
+        rule.onNodeWithText("Meeting").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(NoteMode.MEETING), fake.startCalls)
+        record()
+        rule.waitForIdle()
+        assertEquals(1, fake.stopCalls)
+        assertEquals(NoteMode.MEETING, fake.noteList().single().summary.mode)
+        rule.onNodeWithText("Meeting").assertIsDisplayed()
+    }
+
+    @Test fun aMeetingWithoutTheMicrophoneStartsOnceItIsGiven() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.RECORD_AUDIO)
+        show()
+        pauseBetweenTaps()
+        rule.onNodeWithTag("record meeting").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.startCalls.isEmpty())
+    }
+
+    @Test fun whileRecordingANoteStopIsInTheMiddle() = stopWhileRecording(NoteMode.NOTE)
+
+    @Test fun whileRecordingAMeetingStopIsInTheMiddle() = stopWhileRecording(NoteMode.MEETING)
+
+    private fun stopWhileRecording(mode: NoteMode) {
+        show()
+        val meeting = rule.onNodeWithTag("record meeting").getBoundsInRoot()
+        val note = rule.onNodeWithTag("record note").getBoundsInRoot()
+        pauseBetweenTaps()
+        rule.onNodeWithTag(if (mode == NoteMode.NOTE) "record note" else "record meeting").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("record meeting").assertCountEquals(0)
+        rule.onAllNodesWithTag("record note").assertCountEquals(0)
+        val stop = rule.onNodeWithTag("record stop").getBoundsInRoot()
+        near(rule.onRoot().getBoundsInRoot().width / 2, (stop.left + stop.right) / 2)
+        near(meeting.left, stop.left)
+        near(note.right, stop.right)
+        assertEquals(listOf(mode), fake.startCalls)
+        assertEquals(0, fake.stopCalls)
+    }
+
+    @Test fun theTwoButtonsComeBackWhenTheNoteIsStopped() {
+        show()
+        record()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Meeting").assertCountEquals(0)
+        record()
+        rule.waitForIdle()
+        rule.onNodeWithTag("record meeting").assertIsDisplayed()
+        rule.onNodeWithTag("record note").assertIsDisplayed()
+    }
 
     private fun near(expected: Dp, actual: Dp) = assertEquals(expected.value, actual.value, 0.6f)
 
-    /** The record button as one box: the big part and the arrow part. */
-    private fun buttonWidth(): Dp = rule.onNodeWithText("Note").getBoundsInRoot().width + rule.onNodeWithContentDescription("More note types").getBoundsInRoot().width
+    /** The two start buttons as one box: from the left edge of Meeting to the right edge of Note. */
+    private fun buttonsWidth(): Dp = rule.onNodeWithTag("record note").getBoundsInRoot().right - rule.onNodeWithTag("record meeting").getBoundsInRoot().left
 
-    @Test fun theButtonFillsTheScreenWidthMinusTheMargins() {
+    @Test fun theButtonsFillTheScreenWidthMinusTheMargins() {
         show()
-        near(rule.onRoot().getBoundsInRoot().width - 48.dp, buttonWidth())
-        near(77.dp, rule.onNodeWithText("Note").getBoundsInRoot().height)
+        near(rule.onRoot().getBoundsInRoot().width - 48.dp, buttonsWidth())
+        near(77.dp, rule.onNodeWithTag("record note").getBoundsInRoot().height)
+        near(77.dp, rule.onNodeWithTag("record meeting").getBoundsInRoot().height)
     }
 
-    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonHas24DpAtTheSidesAndAMarginBelow() {
+    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonsHave24DpAtTheSidesBetweenAndAMarginBelow() {
         show()
-        near(364.dp, buttonWidth())
-        near(24.dp, rule.onNodeWithText("Note").getBoundsInRoot().left)
-        near(24.dp, rule.onRoot().getBoundsInRoot().width - rule.onNodeWithContentDescription("More note types").getBoundsInRoot().right)
-        val button = rule.onNodeWithText("Note").getBoundsInRoot()
+        near(364.dp, buttonsWidth())
+        val meeting = rule.onNodeWithTag("record meeting").getBoundsInRoot()
+        val note = rule.onNodeWithTag("record note").getBoundsInRoot()
+        near(24.dp, meeting.left)
+        near(24.dp, rule.onRoot().getBoundsInRoot().width - note.right)
+        near(24.dp, note.left - meeting.right)
+        near(meeting.width, note.width)
         val library = rule.onNodeWithText("Library").getBoundsInRoot()
-        assertTrue("there is room between the button and the library", library.top - button.bottom >= 16.dp - 1.dp)
+        assertTrue("there is room between the buttons and the library", library.top - note.bottom >= 16.dp - 1.dp)
     }
 
-    @Test @Config(qualifiers = "w600dp-h900dp") fun onAWideScreenTheButtonStopsAt396() {
+    @Test @Config(qualifiers = "w600dp-h900dp") fun onAWideScreenTheButtonsStopAt396() {
         show()
-        near(396.dp, buttonWidth())
+        near(396.dp, buttonsWidth())
+        near(24.dp, rule.onNodeWithTag("record note").getBoundsInRoot().left - rule.onNodeWithTag("record meeting").getBoundsInRoot().right)
     }
 
-    @Test fun theWaveformSpansTheButtonAndTheTimerIsCentredAboveIt() {
+    @Test fun theWaveformSpansTheButtonsAndTheTimerIsCentredAboveThem() {
         show()
         val wave = rule.onNodeWithTag("waveform").getBoundsInRoot()
         val timer = rule.onNodeWithText("00:00").getBoundsInRoot()
-        val button = rule.onNodeWithContentDescription("More note types").getBoundsInRoot()
+        val button = rule.onNodeWithTag("record note").getBoundsInRoot()
         val root = rule.onRoot().getBoundsInRoot()
         near(root.width - 48.dp, wave.width)
-        near(rule.onNodeWithText("Note").getBoundsInRoot().left, wave.left)
-        near(buttonWidth(), wave.width)
+        near(rule.onNodeWithTag("record meeting").getBoundsInRoot().left, wave.left)
+        near(buttonsWidth(), wave.width)
         near(root.width / 2, (timer.left + timer.right) / 2)
         assertTrue("the waveform is above the timer", wave.bottom <= timer.top)
-        assertTrue("the timer is above the button", timer.bottom <= button.top)
+        assertTrue("the timer is above the buttons", timer.bottom <= button.top)
     }
 }

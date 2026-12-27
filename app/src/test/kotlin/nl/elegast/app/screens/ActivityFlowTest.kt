@@ -22,7 +22,6 @@ import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
-import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,17 +38,15 @@ import org.robolectric.Shadows.shadowOf
 class ActivityFlowTest {
     private val fake = FakeElegast().also {
         it.setNotes(
-            testNote("n1", "Call the plumber", text = "Call the plumber about the leak", tags = listOf("home")),
-            testNote("n2", "Budget review", text = "The budget is fine", language = "nl", tags = listOf("work")),
+            testNote("n1", "Call the plumber", text = "Call the plumber about the leak"),
+            testNote("n2", "Budget review", text = "The budget is fine", language = "nl"),
         )
-        it.setTags(testTag("a", "home", noteCount = 1, aliases = listOf("home", "house")), testTag("b", "work", noteCount = 1))
         it.setModel(ModelState.Ready(640L * 1024 * 1024))
         it.setModels(nl.elegast.core.ModelInfo("m1", "Test model", listOf("en"), 466L * 1024 * 1024, ModelState.Ready(640L * 1024 * 1024), active = true))
     }
     private val setup = object : ExternalResource() {
         override fun before() {
             grantRecordPermissions()
-            setDefaultRecordAction(nl.elegast.core.NoteMode.NOTE)
             ElegastSource.override = fake
             AppClock.source = { TEST_CLOCK_START + compose.mainClock.currentTime }
             freshAppearanceStore()
@@ -93,12 +90,6 @@ class ActivityFlowTest {
     @Test fun backWalksTheWholeStackDown() {
         rule.onNodeWithText("Note").assertIsDisplayed()
         openSettings()
-        click("Tags")
-        click("home")
-        field(0).assertFieldText("home")
-        back()
-        rule.onNodeWithText("New tag").assertIsDisplayed()
-        back()
         rule.onNodeWithText("Appearance").assertIsDisplayed()
         click("Storage")
         rule.onNodeWithText("Do not keep audio").assertIsDisplayed()
@@ -128,7 +119,7 @@ class ActivityFlowTest {
         rule.waitForIdle()
         rule.onNodeWithText("Note").assertIsDisplayed()
         openSettings()
-        click("Tags")
+        click("Storage")
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Appearance").assertIsDisplayed()
@@ -139,26 +130,13 @@ class ActivityFlowTest {
         assertTrue(rule.activity.isFinishing || rule.activity.isDestroyed)
     }
 
-    @Test fun backOnTheTagStepSavesAndStaysInTheApp() {
-        fake.start(NoteMode.NOTE)
-        fake.stop(withTagStep = true)
-        rule.waitForIdle()
-        field().performTextInput("by back")
-        back()
-        assertEquals(listOf("note-1" to "by back"), fake.finishTaggingCalls.map { it.first to it.second })
-        assertFalse(rule.activity.isFinishing)
-        rule.onNodeWithText("Note").assertIsDisplayed()
-    }
-
-    @Test fun aFinishedNoteTakesYouToItsTagStepFromAnyScreen() {
+    @Test fun aFinishedNoteJustSavesAndLeavesYouWhereYouAre() {
         openSettings()
-        click("Tags")
         fake.start(NoteMode.NOTE)
-        fake.stop(withTagStep = true)
+        fake.stop()
         rule.waitForIdle()
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-        back()
-        rule.onNodeWithText("Note").assertIsDisplayed()
+        rule.onNodeWithText("Appearance").assertIsDisplayed()
+        assertEquals("note-1", fake.noteList().first().summary.id)
     }
 
     @Test fun backFromADeleteDialogKeepsTheNote() {
@@ -186,7 +164,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("Stop").assertIsDisplayed()
         assertEquals(1, fake.recordingsStarted)
         assertTrue(fake.recordingState.value is RecordingState.Recording)
-        assertTrue(fake.stopCalls.isEmpty())
+        assertEquals(0, fake.stopCalls)
     }
 
     @Test fun rotationWhileRecordingKeepsTheLiveWords() {
@@ -195,40 +173,6 @@ class ActivityFlowTest {
         rule.waitForIdle()
         rotate()
         rule.onNodeWithText("Remind me to call the plumber").assertIsDisplayed()
-    }
-
-    @Test fun rotationInTheTagStepKeepsTheTypedWordsAndSavesThemOnce() {
-        fake.start(NoteMode.NOTE)
-        fake.stop(withTagStep = true)
-        rule.waitForIdle()
-        field().performTextInput("kept")
-        rotate()
-        assertTrue("a rotation saves nothing", fake.finishTaggingCalls.isEmpty())
-        field().assertFieldText("kept")
-        click("OK")
-        assertEquals(listOf("note-1" to "kept"), fake.finishTaggingCalls.map { it.first to it.second })
-        assertEquals(1, fake.noteList().first { it.summary.id == "note-1" }.summary.tags.count { it == "kept" })
-    }
-
-    @Test fun rotationInAnEmptyTagStepKeepsTheStepOpen() {
-        fake.start(NoteMode.NOTE)
-        fake.stop(withTagStep = true)
-        rule.waitForIdle()
-        rotate()
-        rule.onNodeWithText("Add tags").assertIsDisplayed()
-        assertTrue(fake.finishTaggingCalls.isEmpty())
-        assertEquals("note-1", fake.tagPrompt.value)
-    }
-
-    @Test fun rotationInTheTagStepKeepsTheTickedTags() {
-        fake.start(NoteMode.NOTE)
-        fake.stop(withTagStep = true)
-        rule.waitForIdle()
-        rule.onNodeWithText("work").performClick()
-        rotate()
-        assertTrue("a rotation saves nothing", fake.finishTaggingCalls.isEmpty())
-        click("OK")
-        assertEquals(listOf(Triple("note-1", "", listOf("b"))), fake.finishTaggingCalls)
     }
 
     @Test fun rotationInTheLibraryKeepsTheScreen() {
@@ -281,7 +225,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("Budget review").assertIsDisplayed()
     }
 
-    // A record request of the tile or a tag step never drops text typed by hand.
+    // A record request of the tile never drops text typed by hand.
 
     /** A tap on the tile reaches the screen that is open, as the system delivers it. */
     private fun tapTile() {
@@ -303,7 +247,7 @@ class ActivityFlowTest {
     @Test fun aTapOnTheTileKeepsAnUnsavedHandEdit() {
         typeAnEdit()
         tapTile()
-        assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+        assertEquals(listOf(NoteMode.NOTE), fake.startCalls)
         // The record screen is on top, and the edit is below it.
         rule.onAllNodesWithText("Typed by hand").assertCountEquals(0)
         back()
@@ -325,7 +269,7 @@ class ActivityFlowTest {
     @Test fun theTileNoteEndsWithoutRemovingTheTaskOverAnUnsavedHandEdit() {
         typeAnEdit()
         tapTile()
-        fake.stop(withTagStep = false)
+        fake.stop()
         rule.waitForIdle()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertFalse(rule.activity.isFinishing)
@@ -338,21 +282,10 @@ class ActivityFlowTest {
         openLibrary()
         click("Call the plumber")
         tapTile()
-        fake.stop(withTagStep = false)
+        fake.stop()
         rule.waitForIdle()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(rule.activity.isFinishing)
-    }
-
-    @Test fun aTagStepKeepsAnUnsavedHandEdit() {
-        typeAnEdit()
-        fake.setPrompt("n2")
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Typed by hand").assertCountEquals(0)
-        fake.setPrompt(null)
-        rule.waitForIdle()
-        back()
-        field(0).assertFieldText("Typed by hand")
     }
 
     @Test fun anEditThatIsSavedOrDiscardedDoesNotHoldTheScreensBack() {
@@ -430,34 +363,6 @@ class ActivityFlowTest {
         assertEquals(nl.elegast.app.ui.Accent.TEAL, AppearanceStore.get(rule.activity).state.value.accent)
     }
 
-    @Test fun rotationInTheTagListKeepsTheScreen() {
-        openSettings()
-        click("Tags")
-        rotate()
-        rule.onNodeWithText("New tag").assertIsDisplayed()
-        back()
-        rule.onNodeWithText("Appearance").assertIsDisplayed()
-    }
-
-    @Test fun rotationWhileAddingATagKeepsTheTypedLabel() {
-        openSettings()
-        click("Tags")
-        click("New tag")
-        field().performTextInput("garden")
-        rotate()
-        field().assertFieldText("garden")
-    }
-
-    @Test fun rotationOnATagPageKeepsThePageAndTheEditedText() {
-        openSettings()
-        click("Tags")
-        click("home")
-        field(1).performTextReplacement("Things at home")
-        rotate()
-        field(0).assertFieldText("home")
-        field(1).assertFieldText("Things at home")
-    }
-
     @Test fun rotationOnTheAudioPageKeepsTheTypedLimit() {
         openSettings()
         click("Storage")
@@ -479,8 +384,8 @@ class ActivityFlowTest {
 
     @Test fun repeatedRotationsStayOnTheSameScreen() {
         openSettings()
-        click("Tags")
+        click("Storage")
         repeat(5) { rotate() }
-        rule.onNodeWithText("New tag").assertIsDisplayed()
+        rule.onNodeWithText("Do not keep audio").assertIsDisplayed()
     }
 }

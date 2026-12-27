@@ -37,7 +37,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,7 +50,6 @@ import nl.elegast.core.FailureReason
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
-import nl.elegast.core.NoteMode
 import nl.elegast.core.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,7 +75,6 @@ class SettingsHomeTest {
                 fake, appearance, store,
                 onBack = { calls += "back" },
                 onAppearance = { calls += "appearance" },
-                onTags = { calls += "tags" },
                 onAudio = { calls += "audio" },
                 onModel = { calls += "model" },
                 onExportAll = { calls += "export" },
@@ -87,11 +84,9 @@ class SettingsHomeTest {
     }
 
     @Test fun everyRowShowsItsSummary() {
-        fake.setTags(testTag("a", "home"), testTag("b", "work"))
         fake.setModel(ModelState.Ready(640_000_000L))
         show()
         rule.onNodeWithText("Blue, Mono, Normal").assertIsDisplayed()
-        rule.onNodeWithText("2 tags").assertIsDisplayed()
         rule.onNodeWithText("Audio: 10 GB, 6 months. Notes: no limit").assertIsDisplayed()
         rule.onNodeWithText("Ready, 640 MB").assertIsDisplayed()
     }
@@ -115,9 +110,7 @@ class SettingsHomeTest {
 
     @Test fun summariesFollowTheCore() {
         fake.setSettings(Settings(maxAudioBytes = null, maxAudioAgeMonths = 1))
-        fake.setTags(testTag("a", "home"))
         show()
-        rule.onNodeWithText("1 tag").assertIsDisplayed()
         rule.onNodeWithText("Audio: no size limit, 1 month. Notes: no limit").assertIsDisplayed()
         rule.onNodeWithText("Not on this phone").assertIsDisplayed()
         fake.setSettings(Settings(maxNoteBytes = 5_000_000L, maxNoteAgeMonths = 12))
@@ -185,28 +178,19 @@ class SettingsHomeTest {
         assertTrue(fake.speechLanguageCalls.isEmpty())
     }
 
-    @Test fun theDefaultRecordActionStartsAsQuickNoteAndCanBeChanged() {
+    @Test fun thereIsNoDefaultActionRow() {
         show()
-        rule.onNodeWithText("Default record action").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Quick note").assertIsDisplayed()
-        rule.onNodeWithText("Default record action").performClick()
-        rule.waitForIdle()
-        rule.menuItem("Meeting").assertIsDisplayed().assertIsEnabled()
-        rule.menuItem("Note").assertIsEnabled().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Note").assertIsDisplayed()
-        assertEquals(NoteMode.NOTE, RecordPrefs(ApplicationProvider.getApplicationContext()).defaultAction)
+        rule.onAllNodesWithText("Default record action").assertCountEquals(0)
     }
 
     @Test fun rowsOpenTheirPages() {
         show()
         rule.onNodeWithText("Export notes").performClick()
         rule.onNodeWithText("Appearance").performClick()
-        rule.onNodeWithText("Tags").performClick()
         rule.onNodeWithText("Storage").performClick()
         rule.onNodeWithText("Transcription models").performClick()
         rule.onNodeWithContentDescription("Back").performClick()
-        assertEquals(listOf("export", "appearance", "tags", "audio", "model", "back"), calls)
+        assertEquals(listOf("export", "appearance", "audio", "model", "back"), calls)
     }
 
     @Test fun theInstalledVersionIsShownAtTheBottom() {

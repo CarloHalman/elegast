@@ -23,7 +23,7 @@ import nl.elegast.core.ModelState
 internal data class TranscriptResult(val words: List<Word>, val language: String?)
 
 /**
- * A transcription engine. The queue, the live transcript and the spoken tags all read through the one engine, so only
+ * A transcription engine. The queue and the live transcript both read through the one engine, so only
  * one model is ever loaded.
  */
 internal interface SpeechEngine {
@@ -93,7 +93,7 @@ internal class ModelFiles(val dir: File, val names: Set<String> = REQUIRED_NAMES
 /**
  * The speech model on the phone through sherpa-onnx, built from the description of the active model. A recorded file is
  * cut into pieces of speech by the Silero voice detector. [recognizerLock] guards the one loaded model and is held for one
- * piece of speech at a time, so a spoken tag or the live preview waits for one piece and not for a whole note. When the
+ * piece of speech at a time, so the live preview waits for one piece and not for a whole note. When the
  * active model changes, the next piece loads the new one, and so it does when the language it is told to read changes.
  * [language] gives the speech language setting (null is the phone's) and [phoneLanguage] the phone's. Each reading is timed and handed to [probe], which does
  * nothing outside the bench build.
@@ -133,7 +133,7 @@ internal class SherpaEngine(
     private suspend fun timed(speech: Speech, note: NoteModel? = null): Timed = recognizerLock.withLock {
         note?.check()
         val spec = note?.let { models.specOf(it.id) } ?: models.spec
-        // A note keeps the language it started with; a spoken tag or a live preview reads with the setting as it is now.
+        // A note keeps the language it started with; a live preview reads with the setting as it is now.
         val told = SpeechLanguage.forModel(spec, if (note != null) note.chosenLanguage else language(), phoneLanguage())
         val (loaded, loadMs) = loadedFor(spec, told)
         val started = System.nanoTime()

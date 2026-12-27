@@ -52,10 +52,10 @@ class SearchQueryTest {
 
     @Test
     fun filterOnlyHasNoTextCondition() {
-        val built = SearchQuery.notes("", NoteFilter(modes = setOf(NoteMode.QUICK)))
+        val built = SearchQuery.notes("", NoteFilter(modes = setOf(NoteMode.NOTE)))
         assertFalse(built.sql.contains("MATCH"))
         assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND mode IN (?) ORDER BY created_at DESC", built.sql)
-        assertEquals(listOf<Any>("quick"), built.args)
+        assertEquals(listOf<Any>("note"), built.args)
     }
 
     @Test
@@ -65,17 +65,10 @@ class SearchQueryTest {
     }
 
     @Test
-    fun tagFilterMatchesNotesWithAnyOfTheTags() {
-        val built = SearchQuery.notes("", NoteFilter(tagIds = linkedSetOf("t1", "t2")))
-        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) ORDER BY created_at DESC", built.sql)
-        assertEquals(listOf<Any>("t1", "t2"), built.args)
-    }
-
-    @Test
-    fun tagFilterCombinesWithTheOtherFilters() {
-        val built = SearchQuery.notes("hello", NoteFilter(modes = setOf(NoteMode.QUICK), tagIds = setOf("t1")))
-        assertTrue(built.sql.contains("AND mode IN (?) AND id IN (SELECT note_id FROM note_tags"))
-        assertEquals(listOf<Any>("\"hello*\"", "quick", "t1"), built.args)
+    fun modeFilterCombinesWithTheWords() {
+        val built = SearchQuery.notes("hello", NoteFilter(modes = setOf(NoteMode.NOTE)))
+        assertTrue(built.sql.contains("MATCH ?) AND mode IN (?)"))
+        assertEquals(listOf<Any>("\"hello*\"", "note"), built.args)
     }
 
     @Test
@@ -86,14 +79,14 @@ class SearchQueryTest {
     }
 
     @Test
-    fun wordsTagsAndLanguageKeepTheirArgumentsInTheOrderOfTheSql() {
-        val built = SearchQuery.notes("plan week", NoteFilter(tagIds = linkedSetOf("t1", "t2"), languages = setOf("en")))
+    fun wordsModeAndLanguageKeepTheirArgumentsInTheOrderOfTheSql() {
+        val built = SearchQuery.notes("plan week", NoteFilter(modes = setOf(NoteMode.MEETING), languages = setOf("en")))
         val match = "id IN (SELECT segments.note_id FROM segments JOIN segments_fts ON segments_fts.rowid = segments.id WHERE segments_fts MATCH ?)"
         assertEquals(
-            "SELECT * FROM notes WHERE append_to IS NULL AND $match AND $match AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) AND language IN (?) ORDER BY created_at DESC",
+            "SELECT * FROM notes WHERE append_to IS NULL AND $match AND $match AND mode IN (?) AND language IN (?) ORDER BY created_at DESC",
             built.sql,
         )
-        assertEquals(listOf<Any>("\"plan*\"", "\"week*\"", "t1", "t2", "en"), built.args)
+        assertEquals(listOf<Any>("\"plan*\"", "\"week*\"", "meeting", "en"), built.args)
     }
 
     @Test
