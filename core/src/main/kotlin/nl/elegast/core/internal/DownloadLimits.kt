@@ -1,6 +1,5 @@
 package nl.elegast.core.internal
 
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -10,7 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /** Thrown when a download is stopped by [DownloadLimits]. The message is shown as the reason the download failed. */
-internal class DownloadRefused(message: String) : IOException(message)
+internal class DownloadRefused(reason: nl.elegast.core.FailureReason, message: String) : FailureException(reason, message)
 
 /**
  * What one download may take: at most [maxBytes] on the storage, and [reserveBytes] free must stay after it. A wrong
@@ -23,8 +22,8 @@ internal class DownloadLimits(val maxBytes: Long, val reserveBytes: Long, val fr
      * bytes the server says are still to come, or 0 when it does not say.
      */
     fun checkAnnounced(have: Long, announced: Long) {
-        if (announced > 0 && have + announced > maxBytes) throw DownloadRefused(TOO_LARGE)
-        if (freeBytes() - announced.coerceAtLeast(0) < reserveBytes) throw DownloadRefused(NO_SPACE)
+        if (announced > 0 && have + announced > maxBytes) throw DownloadRefused(nl.elegast.core.FailureReason.TOO_LARGE, TOO_LARGE)
+        if (freeBytes() - announced.coerceAtLeast(0) < reserveBytes) throw DownloadRefused(nl.elegast.core.FailureReason.NO_SPACE, NO_SPACE)
     }
 
     /**
@@ -41,13 +40,13 @@ internal class DownloadLimits(val maxBytes: Long, val reserveBytes: Long, val fr
             context.ensureActive()
             val n = input.read(buffer)
             if (n < 0) break
-            if (done + n > maxBytes) throw DownloadRefused(TOO_LARGE)
+            if (done + n > maxBytes) throw DownloadRefused(nl.elegast.core.FailureReason.TOO_LARGE, TOO_LARGE)
             out.write(buffer, 0, n)
             done += n
             sinceSpaceCheck += n
             if (sinceSpaceCheck >= SPACE_CHECK_BYTES) {
                 sinceSpaceCheck = 0
-                if (freeBytes() < reserveBytes) throw DownloadRefused(NO_SPACE)
+                if (freeBytes() < reserveBytes) throw DownloadRefused(nl.elegast.core.FailureReason.NO_SPACE, NO_SPACE)
             }
             onProgress(done)
         }

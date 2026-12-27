@@ -273,7 +273,8 @@ sealed interface ModelState {
     data class Downloading(val bytesDone: Long, val bytesTotal: Long) : ModelState
     data class Unpacking(val bytesDone: Long, val bytesTotal: Long) : ModelState
     data class Ready(val sizeBytes: Long) : ModelState
-    data class Failed(val message: String) : ModelState
+    /** [message] is the raw English text for the log, never shown: screens show [reason]. */
+    data class Failed(val message: String, val reason: FailureReason = FailureReason.UNKNOWN) : ModelState
 
     /** True while a download or an unpack runs. */
     val isBusy: Boolean get() = this is Downloading || this is Unpacking
@@ -338,6 +339,7 @@ data class NoteSummary(
     val mode: NoteMode,
     val language: String?,
     val status: NoteStatus,
+    /** The raw English text of what went wrong, for the log. Screens show [errorReason]. */
     val error: String?,
     /** True when the audio file was deleted to keep within the audio limits. */
     val audioRemoved: Boolean = false,
@@ -345,6 +347,8 @@ data class NoteSummary(
     val tags: List<String> = emptyList(),
     /** The absolute path of the kept audio file, or null when there is none (not saved yet, or deleted, see [audioRemoved]). */
     val audioPath: String? = null,
+    /** Why the note failed or lacks speaker labels: null when [error] is null, [FailureReason.UNKNOWN] for an error saved without a code. */
+    val errorReason: FailureReason? = null,
 )
 
 /**
@@ -398,6 +402,8 @@ data class NotePart(
     val durationMs: Long,
     /** The kept audio file, or null while it is not written yet or after it was deleted. */
     val audioPath: String?,
+    /** Why the part failed, see [NoteSummary.errorReason]. */
+    val errorReason: FailureReason? = null,
 )
 
 /** One recording of a note in [Note.audioTrack]: its kept audio file, or null when it has none, and its length. */
@@ -430,6 +436,8 @@ data class ShareExport(
     val mimeType: String,
     val fileName: String,
     val errors: List<String>,
+    /** The same things as [errors], with a code each for the screen to translate. */
+    val problems: List<ShareProblem> = emptyList(),
 )
 
 data class Tag(
@@ -443,10 +451,74 @@ data class Tag(
 
 sealed interface TagResult {
     data object Ok : TagResult
-    data class Refused(val message: String) : TagResult
+
+    /** [message] is the raw English text for the log. Screens show [reason]; [args] fill its text. */
+    data class Refused(val message: String, val reason: FailureReason = FailureReason.UNKNOWN, val args: List<String> = emptyList()) : TagResult
 }
 
-data class TagClipResult(val words: List<String>, val error: String? = null)
+/** [error] is the raw English text for the log, [reason] says what to show. */
+data class TagClipResult(val words: List<String>, val error: String? = null, val reason: FailureReason? = null)
 
-/** The entry of a tag step that could not be saved, kept so nothing typed is lost. [reason] is the plain cause. */
-data class TagSaveFailure(val noteId: String, val typed: String, val pickedTagIds: List<String>, val reason: String)
+/** The entry of a tag step that could not be saved, kept so nothing typed is lost. [reason] is the raw cause for the log, [code] says what to show. */
+data class TagSaveFailure(val noteId: String, val typed: String, val pickedTagIds: List<String>, val reason: String, val code: FailureReason = FailureReason.UNKNOWN)
+
+/** One thing the user should know about an export file. [text] is the raw English text, [count] the notes it is about. */
+data class ShareProblem(val reason: FailureReason, val count: Int, val text: String)
+
+/**
+ * Why something failed, as a code the screens translate. Everything that shows a failure carries one next to its raw
+ * English text, which is for the log only. [UNKNOWN] is any cause the core cannot tell apart, and what an error saved
+ * by an older build reads as.
+ */
+enum class FailureReason {
+    UNKNOWN,
+
+    /** A download could not reach the server. */
+    NO_NETWORK,
+
+    /** The server answered, but not with the file. */
+    SERVER_ERROR,
+    NO_SPACE,
+
+    /** A download or an archive is larger than it should be. */
+    TOO_LARGE,
+
+    /** A download is incomplete or is not the file it should be. */
+    BAD_DOWNLOAD,
+
+    /** A model file could not be unpacked or put in place. */
+    CANNOT_INSTALL,
+
+    /** The speech model is not on the phone. */
+    MODEL_MISSING,
+    RECORDING_STOPPED,
+    RECORDING_NOT_STARTED,
+
+    /** The audio of a note to read is gone. */
+    AUDIO_MISSING,
+
+    /** The note was read, but its text has no speaker labels. */
+    NO_SPEAKER_LABELS,
+
+    /** A database write failed. */
+    SAVE_FAILED,
+    TAG_NEEDS_LABEL,
+    TAG_GONE,
+    ALIAS_EMPTY,
+
+    /** [TagResult.Refused.args]: the name, then the label of the tag that holds it. */
+    ALIAS_TAKEN,
+    MAIN_ALIAS_STAYS,
+    EXPORT_NO_NOTES,
+    EXPORT_NOTHING_CHOSEN,
+    EXPORT_NO_AUDIO,
+
+    /** Notes the export marks as not transcribed, see [ShareProblem.count]. */
+    EXPORT_NOT_TRANSCRIBED,
+
+    /** Notes with no audio file left, see [ShareProblem.count]. */
+    EXPORT_AUDIO_MISSING,
+
+    /** Audio files left out of an export for want of free space, see [ShareProblem.count]. */
+    EXPORT_AUDIO_NO_SPACE,
+}

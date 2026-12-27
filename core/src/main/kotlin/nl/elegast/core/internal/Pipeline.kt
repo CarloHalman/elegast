@@ -17,8 +17,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
+import nl.elegast.core.ShareProblem
 
 /** Encoding and decoding of the kept audio: the system codecs in the app, a fake in the tests. */
 internal interface AudioCodec {
@@ -123,7 +125,7 @@ internal class NotePipeline(
                 false
             }
             failure != null && samples < AudioConfig.SAMPLE_RATE -> {
-                dao.setStatus(id, NoteStatus.FAILED.id, failure.message ?: "The recording stopped")
+                dao.setStatus(id, NoteStatus.FAILED.id, Failures.store(Failures.reasonOf(failure, FailureReason.RECORDING_STOPPED), failure.message ?: "The recording stopped"))
                 false
             }
             else -> {
@@ -199,7 +201,7 @@ internal class NotePipeline(
                     dao.setAudioPath(note.id, kept.path)
                     dao.finishRecording(note.id, note.durationMs, NoteStatus.PENDING.id)
                 }
-                else -> dao.setStatus(note.id, NoteStatus.FAILED.id, "The recording was lost when the app stopped")
+                else -> dao.setStatus(note.id, NoteStatus.FAILED.id, Failures.store(FailureReason.RECORDING_STOPPED, "The recording was lost when the app stopped"))
             }
         }
         for (note in dao.withStatus(listOf(NoteStatus.TRANSCRIBING.id))) {
@@ -400,7 +402,7 @@ internal class NotePipeline(
         try {
             val source = note.pcmPath?.let(::File)?.takeIf { it.isFile }
                 ?: withContext(Dispatchers.IO) { decodeKeptAudio(note) }?.also { decoded = it }
-                ?: throw IllegalStateException("The audio to read is missing")
+                ?: throw FailureException(FailureReason.AUDIO_MISSING, "The audio to read is missing")
             // A note recovered from its kept audio alone has no length yet.
             if (note.durationMs == 0L) dao.setDuration(note.id, AudioFiles.durationMs(withContext(Dispatchers.IO) { source.length() } / 2))
             // The speakers come first, so the speaker models are let go before the speech model is loaded.
@@ -410,7 +412,7 @@ internal class NotePipeline(
             // A part added to a note is read without speakers: its labels would not match those of the note before it.
             val labelled = when {
                 note.appendTo != null || note.mode != NoteMode.MEETING.id || note.textEdited -> SpeakerOutcome(emptyList(), null)
-                note.attempts > 0 -> SpeakerOutcome(emptyList(), "$NO_LABELS: the speakers were skipped because an earlier reading was cut off")
+                note.attempts > 0 -> SpeakerOutcome(emptyList(), Failures.store(FailureReason.NO_SPEAKER_LABELS, "$NO_LABELS: the speakers were skipped because an earlier reading was cut off"))
                 else -> tellSpeakersApart(source, speakers)
             }
             val result = read(source)
@@ -435,7 +437,7 @@ internal class NotePipeline(
             dao.requeue(note.id)
             throw e
         } catch (e: Throwable) {
-            dao.setStatus(note.id, NoteStatus.FAILED.id, e.message ?: e.javaClass.simpleName)
+            dao.setStatus(note.id, NoteStatus.FAILED.id, Failures.store(Failures.reasonOf(e), Failures.rawOf(e)))
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { decoded?.delete() }
         }
@@ -444,14 +446,14 @@ internal class NotePipeline(
     /** The turns of a meeting, or none and the reason why not. A stop or cancel goes on to the caller. */
     private suspend fun tellSpeakersApart(source: File, speakers: (suspend (File) -> List<SpeakerTurn>)?): SpeakerOutcome = try {
         val turns = speakers?.invoke(source) ?: throw SpeakersUnavailable("The speaker models are not available")
-        if (turns.isEmpty()) SpeakerOutcome(turns, "$NO_LABELS: no speakers were found") else SpeakerOutcome(turns, null)
+        if (turns.isEmpty()) SpeakerOutcome(turns, Failures.store(FailureReason.NO_SPEAKER_LABELS, "$NO_LABELS: no speakers were found")) else SpeakerOutcome(turns, null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: TranscriptionStopped) {
         throw e
     } catch (e: Throwable) {
         Log.w(LOG_TAG, "The speakers of a meeting could not be told apart", e)
-        SpeakerOutcome(emptyList(), "$NO_LABELS: ${e.message ?: e.javaClass.simpleName}")
+        SpeakerOutcome(emptyList(), Failures.store(FailureReason.NO_SPEAKER_LABELS, "$NO_LABELS: ${Failures.rawOf(e)}"))
     }
 
     private class SpeakerOutcome(val turns: List<SpeakerTurn>, val problem: String?)
@@ -500,7 +502,7 @@ internal class NotePipeline(
         false
     }
 
-    suspend fun markFailed(id: String, error: String) = dao.setStatus(id, NoteStatus.FAILED.id, error)
+    suspend fun markFailed(id: String, reason: FailureReason, error: String) = dao.setStatus(id, NoteStatus.FAILED.id, Failures.store(reason, error))
 
     /** Puts a failed note back in the queue. True when it was failed. */
     suspend fun retry(id: String): Boolean = dao.retryFailed(id) > 0
@@ -604,11 +606,11 @@ internal class NotePipeline(
         suspend fun withParts(note: NoteEntity): List<File?> = listOf(of(note)) + dao.getParts(note.id).map { of(it) }
 
         /** What the user should know about the audio of this export. */
-        val problems: List<String>
+        val problems: List<ShareProblem>
             get() = when (val n = leftOutForSpace) {
                 0 -> emptyList()
-                1 -> listOf("1 audio file was left out: there is not enough free space to make it")
-                else -> listOf("$n audio files were left out: there is not enough free space to make them")
+                1 -> listOf(ShareProblem(FailureReason.EXPORT_AUDIO_NO_SPACE, 1, "1 audio file was left out: there is not enough free space to make it"))
+                else -> listOf(ShareProblem(FailureReason.EXPORT_AUDIO_NO_SPACE, n, "$n audio files were left out: there is not enough free space to make them"))
             }
 
         /** Removes the WAVs of this export. The export file holds its own copy by then. */

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.FailureReason
 import nl.elegast.core.Note
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NotePart
@@ -87,9 +88,9 @@ class NoteScreenTest {
     }
 
     @Test fun aMeetingSavedWithoutLabelsSaysWhy() {
-        fake.setNotes(testNote("m1", "Standup", mode = NoteMode.MEETING, error = "The text has no speaker labels: the speaker models are not on the phone"))
+        fake.setNotes(testNote("m1", "Standup", mode = NoteMode.MEETING, error = "The text has no speaker labels: the speaker models are not on the phone", errorReason = FailureReason.NO_SPEAKER_LABELS))
         show("m1")
-        rule.onNodeWithText("The text has no speaker labels: the speaker models are not on the phone").assertIsDisplayed()
+        rule.onNodeWithText("The text has no speaker labels").assertIsDisplayed()
     }
 
     @Test fun statesWithoutTextExplainThemselves() {
@@ -105,7 +106,7 @@ class NoteScreenTest {
     @Test fun aFailedNoteCanBeRetried() {
         fake.setNotes(testNote("fail", "Broken", NoteStatus.FAILED, text = "", error = "No model"))
         show("fail")
-        rule.onNodeWithText("No model").assertIsDisplayed()
+        rule.onNodeWithText("Something went wrong").assertIsDisplayed()
         rule.onNodeWithText("This note could not be transcribed. The recording is kept. Use the retry button.").assertIsDisplayed()
         rule.onNodeWithContentDescription("Try the transcription again").performClick()
         assertEquals(listOf("fail"), fake.retried)
@@ -402,9 +403,9 @@ class NoteScreenTest {
     }
 
     @Test fun aFailedAddedRecordingSaysWhyAndCanBeTriedAgain() {
-        fake.setNotes(twoParagraphs().copy(parts = listOf(NotePart("p1", NoteStatus.FAILED, "The model broke", 2_000, "/data/none/p1.ogg"))))
+        fake.setNotes(twoParagraphs().copy(parts = listOf(NotePart("p1", NoteStatus.FAILED, "write failed", 2_000, "/data/none/p1.ogg", FailureReason.NO_SPACE))))
         show()
-        rule.onNodeWithText("The added recording could not be read: The model broke").assertIsDisplayed()
+        rule.onNodeWithText("The added recording could not be read: Not enough free storage").assertIsDisplayed()
         rule.onNodeWithText("Try the added recording again").performClick()
         assertEquals(listOf("p1"), fake.retried)
         rule.onNodeWithText("First part").assertIsDisplayed()

@@ -29,6 +29,7 @@ import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.Density
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.WaveStyle
+import nl.elegast.core.FailureReason
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
@@ -495,7 +496,7 @@ class ModelScreenTest {
     }
 
     @Test fun failureIsShownAndCanBeRetried() {
-        fake.setModels(info("b", "Beta", ModelState.Failed("no network")))
+        fake.setModels(info("b", "Beta", ModelState.Failed("Unable to resolve host", FailureReason.NO_NETWORK)))
         show()
         rule.onNodeWithText("Failed: no network").assertIsDisplayed()
         rule.onNodeWithContentDescription("Try again").performClick()

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
@@ -275,12 +276,12 @@ class TagStepTest {
     }
 
     @Test fun aDictationThatFailsShowsItsError() {
-        fake.clipResult = TagClipResult(emptyList(), "Nothing was heard")
+        fake.clipResult = TagClipResult(emptyList(), "The transcription model is not on this phone yet", FailureReason.MODEL_MISSING)
         showStep()
         rule.onNodeWithContentDescription("Dictate tags").performClick()
         rule.onNodeWithContentDescription("Stop dictating tags").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Nothing was heard").assertIsDisplayed()
+        rule.onNodeWithText("The speech model is not on this phone yet").assertIsDisplayed()
     }
 
     @Test fun aMicrophoneThatCannotStartShowsAMessage() {
@@ -322,7 +323,7 @@ class TagStepTest {
         assertEquals(text, fake.finishTaggingCalls.single().second)
     }
 
-    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work, home", listOf("a"), "database or disk is full")
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work, home", listOf("a"), "database or disk is full", FailureReason.NO_SPACE)
 
     @Test fun aTagSaveThatFailedShowsItsReasonAndCanBeRetriedOrDismissed() {
         fake.setTagSaveFailure(failure)
@@ -330,7 +331,7 @@ class TagStepTest {
         rule.waitForIdle()
         rule.onNodeWithText("Tags not saved").assertIsDisplayed()
         rule.onNodeWithText("What you entered: work, home").assertIsDisplayed()
-        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
         rule.waitForIdle()
         assertEquals(1, fake.retryTagSaveCalls)

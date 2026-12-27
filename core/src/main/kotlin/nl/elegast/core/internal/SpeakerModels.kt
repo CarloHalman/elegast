@@ -1,7 +1,6 @@
 package nl.elegast.core.internal
 
 import java.io.File
-import java.io.IOException
 import java.net.HttpURLConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,13 +53,13 @@ internal class SpeakerModels(
             var result: ModelState
             try {
                 fetchAll()
-                result = diskState().takeIf { it is ModelState.Ready } ?: ModelState.Failed("The speaker models are incomplete")
+                result = diskState().takeIf { it is ModelState.Ready } ?: ModelState.Failed("The speaker models are incomplete", nl.elegast.core.FailureReason.CANNOT_INSTALL)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 cleanUp()
                 mutableState.value = diskState()
                 throw e
             } catch (e: Throwable) {
-                result = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+                result = ModelState.Failed(Failures.rawOf(e), Failures.reasonOf(e))
             }
             // The leftovers go before the state says the download is over.
             cleanUp()
@@ -102,7 +101,7 @@ internal class SpeakerModels(
     }
 
     private fun requireSpace(bytes: Long) {
-        if (freeBytes() - bytes < UnpackLimits().reserveBytes) throw IOException("There is not enough free space for the speaker models")
+        if (freeBytes() - bytes < UnpackLimits().reserveBytes) throw FailureException(nl.elegast.core.FailureReason.NO_SPACE, "There is not enough free space for the speaker models")
     }
 
     /** Takes the one file the models need out of the archive in [part], under the name of [spec]. */
@@ -112,7 +111,7 @@ internal class SpeakerModels(
         part.inputStream().buffered(1 shl 16).use { input ->
             ModelArchive.extract(input, unpacked, freeBytes, names = setOf(spec.inArchive!!))
         }
-        if (!File(unpacked, spec.inArchive).renameTo(target)) throw IOException("The segmentation model could not be moved into place")
+        if (!File(unpacked, spec.inArchive).renameTo(target)) throw FailureException(nl.elegast.core.FailureReason.CANNOT_INSTALL, "The segmentation model could not be moved into place")
         unpacked.deleteRecursively()
     }
 
@@ -125,7 +124,7 @@ internal class SpeakerModels(
         val limits = DownloadLimits(spec.bytes, UnpackLimits().reserveBytes, freeBytes)
         val connection = openDownload(spec.url)
         try {
-            (connection as? HttpURLConnection)?.let { if (it.responseCode != HttpURLConnection.HTTP_OK) throw IOException("The server answered ${it.responseCode}") }
+            (connection as? HttpURLConnection)?.let { if (it.responseCode != HttpURLConnection.HTTP_OK) throw FailureException(nl.elegast.core.FailureReason.SERVER_ERROR, "The server answered ${it.responseCode}") }
             limits.checkAnnounced(0, connection.contentLengthLong)
             val throttle = Throttle()
             connection.getInputStream().use { input ->

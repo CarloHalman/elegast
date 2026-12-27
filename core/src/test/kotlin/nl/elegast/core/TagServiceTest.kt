@@ -191,4 +191,16 @@ class TagServiceTest {
         }
         assertEquals(listOf("Work"), store.aliases(id))
     }
+
+    @Test
+    fun aRefusalCarriesACodeAndTheNamesForTheScreen() = runBlocking<Unit> {
+        service.resolve("Work")!!
+        val home = service.resolve("Home")!!
+
+        val taken = service.addAlias(home, "work") as TagResult.Refused
+        assertEquals(FailureReason.ALIAS_TAKEN, taken.reason)
+        assertEquals(listOf("work", "Work"), taken.args)
+        assertEquals(FailureReason.TAG_NEEDS_LABEL, (service.add("  ") as TagResult.Refused).reason)
+        assertEquals(FailureReason.TAG_GONE, (service.delete("nope") as TagResult.Refused).reason)
+    }
 }

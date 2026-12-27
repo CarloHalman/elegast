@@ -52,10 +52,11 @@ fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (ExportSele
                 try {
                     val export = elegast.export(selection, options)
                     val uri = export.uri
+                    val problems = export.problems.joinToString("; ") { failureText(context, it) }
                     if (uri == null) {
-                        onMessage(export.errors.joinToString("; ").ifEmpty { context.getString(R.string.export_nothing) })
+                        onMessage(problems.ifEmpty { context.getString(R.string.export_nothing) })
                     } else {
-                        if (export.errors.isNotEmpty()) onMessage(context.getString(R.string.export_problems, export.errors.joinToString("; ")))
+                        if (problems.isNotEmpty()) onMessage(context.getString(R.string.export_problems, problems))
                         open(context, export, uri)
                     }
                 } finally {

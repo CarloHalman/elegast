@@ -221,7 +221,7 @@ class DownloadLimitsTest {
         models.download()
 
         val state = runBlocking { withTimeout(20_000) { models.state.first { it is ModelState.Ready || it is ModelState.Failed } } }
-        assertEquals(ModelState.Failed(DownloadLimits.TOO_LARGE), state)
+        assertEquals(ModelState.Failed(DownloadLimits.TOO_LARGE, FailureReason.TOO_LARGE), state)
         assertFalse(File(tmp.root, "speaker-models").exists())
         assertFalse(File(tmp.root, "speaker-models.staging").exists())
     }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
+import nl.elegast.core.FailureReason
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
@@ -25,6 +26,7 @@ import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
 import nl.elegast.core.Settings
 import nl.elegast.core.ShareExport
+import nl.elegast.core.ShareProblem
 import nl.elegast.core.StartResult
 import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
@@ -86,7 +88,7 @@ class FakeElegast : Elegast {
     val deleted = mutableListOf<List<String>>()
     val exports = mutableListOf<List<String>?>()
     val exportCalls = mutableListOf<Pair<ExportSelection, ExportOptions>>()
-    var exportResult = ShareExport(null, "text/markdown", "note.md", listOf("Nothing to export"))
+    var exportResult = ShareExport(null, "text/markdown", "note.md", listOf("Nothing to export"), listOf(ShareProblem(FailureReason.EXPORT_NO_NOTES, 0, "Nothing to export")))
     val modelCalls = mutableListOf<String>()
     val modelUrls = mutableListOf<String>()
     val audioLimitCalls = mutableListOf<Pair<Long?, Int?>>()
@@ -336,10 +338,13 @@ class FakeElegast : Elegast {
         tagClipCancels++
     }
 
+    private fun taken(name: String): TagResult.Refused =
+        TagResult.Refused("That name is already used", FailureReason.ALIAS_TAKEN, listOf(name.trim(), _tags.value.first { tag -> tag.aliases.any { fold(it) == fold(name) } }.label))
+
     override suspend fun createTag(label: String): TagResult {
         tagCalls += "create:$label"
-        if (label.isBlank()) return TagResult.Refused("The label is empty")
-        if (_tags.value.any { tag -> tag.aliases.any { fold(it) == fold(label) } }) return TagResult.Refused("That name is already used")
+        if (label.isBlank()) return TagResult.Refused("The label is empty", FailureReason.TAG_NEEDS_LABEL)
+        if (_tags.value.any { tag -> tag.aliases.any { fold(it) == fold(label) } }) return taken(label)
         counter++
         _tags.value = _tags.value + Tag("tag-$counter", label.trim(), "", listOf(label.trim()), 0)
         return TagResult.Ok
@@ -347,7 +352,7 @@ class FakeElegast : Elegast {
 
     override suspend fun renameTag(id: String, label: String): TagResult {
         tagCalls += "rename:$id:$label"
-        if (_tags.value.any { it.id != id && it.aliases.any { a -> fold(a) == fold(label) } }) return TagResult.Refused("That name is already used")
+        if (_tags.value.any { it.id != id && it.aliases.any { a -> fold(a) == fold(label) } }) return taken(label)
         _tags.value = _tags.value.map { if (it.id == id) it.copy(label = label.trim(), aliases = (listOf(label.trim()) + it.aliases.drop(1))) else it }
         return TagResult.Ok
     }
@@ -360,7 +365,7 @@ class FakeElegast : Elegast {
 
     override suspend fun addTagAlias(id: String, alias: String): TagResult {
         tagCalls += "alias+:$id:$alias"
-        if (_tags.value.any { it.aliases.any { a -> fold(a) == fold(alias) } }) return TagResult.Refused("That name is already used")
+        if (_tags.value.any { it.aliases.any { a -> fold(a) == fold(alias) } }) return taken(alias)
         _tags.value = _tags.value.map { if (it.id == id) it.copy(aliases = it.aliases + alias.trim()) else it }
         return TagResult.Ok
     }
@@ -426,8 +431,9 @@ fun testNote(
     error: String? = null,
     audioRemoved: Boolean = false,
     audioPath: String? = null,
+    errorReason: FailureReason? = error?.let { FailureReason.UNKNOWN },
 ): Note = Note(
-    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath),
+    NoteSummary(id, title, createdAtMillis, 0, durationMs, mode, language, status, error, audioRemoved, tags, audioPath, errorReason),
     if (text.isEmpty()) emptyList() else listOf(Segment(0, 0, durationMs, null, text)),
 )
 

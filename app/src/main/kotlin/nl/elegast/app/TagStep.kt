@@ -160,7 +160,7 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
     LaunchedEffect(clip.result) {
         clip.takeResult()?.let {
             session.addWords(it.words, AppClock.now())
-            message.value = it.error
+            message.value = if (it.error != null || it.reason != null) failureText(context, it.reason) else null
         }
     }
 

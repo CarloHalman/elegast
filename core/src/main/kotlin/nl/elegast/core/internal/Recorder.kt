@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
@@ -169,7 +170,7 @@ internal class Recorder(
                     // Idle first: a failing database write must not leave the screen saying it is starting.
                     mutableState.value = RecordingState.Idle
                     releaseAfterFailedStart()
-                    pipeline.markFailed(id, e.message ?: "The recording could not start")
+                    pipeline.markFailed(id, Failures.reasonOf(e, FailureReason.RECORDING_NOT_STARTED), e.message ?: "The recording could not start")
                     return@holding
                 }
                 recorder = newRecorder
@@ -264,13 +265,13 @@ internal suspend fun readTagClip(clipFile: File, speech: SpeechEngine, stopClip:
     try {
         val samples = withContext(Dispatchers.IO) { stopClip() }
         if (samples < CLIP_MIN_SAMPLES) return TagClipResult(emptyList())
-        if (!speech.ready()) return TagClipResult(emptyList(), "The transcription model is not on this phone yet")
+        if (!speech.ready()) return TagClipResult(emptyList(), "The transcription model is not on this phone yet", FailureReason.MODEL_MISSING)
         val result = speech.transcribe(clipFile)
         return TagClipResult(Tags.spokenWords(result.words.joinToString(" ") { it.text }))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
-        return TagClipResult(emptyList(), e.message ?: e.javaClass.simpleName)
+        return TagClipResult(emptyList(), Failures.rawOf(e), Failures.reasonOf(e))
     } finally {
         clipFile.delete()
         releaseEngine()

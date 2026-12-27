@@ -188,7 +188,7 @@ class AppendNoteTest {
         f.pipeline.transcribe(f.dao.note("p1"), keepNoAudio = false) { throw IllegalStateException("The model broke") }
 
         assertEquals("failed", f.status("p1"))
-        assertEquals("The model broke", f.dao.note("p1").error)
+        assertEquals("UNKNOWN: The model broke", f.dao.note("p1").error)
         assertEquals(listOf("First thought"), texts())
         assertTrue(f.file("p1.pcm").isFile)
         assertTrue(f.pipeline.retry("p1"))
@@ -425,6 +425,6 @@ class AppendNoteTest {
         assertEquals(1, audio.size)
         assertTrue(audio.single(), audio.single().endsWith("_part3.ogg"))
         // A note with audio of a part only is not reported as without audio.
-        assertTrue(zip.problems.toString(), zip.problems.none { it.contains("no audio") })
+        assertTrue(zip.problems.toString(), zip.problems.none { it.reason == nl.elegast.core.FailureReason.EXPORT_AUDIO_MISSING })
     }
 }

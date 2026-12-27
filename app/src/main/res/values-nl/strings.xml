@@ -173,6 +173,35 @@
     <string name="model_unpacking">%1$s uitpakken</string>
     <string name="model_unpacking_of">%1$s van %2$s uitpakken</string>
     <string name="model_failed_message">Mislukt: %1$s</string>
+    <string name="fail_unknown">Er ging iets mis</string>
+    <string name="fail_no_network">Geen internetverbinding</string>
+    <string name="fail_server">De server stuurde het bestand niet</string>
+    <string name="fail_no_space">Te weinig vrije opslag</string>
+    <string name="fail_too_large">Het bestand is groter dan verwacht</string>
+    <string name="fail_bad_download">De download is onvolledig of niet het juiste bestand</string>
+    <string name="fail_cannot_install">De bestanden konden niet op hun plek komen</string>
+    <string name="fail_model_missing">Het spraakmodel staat nog niet op deze telefoon</string>
+    <string name="fail_recording_stopped">De opname is gestopt</string>
+    <string name="fail_recording_not_started">De opname kon niet starten</string>
+    <string name="fail_audio_missing">De audio van deze notitie is weg</string>
+    <string name="fail_no_labels">De tekst heeft geen sprekerlabels</string>
+    <string name="fail_save">Opslaan lukte niet</string>
+    <string name="fail_tag_needs_label">Een tag heeft een naam nodig</string>
+    <string name="fail_tag_gone">De tag bestaat niet meer</string>
+    <string name="fail_alias_empty">Een naam mag niet leeg zijn</string>
+    <string name="fail_alias_taken">\"%1$s\" is al een naam van de tag \"%2$s\"</string>
+    <string name="fail_main_alias">De hoofdnaam blijft altijd een naam van de tag</string>
+    <string name="fail_export_no_notes">Er zijn geen notities om te exporteren</string>
+    <string name="fail_export_nothing_chosen">Kies tekst, audio of allebei</string>
+    <string name="fail_export_no_audio">Geen van deze notities heeft nog een audiobestand</string>
+    <plurals name="fail_export_audio_missing">
+        <item quantity="one">%1$d notitie heeft geen audiobestand meer, dus er zit geen audio in de export</item>
+        <item quantity="other">%1$d notities hebben geen audiobestand meer, dus er zit geen audio in de export</item>
+    </plurals>
+    <plurals name="fail_export_audio_no_space">
+        <item quantity="one">%1$d audiobestand is weggelaten: er is niet genoeg vrije opslag om het te maken</item>
+        <item quantity="other">%1$d audiobestanden zijn weggelaten: er is niet genoeg vrije opslag om ze te maken</item>
+    </plurals>
     <string name="model_missing">Niet op deze telefoon, %1$s te downloaden</string>
     <string name="model_active">Actief</string>
     <string name="model_on_phone">Op deze telefoon</string>

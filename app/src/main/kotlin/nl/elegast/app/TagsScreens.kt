@@ -63,6 +63,7 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val m = LocalMetrics.current
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var adding by rememberSaveable { mutableStateOf(false) }
     var newLabel by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -77,7 +78,7 @@ fun TagsScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit) {
                     newLabel = ""
                     adding = false
                 }
-                is TagResult.Refused -> message = result.message
+                is TagResult.Refused -> message = failureText(context, result.reason, result.args)
             }
         }
     }
@@ -144,6 +145,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
     val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
     val tag: Tag? = tags.firstOrNull { it.id == id }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var newAlias by rememberSaveable { mutableStateOf("") }
     var labelDraft by rememberSaveable { mutableStateOf<String?>(null) }
@@ -174,14 +176,14 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
             if (about.trim() != current.about) {
                 val result = elegast.setTagAbout(id, about)
                 if (result is TagResult.Refused) {
-                    message = result.message
+                    message = failureText(context, result.reason, result.args)
                     return@launch
                 }
             }
             if (label.trim() != current.label && label.isNotBlank()) {
                 val result = elegast.renameTag(id, label)
                 if (result is TagResult.Refused) {
-                    message = result.message
+                    message = failureText(context, result.reason, result.args)
                     return@launch
                 }
             }
@@ -194,7 +196,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
         TopBar(tag?.label ?: stringResource(R.string.tag_default_title), ::leave)
         val current = tag ?: return@Column
         fun perform(action: suspend () -> TagResult) {
-            scope.launch { message = (action() as? TagResult.Refused)?.message }
+            scope.launch { message = (action() as? TagResult.Refused)?.let { failureText(context, it.reason, it.args) } }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = m.d(16)).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(m.d(16))) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -251,7 +253,7 @@ fun TagPage(elegast: Elegast, id: String, onBack: () -> Unit) {
                 scope.launch {
                     when (val result = elegast.deleteTag(id)) {
                         TagResult.Ok -> close()
-                        is TagResult.Refused -> message = result.message
+                        is TagResult.Refused -> message = failureText(context, result.reason, result.args)
                     }
                 }
             },

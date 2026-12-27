@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 import java.io.FilterInputStream
-import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.security.MessageDigest
@@ -20,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
+import nl.elegast.core.FailureReason
 import nl.elegast.core.ModelState
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
@@ -128,7 +128,7 @@ internal class ModelManager(
     fun import(archiveUri: String, id: String = activeId) = start(id, ModelState.Unpacking(0, 0)) { report ->
         val uri = Uri.parse(archiveUri)
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("The archive could not be opened")
+        val input = context.contentResolver.openInputStream(uri) ?: throw FailureException(FailureReason.CANNOT_INSTALL, "The archive could not be opened")
         input.use { unpack(id, it, length, report) }
     }
 
@@ -188,7 +188,7 @@ internal class ModelManager(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    report(ModelState.Failed(e.message ?: e.javaClass.simpleName))
+                    report(ModelState.Failed(Failures.rawOf(e), Failures.reasonOf(e)))
                 }
             }
         }
@@ -232,9 +232,9 @@ internal class ModelManager(
                     // A process stopped after the last byte and before the unpack left the whole file.
                     if (ModelArchive.isWholeFile(connection.getHeaderField("Content-Range"), offset)) return partFile
                     partFile.delete()
-                    throw IOException("The partial download no longer fits the server file, try again")
+                    throw FailureException(FailureReason.BAD_DOWNLOAD, "The partial download no longer fits the server file, try again")
                 }
-                else -> throw IOException("The server answered $code")
+                else -> throw FailureException(FailureReason.SERVER_ERROR, "The server answered $code")
             }
             val length = connection.contentLengthLong
             val total = if (length > 0) offset + length else 0L
@@ -247,7 +247,7 @@ internal class ModelManager(
                     done = downloadLimits.copy(input, out, offset) { soFar -> throttle { report(ModelState.Downloading(soFar, total)) } }
                 }
             }
-            if (total > 0 && done != total) throw IOException("The download ended early at $done of $total bytes")
+            if (total > 0 && done != total) throw FailureException(FailureReason.BAD_DOWNLOAD, "The download ended early at $done of $total bytes")
         } catch (e: DownloadRefused) {
             partFile.delete()
             partUrlFile.delete()
@@ -310,7 +310,7 @@ internal object ModelArchive {
 
     /** Refuses a file whose size or SHA-256 differs from [pin]. */
     fun verify(file: File, pin: ArchivePin) {
-        if (file.length() != pin.bytes) throw IOException("The download has ${file.length()} bytes instead of ${pin.bytes}")
+        if (file.length() != pin.bytes) throw FailureException(FailureReason.BAD_DOWNLOAD, "The download has ${file.length()} bytes instead of ${pin.bytes}")
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(1 shl 16)
@@ -321,7 +321,7 @@ internal object ModelArchive {
             }
         }
         val hex = digest.digest().joinToString("") { "%02x".format(it) }
-        if (hex != pin.sha256) throw IOException("The download is not the expected model archive")
+        if (hex != pin.sha256) throw FailureException(FailureReason.BAD_DOWNLOAD, "The download is not the expected model archive")
     }
 
     /**
@@ -345,8 +345,8 @@ internal object ModelArchive {
                 if (!entry.isFile || entry.isSymbolicLink || entry.isLink) continue
                 val name = entry.name.substringAfterLast('/')
                 if (name !in names) continue
-                if (entry.realSize > limits.entryBytes || total + entry.realSize > limits.totalBytes) throw IOException(TOO_LARGE)
-                if (freeBytes() - entry.realSize < limits.reserveBytes) throw IOException(NO_SPACE)
+                if (entry.realSize > limits.entryBytes || total + entry.realSize > limits.totalBytes) throw FailureException(FailureReason.TOO_LARGE, TOO_LARGE)
+                if (freeBytes() - entry.realSize < limits.reserveBytes) throw FailureException(FailureReason.NO_SPACE, NO_SPACE)
                 var written = 0L
                 File(staging, name).outputStream().use { out ->
                     val buffer = ByteArray(1 shl 16)
@@ -355,9 +355,9 @@ internal object ModelArchive {
                         val n = tar.read(buffer)
                         if (n < 0) break
                         written += n
-                        if (written > limits.entryBytes || total + written > limits.totalBytes) throw IOException(TOO_LARGE)
+                        if (written > limits.entryBytes || total + written > limits.totalBytes) throw FailureException(FailureReason.TOO_LARGE, TOO_LARGE)
                         // The size an entry claims is not trusted, and a recording may be writing as well: check as it goes.
-                        if (freeBytes() - n < limits.reserveBytes) throw IOException(NO_SPACE)
+                        if (freeBytes() - n < limits.reserveBytes) throw FailureException(FailureReason.NO_SPACE, NO_SPACE)
                         out.write(buffer, 0, n)
                         onProgress()
                     }
@@ -365,20 +365,20 @@ internal object ModelArchive {
                 total += written
             }
         }
-        if (!ModelFiles(staging, names).isComplete()) throw IOException("The archive does not hold the expected model files")
+        if (!ModelFiles(staging, names).isComplete()) throw FailureException(FailureReason.BAD_DOWNLOAD, "The archive does not hold the expected model files")
     }
 
     /** Moves [staging] to [target]. The old model is moved aside first and comes back when the move fails. */
     fun install(staging: File, target: File, rename: (File, File) -> Boolean = File::renameTo) {
         val old = oldDir(target)
         old.deleteRecursively()
-        if (target.exists() && !rename(target, old)) throw IOException("The old model could not be moved aside")
+        if (target.exists() && !rename(target, old)) throw FailureException(FailureReason.CANNOT_INSTALL, "The old model could not be moved aside")
         if (!rename(staging, target)) {
             // When this fails too, [restore] tries again at the next start.
             if (old.exists()) {
                 val _ = rename(old, target)
             }
-            throw IOException("The model could not be moved into place")
+            throw FailureException(FailureReason.CANNOT_INSTALL, "The model could not be moved into place")
         }
         old.deleteRecursively()
     }

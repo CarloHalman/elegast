@@ -56,6 +56,7 @@ class TagClipReadTest {
         val result = readTagClip(clip, NoModel, { 16_000L }, { released.incrementAndGet() })
 
         assertEquals("The transcription model is not on this phone yet", result.error)
+        assertEquals(FailureReason.MODEL_MISSING, result.reason)
         assertFalse(clip.exists())
         assertEquals(1, released.get())
     }

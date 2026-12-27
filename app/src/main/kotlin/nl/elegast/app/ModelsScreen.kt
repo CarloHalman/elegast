@@ -52,6 +52,7 @@ import nl.elegast.app.ui.SectionLabel
 import nl.elegast.core.Elegast
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 
@@ -125,7 +126,7 @@ private fun statusLine(model: ModelInfo): String {
     return when (state) {
         is ModelState.Downloading -> progress(R.string.model_downloading, R.string.model_downloading_of, state.bytesDone, state.bytesTotal)
         is ModelState.Unpacking -> progress(R.string.model_unpacking, R.string.model_unpacking_of, state.bytesDone, state.bytesTotal)
-        is ModelState.Failed -> stringResource(R.string.model_failed_message, state.message)
+        is ModelState.Failed -> stringResource(R.string.model_failed_message, failureText(LocalContext.current, state.reason))
         is ModelState.Ready -> AudioLimits.formatSize(state.sizeBytes)
         ModelState.Missing -> stringResource(R.string.model_missing, AudioLimits.formatSize(model.archiveBytes))
     }

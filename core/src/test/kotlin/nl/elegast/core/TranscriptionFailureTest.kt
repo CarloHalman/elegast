@@ -7,6 +7,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nl.elegast.core.internal.TranscriptionStopped
+import nl.elegast.core.internal.toSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -28,7 +29,7 @@ class TranscriptionFailureTest {
 
         val note = f.dao.note("n1")
         assertEquals("failed", note.status)
-        assertEquals("The model could not be loaded", note.error)
+        assertEquals("UNKNOWN: The model could not be loaded", note.error)
         // Deleting it leaves only the Opus file: when that file is broken, the speech is gone for good.
         assertTrue(pcm.isFile)
         assertEquals(pcm.path, note.pcmPath)
@@ -149,5 +150,16 @@ class TranscriptionFailureTest {
         // The decoded copy holds the speech of the note.
         assertEquals(emptyList<String>(), f.cache.list().orEmpty().toList())
         assertEquals("pending", f.status("n1"))
+    }
+
+    @Test
+    fun aFailureKeepsItsCodeNextToTheRawText() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"), audio = f.opus("n1"))
+
+        f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) { throw java.net.UnknownHostException("no host") }
+
+        val summary = f.dao.note("n1").toSummary(null)
+        assertEquals(FailureReason.NO_NETWORK, summary.errorReason)
+        assertEquals("no host", summary.error)
     }
 }

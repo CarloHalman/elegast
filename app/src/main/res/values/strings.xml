@@ -173,6 +173,35 @@
     <string name="model_unpacking">Unpacking %1$s</string>
     <string name="model_unpacking_of">Unpacking %1$s of %2$s</string>
     <string name="model_failed_message">Failed: %1$s</string>
+    <string name="fail_unknown">Something went wrong</string>
+    <string name="fail_no_network">No internet connection</string>
+    <string name="fail_server">The server did not send the file</string>
+    <string name="fail_no_space">Not enough free storage</string>
+    <string name="fail_too_large">The file is larger than expected</string>
+    <string name="fail_bad_download">The download is incomplete or not the right file</string>
+    <string name="fail_cannot_install">The files could not be put in place</string>
+    <string name="fail_model_missing">The speech model is not on this phone yet</string>
+    <string name="fail_recording_stopped">The recording stopped</string>
+    <string name="fail_recording_not_started">The recording could not start</string>
+    <string name="fail_audio_missing">The audio of this note is gone</string>
+    <string name="fail_no_labels">The text has no speaker labels</string>
+    <string name="fail_save">It could not be saved</string>
+    <string name="fail_tag_needs_label">A tag needs a label</string>
+    <string name="fail_tag_gone">The tag no longer exists</string>
+    <string name="fail_alias_empty">A name cannot be empty</string>
+    <string name="fail_alias_taken">\"%1$s\" is already a name of the tag \"%2$s\"</string>
+    <string name="fail_main_alias">The main label always stays a name of the tag</string>
+    <string name="fail_export_no_notes">There are no notes to export</string>
+    <string name="fail_export_nothing_chosen">Choose text, audio or both</string>
+    <string name="fail_export_no_audio">None of these notes has an audio file left</string>
+    <plurals name="fail_export_audio_missing">
+        <item quantity="one">%1$d note has no audio file left, so it has none in the export</item>
+        <item quantity="other">%1$d notes have no audio file left, so they have none in the export</item>
+    </plurals>
+    <plurals name="fail_export_audio_no_space">
+        <item quantity="one">%1$d audio file was left out: there is not enough free storage to make it</item>
+        <item quantity="other">%1$d audio files were left out: there is not enough free storage to make them</item>
+    </plurals>
     <string name="model_missing">Not on this phone, %1$s to download</string>
     <string name="model_active">Active</string>
     <string name="model_on_phone">On this phone</string>

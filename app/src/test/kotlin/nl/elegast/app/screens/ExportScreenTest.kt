@@ -53,7 +53,7 @@ class ExportScreenTest {
         rule.onNodeWithText("Export this note").performClick()
         rule.waitForIdle()
         assertEquals(listOf(ExportSelection.Notes(listOf("n1")) to ExportOptions(markdown = true, audio = true)), fake.exportCalls)
-        assertEquals(listOf("Nothing to export"), messages)
+        assertEquals(listOf("There are no notes to export"), messages)
     }
 
     @Test fun audioCanBeLeftOut() {

@@ -117,7 +117,7 @@ class ModelDownloadTest {
         models.download(url)
 
         assertEquals(
-            ModelState.Failed("The partial download no longer fits the server file, try again"),
+            ModelState.Failed("The partial download no longer fits the server file, try again", FailureReason.BAD_DOWNLOAD),
             models.finished(),
         )
         assertFalse(partFile().exists())

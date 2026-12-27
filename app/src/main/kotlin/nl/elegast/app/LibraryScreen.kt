@@ -235,7 +235,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                     if (note.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
                 }
                 if (note.tags.isNotEmpty()) Meta(note.tags.joinToString("  "))
-                note.error?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+                if (note.error != null || note.errorReason != null) Text(failureText(LocalContext.current, note.errorReason), color = p.mark2, style = MaterialTheme.typography.bodySmall)
             }
             if (note.status == NoteStatus.FAILED) {
                 // A small square icon, 48 dp so it stays easy to hit; the first size in the chain wins over the button's own 44 dp.

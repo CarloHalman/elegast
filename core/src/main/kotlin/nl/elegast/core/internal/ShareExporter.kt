@@ -13,9 +13,11 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.elegast.core.ExportOptions
+import nl.elegast.core.FailureReason
 import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.ShareExport
+import nl.elegast.core.ShareProblem
 
 /**
  * A note to export and its own audio file, or null when the export has none for it, then the files of the recordings
@@ -29,7 +31,7 @@ internal class ExportItem(val note: Note, val audio: File? = null, val addedAudi
  * One file that is ready to share: its name, type and what the user should know about it. [write] gives the content,
  * to a stream, as audio can be large.
  */
-internal class ShareFile(val name: String, val mimeType: String, val problems: List<String> = emptyList(), val write: (OutputStream) -> Unit) {
+internal class ShareFile(val name: String, val mimeType: String, val problems: List<ShareProblem> = emptyList(), val write: (OutputStream) -> Unit) {
     /** The whole content in memory. For small files and tests. */
     val bytes: ByteArray get() = ByteArrayOutputStream().also(write).toByteArray()
 }
@@ -44,10 +46,13 @@ internal object ShareBundle {
     /**
      * Why there is nothing to build for [items] and [options], or null when there is something. A message for the user.
      */
-    fun nothingToExport(items: List<ExportItem>, options: ExportOptions): String? = when {
-        items.isEmpty() -> "There are no notes to export"
-        !options.markdown && !options.audio -> "Choose markdown, audio or both"
-        !options.markdown && items.none { it.hasAudio } -> "None of these notes has an audio file left"
+    fun nothingToExport(items: List<ExportItem>, options: ExportOptions): String? = nothingProblem(items, options)?.text
+
+    /** [nothingToExport] with its code. */
+    fun nothingProblem(items: List<ExportItem>, options: ExportOptions): ShareProblem? = when {
+        items.isEmpty() -> ShareProblem(FailureReason.EXPORT_NO_NOTES, 0, "There are no notes to export")
+        !options.markdown && !options.audio -> ShareProblem(FailureReason.EXPORT_NOTHING_CHOSEN, 0, "Choose markdown, audio or both")
+        !options.markdown && items.none { it.hasAudio } -> ShareProblem(FailureReason.EXPORT_NO_AUDIO, 0, "None of these notes has an audio file left")
         else -> null
     }
 
@@ -99,26 +104,26 @@ internal object ShareBundle {
         }
     }
 
-    private fun untranscribed(count: Int): String? = when (count) {
+    private fun untranscribed(count: Int): ShareProblem? = when (count) {
         0 -> null
-        1 -> "1 note is not transcribed yet: the export marks it and has no text for it"
-        else -> "$count notes are not transcribed yet: the export marks them and has no text for them"
+        1 -> ShareProblem(FailureReason.EXPORT_NOT_TRANSCRIBED, 1, "1 note is not transcribed yet: the export marks it and has no text for it")
+        else -> ShareProblem(FailureReason.EXPORT_NOT_TRANSCRIBED, count, "$count notes are not transcribed yet: the export marks them and has no text for them")
     }
 
-    private fun missingAudio(count: Int): String? = when (count) {
+    private fun missingAudio(count: Int): ShareProblem? = when (count) {
         0 -> null
-        1 -> "1 note has no audio file left, so it has none in the export"
-        else -> "$count notes have no audio file left, so they have none in the export"
+        1 -> ShareProblem(FailureReason.EXPORT_AUDIO_MISSING, 1, "1 note has no audio file left, so it has none in the export")
+        else -> ShareProblem(FailureReason.EXPORT_AUDIO_MISSING, count, "$count notes have no audio file left, so they have none in the export")
     }
 }
 
 /** Writes the share file into the app cache and gives out a content URI for it. Only the newest file is kept. */
 internal class ShareExporter(private val context: Context) {
     suspend fun export(items: List<ExportItem>, options: ExportOptions): ShareExport = withContext(Dispatchers.IO) {
-        ShareBundle.nothingToExport(items, options)?.let { return@withContext ShareExport(null, "text/markdown", "", listOf(it)) }
+        ShareBundle.nothingProblem(items, options)?.let { return@withContext ShareExport(null, "text/markdown", "", listOf(it.text), listOf(it)) }
         val now = System.currentTimeMillis()
         val file = ShareBundle.build(items, options, now, TimeZone.getDefault().getOffset(now) / 1000)
-            ?: return@withContext ShareExport(null, "text/markdown", "", listOf("There are no notes to export"))
+            ?: return@withContext ShareExport(null, "text/markdown", "", listOf("There are no notes to export"), listOf(ShareProblem(FailureReason.EXPORT_NO_NOTES, 0, "There are no notes to export")))
         try {
             val folder = File(context.cacheDir, FOLDER)
             folder.deleteRecursively()
@@ -126,10 +131,10 @@ internal class ShareExporter(private val context: Context) {
             val target = File(folder, file.name)
             target.outputStream().buffered().use(file.write)
             val uri = FileProvider.getUriForFile(context, authority(context), target)
-            ShareExport(uri.toString(), file.mimeType, file.name, file.problems)
+            ShareExport(uri.toString(), file.mimeType, file.name, file.problems.map { it.text }, file.problems)
         } catch (e: Exception) {
             File(context.cacheDir, FOLDER).deleteRecursively()
-            ShareExport(null, file.mimeType, file.name, listOf(e.message ?: e.javaClass.simpleName))
+            ShareExport(null, file.mimeType, file.name, listOf(Failures.rawOf(e)), listOf(ShareProblem(Failures.reasonOf(e), 0, Failures.rawOf(e))))
         }
     }
 

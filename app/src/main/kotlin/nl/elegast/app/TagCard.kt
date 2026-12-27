@@ -38,6 +38,7 @@ import nl.elegast.core.TagSaveFailure
 import nl.elegast.app.ui.LocalMetrics
 import androidx.compose.ui.res.pluralStringResource
 import nl.elegast.app.ui.TagChips
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -126,7 +127,7 @@ internal fun TagSaveFailureCard(failure: TagSaveFailure, onRetry: () -> Unit, on
     ) {
         Text(stringResource(R.string.tagfail_title), fontWeight = FontWeight.SemiBold)
         if (failure.typed.isNotBlank()) Text(stringResource(R.string.tagfail_entry, failure.typed.trim()), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(R.string.tagfail_reason, failure.reason), color = p.mark2, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tagfail_reason, failureText(LocalContext.current, failure.code)), color = p.mark2, style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.tagfail_note), color = p.muted, style = MaterialTheme.typography.bodySmall)
         if (more > 0) Text(pluralStringResource(R.plurals.tagfail_more, more, more), color = p.muted, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

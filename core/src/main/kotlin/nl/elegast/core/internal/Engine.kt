@@ -224,7 +224,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
                 val audio = if (options.audio) exportAudio.withParts(entity) else emptyList()
                 ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio.firstOrNull(), audio.drop(1))
             }
-            return shareExporter.export(items, options).let { it.copy(errors = it.errors + exportAudio.problems) }
+            return shareExporter.export(items, options).let { it.copy(errors = it.errors + exportAudio.problems.map { p -> p.text }, problems = it.problems + exportAudio.problems) }
         } finally {
             // The export file is written by now, and holds its own copy of the WAVs.
             exportAudio.close()

@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
@@ -426,14 +427,14 @@ class WidgetScreensTest {
         assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Recording("n", 0, NoteMode.NOTE)))
     }
 
-    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full")
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE)
 
     @Test fun theFailureCardShowsOverTheDimmedScreenWithRetryAndDismiss() {
         fake.setTagSaveFailure(failure)
         rule.setScreen { TagSaveFailureScreen(fake) }
         rule.waitForIdle()
         rule.onNodeWithText("Tags not saved").assertIsDisplayed()
-        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
         assertEquals(1, fake.retryTagSaveCalls)
         rule.onNodeWithText("Dismiss").performClick()
@@ -449,7 +450,7 @@ class QuickNoteFailureTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val fake = FakeElegast()
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full")
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full", FailureReason.NO_SPACE)
 
     @Before fun setUp() {
         grantRecordPermissions()
@@ -482,7 +483,7 @@ class QuickNoteFailureTest {
         rule.waitForIdle()
         assertTrue(!activity.isFinishing)
         rule.onNodeWithText("Tags not saved").assertIsDisplayed()
-        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Reason: Not enough free storage").assertIsDisplayed()
         rule.onNodeWithText("Dismiss").performClick()
         rule.waitForIdle()
         assertEquals(1, fake.dismissTagSaveFailureCalls)

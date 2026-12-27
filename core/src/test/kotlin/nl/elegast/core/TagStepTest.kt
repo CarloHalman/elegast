@@ -48,7 +48,7 @@ class TagStepTest {
         failing.finish("n1", "work, home", listOf("t1")).join()
 
         assertEquals(null, failing.prompt.value)
-        assertEquals(TagSaveFailure("n1", "work, home", listOf("t1"), "database or disk is full"), failing.failure.value)
+        assertEquals(TagSaveFailure("n1", "work, home", listOf("t1"), "database or disk is full", FailureReason.NO_SPACE), failing.failure.value)
         // The failure is reported through the flow, not thrown into the scope.
         assertEquals(0, synchronized(logged) { logged.size })
     }

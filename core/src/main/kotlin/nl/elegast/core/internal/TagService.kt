@@ -3,6 +3,7 @@ package nl.elegast.core.internal
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import nl.elegast.core.FailureReason
 import nl.elegast.core.TagResult
 
 internal data class TagRecord(val id: String, val label: String, val about: String)
@@ -37,7 +38,7 @@ internal class TagService(
         try {
             store.inTransaction { block() }
         } catch (e: RuntimeException) {
-            TagResult.Refused("The tag could not be saved: ${e.message ?: e.javaClass.simpleName}")
+            TagResult.Refused("The tag could not be saved: ${Failures.rawOf(e)}", Failures.reasonOf(e, FailureReason.SAVE_FAILED))
         }
     }
 
@@ -62,7 +63,7 @@ internal class TagService(
     /** Makes a tag with [label]. Refused when the label is empty or already a name of a tag. */
     suspend fun add(label: String): TagResult {
         val clean = label.trim()
-        if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
+        if (clean.isEmpty()) return TagResult.Refused("A tag needs a label", FailureReason.TAG_NEEDS_LABEL)
         return write {
             val owner = store.aliasOwner(Tags.fold(clean))
             if (owner != null) {
@@ -84,9 +85,9 @@ internal class TagService(
 
     suspend fun rename(id: String, label: String): TagResult {
         val clean = label.trim()
-        if (clean.isEmpty()) return TagResult.Refused("A tag needs a label")
+        if (clean.isEmpty()) return TagResult.Refused("A tag needs a label", FailureReason.TAG_NEEDS_LABEL)
         return write {
-            val current = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists")
+            val current = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists", FailureReason.TAG_GONE)
             if (current.label == clean) return@write TagResult.Ok
             when (val taken = claimAlias(id, clean)) {
                 is TagResult.Refused -> taken
@@ -100,9 +101,9 @@ internal class TagService(
 
     suspend fun addAlias(id: String, alias: String): TagResult {
         val clean = alias.trim()
-        if (clean.isEmpty()) return TagResult.Refused("An alias cannot be empty")
+        if (clean.isEmpty()) return TagResult.Refused("An alias cannot be empty", FailureReason.ALIAS_EMPTY)
         return write {
-            if (store.tag(id) == null) TagResult.Refused("The tag no longer exists") else claimAlias(id, clean)
+            if (store.tag(id) == null) TagResult.Refused("The tag no longer exists", FailureReason.TAG_GONE) else claimAlias(id, clean)
         }
     }
 
@@ -121,14 +122,16 @@ internal class TagService(
     }
 
     private fun taken(name: String, owner: String) =
-        TagResult.Refused("\"$name\" is taken: it is already a name of the tag \"${store.tag(owner)?.label}\"")
+        store.tag(owner)?.label.orEmpty().let { holder ->
+            TagResult.Refused("\"$name\" is taken: it is already a name of the tag \"$holder\"", FailureReason.ALIAS_TAKEN, listOf(name, holder))
+        }
 
     suspend fun removeAlias(id: String, alias: String): TagResult {
         val fold = Tags.fold(alias)
         return write {
-            val tag = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists")
+            val tag = store.tag(id) ?: return@write TagResult.Refused("The tag no longer exists", FailureReason.TAG_GONE)
             if (Tags.fold(tag.label) == fold) {
-                TagResult.Refused("The main label always stays an alias")
+                TagResult.Refused("The main label always stays an alias", FailureReason.MAIN_ALIAS_STAYS)
             } else {
                 store.removeAlias(id, fold)
                 TagResult.Ok
@@ -143,7 +146,7 @@ internal class TagService(
 
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
     suspend fun delete(id: String): TagResult = write {
-        if (store.tag(id) == null) return@write TagResult.Refused("The tag no longer exists")
+        if (store.tag(id) == null) return@write TagResult.Refused("The tag no longer exists", FailureReason.TAG_GONE)
         store.deleteTag(id)
         TagResult.Ok
     }

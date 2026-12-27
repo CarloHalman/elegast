@@ -88,7 +88,7 @@ class LibraryScreenTest {
     @Test fun failedNoteShowsItsErrorAndCanBeRetried() {
         fake.setNotes(failed)
         show()
-        rule.onNodeWithText("The model is missing").assertIsDisplayed()
+        rule.onNodeWithText("Something went wrong").assertIsDisplayed()
         rule.onNodeWithText("failed").assertIsDisplayed()
         rule.onNodeWithContentDescription("Retry").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
         rule.onAllNodesWithText("Retry").assertCountEquals(0)

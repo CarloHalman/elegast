@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import nl.elegast.core.FailureReason
 import nl.elegast.core.TagSaveFailure
 
 /** The tag step after a stopped note: which note waits for its tags, and saving them. */
@@ -67,7 +68,7 @@ internal class TagStep(
             throw e
         } catch (e: Exception) {
             Log.w(LOG_TAG, "The tags of a note could not be saved and wait for a retry", e)
-            val entry = TagSaveFailure(noteId, typed, pickedTagIds, e.message ?: e.javaClass.simpleName)
+            val entry = TagSaveFailure(noteId, typed, pickedTagIds, Failures.rawOf(e), Failures.reasonOf(e, FailureReason.SAVE_FAILED))
             // A note keeps one entry, the newest; the entries of other notes stay as they are.
             changeFailures { list -> if (list.any { it.noteId == noteId }) list.map { if (it.noteId == noteId) entry else it } else list + entry }
         } finally {
@@ -133,14 +134,16 @@ internal class TagStep(
 
         fun dec(text: String): String = URLDecoder.decode(text, "UTF-8")
 
-        /** One line: note id, typed text, picked tag ids split by commas, reason; each part URL encoded. */
-        fun encode(f: TagSaveFailure): String = listOf(enc(f.noteId), enc(f.typed), f.pickedTagIds.joinToString(",") { enc(it) }, enc(f.reason)).joinToString("\t")
+        /** One line: note id, typed text, picked tag ids split by commas, reason, code; each part URL encoded. */
+        fun encode(f: TagSaveFailure): String = listOf(enc(f.noteId), enc(f.typed), f.pickedTagIds.joinToString(",") { enc(it) }, enc(f.reason), f.code.name).joinToString("\t")
 
         fun decode(line: String): TagSaveFailure? {
             val parts = line.split('\t')
-            if (parts.size != 4 || parts[0].isEmpty()) return null
+            if (parts.size !in 4..5 || parts[0].isEmpty()) return null
+            // A line without a code, or with one this build does not know, reads as an unknown reason.
+            val code = parts.getOrNull(4)?.let { name -> FailureReason.entries.firstOrNull { it.name == name } } ?: FailureReason.UNKNOWN
             return try {
-                TagSaveFailure(dec(parts[0]), dec(parts[1]), parts[2].split(',').filter { it.isNotEmpty() }.map(::dec), dec(parts[3]))
+                TagSaveFailure(dec(parts[0]), dec(parts[1]), parts[2].split(',').filter { it.isNotEmpty() }.map(::dec), dec(parts[3]), code)
             } catch (e: IllegalArgumentException) {
                 null
             }

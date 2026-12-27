@@ -49,16 +49,16 @@ class ShareBundleTest {
         assertEquals("text/markdown", file.mimeType)
         assertEquals(Export.fileName(n), file.name)
         assertEquals(Export.markdown(n), String(file.bytes, Charsets.UTF_8))
-        assertEquals(emptyList<String>(), file.problems)
+        assertEquals(emptyList<String>(), file.problems.map { it.text })
     }
 
     @Test
     fun aNoteWithoutTranscriptIsReported() {
         val one = ShareBundle.build(listOf(ExportItem(waiting("a"))), ExportOptions(), created, 3600)!!
-        assertEquals(listOf("1 note is not transcribed yet: the export marks it and has no text for it"), one.problems)
+        assertEquals(listOf("1 note is not transcribed yet: the export marks it and has no text for it"), one.problems.map { it.text })
 
         val zip = ShareBundle.build(listOf(note("a", "Done", "Text."), waiting("b"), waiting("c")).map { ExportItem(it) }, ExportOptions(), created, 3600)!!
-        assertEquals(listOf("2 notes are not transcribed yet: the export marks them and has no text for them"), zip.problems)
+        assertEquals(listOf("2 notes are not transcribed yet: the export marks them and has no text for them"), zip.problems.map { it.text })
     }
 
     @Test
@@ -103,7 +103,7 @@ class ShareBundleTest {
         val json = entries.getValue(entries.keys.first { it.endsWith(".json") })
         assertTrue(json.contains("\"file\":\"${names[0]}\",\"audio\":\"$audioA\""))
         assertEquals(5, entries.size)
-        assertEquals(emptyList<String>(), file.problems)
+        assertEquals(emptyList<String>(), file.problems.map { it.text })
     }
 
     @Test
@@ -135,7 +135,7 @@ class ShareBundleTest {
         val names = Export.fileNames(listOf(a, b))
         assertEquals(4, entries.size)
         assertTrue(!entries.getValue(names[1]).contains("audio:"))
-        assertEquals(listOf("1 note has no audio file left, so it has none in the export"), file.problems)
+        assertEquals(listOf("1 note has no audio file left, so it has none in the export"), file.problems.map { it.text })
         val json = entries.getValue(entries.keys.first { it.endsWith(".json") })
         assertTrue(json.contains("\"file\":\"${names[1]}\",\"audio\":null"))
     }
@@ -146,7 +146,7 @@ class ShareBundleTest {
         val b = note("b", "Buy milk", "Buy milk.")
         val file = ShareBundle.build(listOf(ExportItem(a), ExportItem(b)), ExportOptions(markdown = true, audio = false), created, 3600)!!
         assertEquals(3, unzip(file.bytes).size)
-        assertEquals(emptyList<String>(), file.problems)
+        assertEquals(emptyList<String>(), file.problems.map { it.text })
     }
 
     @Test

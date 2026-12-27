@@ -132,7 +132,8 @@ class ExportAudioTest {
 
         assertFalse(File(exportFolder, "n1.wav").exists())
         assertEquals(1, export.problems.size)
-        assertTrue(export.problems.single(), export.problems.single().contains("not enough free space"))
+        assertTrue(export.problems.single().text, export.problems.single().text.contains("not enough free space"))
+        assertEquals(nl.elegast.core.FailureReason.EXPORT_AUDIO_NO_SPACE, export.problems.single().reason)
         // With room for it the WAV is made.
         f.free += 1
         assertTrue(export.of(f.dao.note("n1"))!!.isFile)

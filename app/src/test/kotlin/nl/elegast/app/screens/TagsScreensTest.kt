@@ -72,10 +72,10 @@ class TagsScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Add").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("That name is already used").assertIsDisplayed()
+        rule.onNodeWithText("\"HOME\" is already a name of the tag \"home\"").assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput("2")
         rule.waitForIdle()
-        rule.onAllNodesWithText("That name is already used").assertCountEquals(0)
+        rule.onAllNodesWithText("\"HOME\" is already a name of the tag \"home\"").assertCountEquals(0)
     }
 
     @Test fun oddLabelsAreTakenAsTyped() {
@@ -161,7 +161,7 @@ class TagPageTest {
         field(0).performTextReplacement("work")
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("That name is already used").assertIsDisplayed()
+        rule.onNodeWithText("\"work\" is already a name of the tag \"work\"").assertIsDisplayed()
         assertEquals(0, backs)
     }
 
@@ -198,7 +198,7 @@ class TagPageTest {
         rule.waitForIdle()
         rule.onNodeWithText("Add").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("That name is already used").assertIsDisplayed()
+        rule.onNodeWithText("\"work\" is already a name of the tag \"work\"").assertIsDisplayed()
         field(2).assertFieldText("work")
     }
 
