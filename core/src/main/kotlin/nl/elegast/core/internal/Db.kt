@@ -20,6 +20,7 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+import nl.elegast.core.NoteStatus
 
 @Entity(tableName = "notes", indices = [Index("created_at")])
 internal data class NoteEntity(
@@ -137,8 +138,13 @@ internal interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY created_at DESC")
     suspend fun getAllNotes(): List<NoteEntity>
 
-    @Query("SELECT * FROM notes WHERE status = :status ORDER BY created_at ASC LIMIT 1")
-    suspend fun firstWithStatus(status: String): NoteEntity?
+    /**
+     * The oldest waiting note that may be read now. An added part waits while its note is there and not done, such as
+     * when a power loss undid the note's done write: its text must come after the note's own, and the note's transcript
+     * save would replace it.
+     */
+    @Query("SELECT * FROM notes n WHERE n.status = 'pending' AND NOT EXISTS (SELECT 1 FROM notes o WHERE o.id = n.append_to AND o.status != 'done') ORDER BY n.created_at ASC LIMIT 1")
+    suspend fun nextToRead(): NoteEntity?
 
     @Query("SELECT * FROM notes WHERE status IN (:statuses)")
     suspend fun withStatus(statuses: List<String>): List<NoteEntity>
@@ -155,7 +161,8 @@ internal interface NoteDao {
     @Query("UPDATE notes SET status = 'pending', error = NULL, attempts = 0 WHERE id = :id AND status = 'failed'")
     suspend fun retryFailed(id: String): Int
 
-    @Query("SELECT COUNT(*) FROM notes WHERE status IN ('pending', 'transcribing')")
+    /** A part that waits for its note to be done does not count: it is not read until then. */
+    @Query("SELECT COUNT(*) FROM notes n WHERE n.status IN ('pending', 'transcribing') AND NOT EXISTS (SELECT 1 FROM notes o WHERE o.id = n.append_to AND o.status != 'done')")
     fun observeQueueSize(): Flow<Int>
 
     @Query("SELECT * FROM segments WHERE note_id = :noteId ORDER BY idx")
@@ -266,8 +273,8 @@ internal interface NoteDao {
      * read later, such as after a retry (see [partFirstIndex]). Their times count on from the end of the note and its
      * earlier parts, so they match the audio played in order. Earlier text, its title and a hand edit stay as they are:
      * only a note without text gets its title from the new words. The part is marked done without text of its own. A part
-     * whose note was deleted meanwhile becomes a note of its own with this text, so no words are lost. False when the
-     * part itself is gone.
+     * whose note was deleted meanwhile becomes a note of its own with this text, so no words are lost. False, with
+     * nothing changed, when the part itself is gone, or when its note is not done: then the part goes back to wait.
      */
     @Transaction
     suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>): Boolean {
@@ -277,7 +284,7 @@ internal interface NoteDao {
             setAppendTo(partId, null)
             return saveTranscript(partId, language, noteTitle(segments.map { it.text }), segments.map { it.copy(noteId = partId) })
         }
-        if (markDone(partId, null, "") == 0) return false
+        if (parent.status != NoteStatus.DONE.id || markDone(partId, null, "") == 0) return false
         val earlier = getSegments(parent.id)
         val parts = getParts(parent.id)
         val first = partFirstIndex(earlier.map { it.index }, parts.indexOfFirst { it.id == partId } + 1, segments.size)

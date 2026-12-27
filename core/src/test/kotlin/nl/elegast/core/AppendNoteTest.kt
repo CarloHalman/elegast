@@ -206,6 +206,30 @@ class AppendNoteTest {
     }
 
     @Test
+    fun aPartWaitsWhileItsNoteIsNotDoneSoTheNotesOwnSaveCannotWipeItsWords() = runBlocking {
+        doneNote("First thought")
+        recordPart("p1")
+        f.pipeline.encodeAll()
+        // A power loss undid the note's done write: the note waits to be read again.
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "pending")
+
+        assertEquals("n1", f.pipeline.nextPending()?.id)
+        f.pipeline.transcribe(f.dao.note("p1"), keepNoAudio = false) { PipelineFixture.SPEECH }
+
+        assertEquals("pending", f.status("p1"))
+        assertEquals(0, f.dao.note("p1").attempts)
+        assertTrue(f.file("p1.pcm").isFile)
+        assertEquals(listOf("First thought"), texts())
+        // While the note failed the part is not offered either; once the note is done it is read after it.
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "failed")
+        assertNull(f.pipeline.nextPending())
+        f.dao.notes["n1"] = f.dao.note("n1").copy(status = "done")
+        assertEquals("p1", f.pipeline.nextPending()?.id)
+        readPart("p1")
+        assertEquals(listOf("First thought", "Buy milk today"), texts())
+    }
+
+    @Test
     fun deletingTheNoteTakesItsPartsAndTheirFiles() = runBlocking {
         doneNote("First thought")
         recordPart("p1")

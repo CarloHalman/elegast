@@ -340,7 +340,8 @@ internal class NotePipeline(
         return head.contentEquals(OGG_MARK)
     }
 
-    suspend fun nextPending(): NoteEntity? = dao.firstWithStatus(NoteStatus.PENDING.id)
+    /** The next note to read. An added part waits until its note is done, see [NoteDao.nextToRead]. */
+    suspend fun nextPending(): NoteEntity? = dao.nextToRead()
 
     /**
      * Transcribes one note with [read] and saves the paragraphs. A failure marks the note failed and keeps its audio. A
@@ -383,7 +384,8 @@ internal class NotePipeline(
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             if (note.appendTo != null) {
-                if (dao.appendTranscript(note.id, language, segments)) dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
+                // A part whose note is not done (any more) goes back to wait for it, with its raw recording kept.
+                if (dao.appendTranscript(note.id, language, segments)) dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty()) else dao.requeue(note.id)
             } else if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
                 if (labelled.problem != null && segments.isNotEmpty()) dao.setStatus(note.id, NoteStatus.DONE.id, labelled.problem)
                 dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())

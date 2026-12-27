@@ -39,7 +39,10 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun getAllNotes(): List<NoteEntity> = notes.values.sortedByDescending { it.createdAt }
 
-    override suspend fun firstWithStatus(status: String): NoteEntity? = notes.values.filter { it.status == status }.minByOrNull { it.createdAt }
+    /** An added part waits while its note is there and not done. */
+    private fun waitsForItsNote(n: NoteEntity): Boolean = n.appendTo?.let { notes[it] }?.let { it.status != "done" } ?: false
+
+    override suspend fun nextToRead(): NoteEntity? = notes.values.filter { it.status == "pending" && !waitsForItsNote(it) }.minByOrNull { it.createdAt }
 
     override suspend fun withStatus(statuses: List<String>): List<NoteEntity> = notes.values.filter { it.status in statuses }
 
