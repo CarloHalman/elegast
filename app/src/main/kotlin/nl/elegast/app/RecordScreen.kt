@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.Divider
-import nl.elegast.app.ui.HerbFog
+import nl.elegast.app.ui.HerbField
+import nl.elegast.app.ui.herbSpace
+import nl.elegast.app.ui.rememberHerbSpace
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.LocalPalette
@@ -117,15 +119,16 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val control = rememberRecordControl(elegast)
 
+    val herbSpace = rememberHerbSpace()
     Box(Modifier.fillMaxSize()) {
-        HerbFog(Modifier.fillMaxSize(), strength = if (recording is RecordingState.Recording) 0.55f else 1f)
+        HerbField(herbSpace, recording is RecordingState.Recording)
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
                 IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
             }
             // The live words, the voice bars and the buttons share one column: the same left and right edges.
-            LiveTranscript(elegast, recording, Modifier.weight(1f).recordWidth().testTag("live words"), onModels)
+            LiveTranscript(elegast, recording, Modifier.weight(1f).herbSpace(herbSpace).recordWidth().testTag("live words"), onModels)
             Meter(elegast, recording)
             RecordButtons(recording, { val _ = control.start(it) }, { val _ = control.stop() })
             LibraryShelf(onLibrary)
