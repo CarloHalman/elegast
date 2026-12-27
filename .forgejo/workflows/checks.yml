@@ -132,9 +132,12 @@ jobs:
     # reads their job outputs, as the report job does, and otherwise fails with a line that says it did not run). It always
     # runs test.sh itself, whatever the push showed. always() lets it run, and say so, when another job failed; it
     # still needs start to have run. Its own job. ci-entry stops itself two minutes before the job's limit, which is the
-    # 20 minutes of the runner slot.
+    # 20 minutes of the runner slot. Its label ci-untrusted-tests is on one runner slot only, so one test.sh runs on the
+    # untrusted runner at a time and two big test runs do not share its memory; the quick checks keep ci-untrusted, on
+    # every slot. That slot must have the label before this file reaches a repository: a job whose label no runner has
+    # never starts.
     if: always() && needs.start.result == 'success'
-    runs-on: ci-untrusted
+    runs-on: ci-untrusted-tests
     needs: [start, trusted-checks, rescans, untrusted-checks, checklist]
     timeout-minutes: 20
     env:
