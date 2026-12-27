@@ -83,6 +83,12 @@ interface Elegast {
     fun note(id: String): Flow<Note?>
 
     /**
+     * What the link to the last note picks from: the newest note that is not being recorded, and note [alsoId] when it
+     * exists. It may give more notes; the core gives only these, so a long list is not read for one link.
+     */
+    fun latestNotes(alsoId: String?): Flow<List<NoteSummary>> = notes()
+
+    /**
      * Rewrites paragraphs of a note by hand. [paragraphs] maps a [Segment.index] to its new text; a blank text removes
      * that paragraph, the others keep their time and speaker. The changes are saved in one step, all or none. The note
      * keeps the text as a hand edit: a later transcription of the note never replaces it, and search and export use it.

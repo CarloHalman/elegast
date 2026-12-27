@@ -165,13 +165,22 @@ internal class Engine private constructor(private val context: Context) : Elegas
         return combine(notes, tagDao.observeNoteLabels()) { list, labels ->
             val byNote = labels.byNote()
             list.map { it.toSummary(byNote[it.id]) }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     override fun note(id: String): Flow<Note?> =
         combine(dao.observeNote(id), dao.observeSegments(id), tagDao.observeNoteLabels(), dao.observeParts(id)) { note, segments, labels, parts ->
             note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id], parts)
-        }
+        }.flowOn(Dispatchers.Default)
+
+    override fun latestNotes(alsoId: String?): Flow<List<NoteSummary>> {
+        val built = SearchQuery.latest(alsoId)
+        val notes = dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray()))
+        return combine(notes, tagDao.observeNoteLabels()) { list, labels ->
+            val byNote = labels.byNote()
+            list.map { it.toSummary(byNote[it.id]) }
+        }.flowOn(Dispatchers.Default)
+    }
 
     /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
     override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean =
@@ -225,7 +234,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Tags
 
     override fun tags(): Flow<List<Tag>> =
-        combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing)
+        combine(tagDao.observeTags(), tagDao.observeAliases(), tagDao.observeCounts(), Tags::listing).flowOn(Dispatchers.Default)
 
     override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
         tagStep.finish(noteId, typed, pickedTagIds)

@@ -126,4 +126,33 @@ class SearchSqlTest {
         assertEquals(listOf("main"), search(""))
         assertEquals(listOf("main"), search("addition"))
     }
+
+    private fun latest(alsoId: String?): List<String> {
+        val built = SearchQuery.latest(alsoId)
+        return db.prepareStatement(built.sql).use { statement ->
+            built.args.forEachIndexed { i, arg -> statement.setObject(i + 1, arg) }
+            statement.executeQuery().use { rs ->
+                val ids = ArrayList<String>()
+                while (rs.next()) ids.add(rs.getString("id"))
+                ids
+            }
+        }
+    }
+
+    @Test
+    fun theLinkToTheLastNoteReadsOnlyTheNewestNoteAndTheOneOpened() {
+        note("old", createdAt = 1_000)
+        note("opened", createdAt = 2_000)
+        note("newest", createdAt = 3_000)
+        note("part", createdAt = 4_000)
+        note("recording", createdAt = 5_000)
+        exec("UPDATE notes SET append_to = 'old' WHERE id = 'part'")
+        exec("UPDATE notes SET status = 'recording' WHERE id = 'recording'")
+
+        assertEquals(listOf("newest"), latest(null))
+        assertEquals(listOf("newest", "opened"), latest("opened"))
+        assertEquals(listOf("newest"), latest("newest"))
+        assertEquals("a part is no note of its own", listOf("newest"), latest("part"))
+        assertEquals(listOf("newest"), latest("gone"))
+    }
 }

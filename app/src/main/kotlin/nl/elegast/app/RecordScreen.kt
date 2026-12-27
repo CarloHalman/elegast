@@ -41,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -189,10 +191,12 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
 private fun LastNoteLink(elegast: Elegast, onOpen: (String) -> Unit, modifier: Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val notes by remember(elegast) { elegast.notes() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     val opened = remember(context) { LastNoteStore(context) }
-    val note = lastNote(notes, opened.openedId, opened.openedAtMillis)
+    val openedId = opened.openedId
+    // Only the newest note and the one opened, not the whole list, so a change to any note costs little here.
+    val notes by remember(elegast, openedId) { elegast.latestNotes(openedId) }.collectAsStateWithLifecycle(emptyList())
+    val note = lastNote(notes, openedId, opened.openedAtMillis)
     Box(modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
         if (note != null) {
             Row(
@@ -251,16 +255,18 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
     val m = LocalMetrics.current
     val size = LocalAppearance.current.liveTextSize.sp.sp
     // Each paragraph fades by the time since it last changed, also after the note has ended.
-    val lines = remember(live) { LiveLines.shared.update(live.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }, AppClock.now()) }
-    var now by remember { mutableLongStateOf(AppClock.now()) }
-    val fading = lines.any { LineFade.alpha(now - it.changedAtMillis) > 0f }
+    val lines = remember(live) { LiveLines.shared.update(live.split(PARAGRAPH_BREAK).map { it.trim() }.filter { it.isNotEmpty() }, AppClock.now()) }
+    // The fade clock is read when the lines are drawn: a tick only redraws them, and the screen is built again only when
+    // a line has faded out.
+    val now = remember { mutableLongStateOf(AppClock.now()) }
+    val shown by remember(lines) { derivedStateOf { lines.filter { LineFade.alpha(now.longValue - it.changedAtMillis) > 0f } } }
+    val fading = shown.isNotEmpty()
     LaunchedEffect(lines, fading) {
         while (fading) {
-            now = AppClock.now()
+            now.longValue = AppClock.now()
             delay(LineFade.TICK_MS)
         }
     }
-    val shown = lines.filter { LineFade.alpha(now - it.changedAtMillis) > 0f }
     Box(
         modifier
             .fillMaxWidth()
@@ -288,7 +294,7 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                         Text(
                             // Words the next reading may still change are lighter and slanted: not by colour alone.
                             withTentative(line.text, if (line === lines.last()) tentative else "", SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)),
-                            Modifier.alpha(LineFade.alpha(now - line.changedAtMillis)),
+                            Modifier.graphicsLayer { alpha = LineFade.alpha(now.longValue - line.changedAtMillis) },
                             fontSize = size,
                             lineHeight = size * 1.5f,
                         )
@@ -318,23 +324,26 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val active = state is RecordingState.Recording
-    var now by remember { mutableLongStateOf(AppClock.now()) }
+    val now = remember { mutableLongStateOf(AppClock.now()) }
     val levels = remember { mutableStateListOf<Float>() }
     LaunchedEffect(state) {
         levels.clear()
         while (state is RecordingState.Recording) {
-            now = AppClock.now()
+            now.longValue = AppClock.now()
             levels.add(elegast.inputLevel.value)
             if (levels.size > MAX_LEVELS) levels.removeAt(0)
             delay(50)
         }
     }
-    val elapsed = if (state is RecordingState.Recording) (now - state.startedAtMillis).coerceAtLeast(0) else 0L
+    // Whole seconds, so the clock builds the meter again once a second; the levels are read only when the bars are drawn.
+    val seconds by remember(state) {
+        derivedStateOf { if (state is RecordingState.Recording) (now.longValue - state.startedAtMillis).coerceAtLeast(0) / 1000 else 0L }
+    }
     Column(Modifier.recordWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.fillMaxWidth().height(36.dp).testTag("waveform"))
         Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
             // Tabular digits, so the time does not move sideways as it counts.
-            Text(clock(elapsed), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(clock(seconds * 1000), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -352,6 +361,14 @@ private val SHELF_HEIGHT = 56.dp
 /** The space between the record button and what is below it. */
 private val RECORD_BOTTOM_MARGIN = 16.dp
 
+/** Splits the live transcript into paragraphs. */
+private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n|\\n")
+
+/** The phase of a waveform that does not move. */
+private val STILL_PHASE: State<Float> = object : State<Float> {
+    override val value = 0f
+}
+
 /** More than the widest row of bars needs. */
 private const val MAX_LEVELS = 120
 
@@ -364,14 +381,15 @@ private const val QUIET_BAR = 0.06f
  */
 @Composable
 private fun Waveform(active: Boolean, levels: List<Float>, style: WaveStyle, color: Color, modifier: Modifier) {
-    val phase = if (active && style != WaveStyle.BARS) {
+    // The phase is read when drawing, so the moving styles redraw at every frame without building the meter again.
+    val phaseState: State<Float> = if (active && style != WaveStyle.BARS) {
         val transition = rememberInfiniteTransition(label = "wave")
-        val value by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase")
-        value
+        transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     } else {
-        0f
+        STILL_PHASE
     }
     Canvas(modifier) {
+        val phase = phaseState.value
         val w = size.width
         val h = size.height
         fun level(i: Int): Float = if (!active) QUIET_BAR else (0.18f + 0.82f * abs(sin(phase + i * 0.55f) * sin(phase * 0.5f + i * 0.21f)))

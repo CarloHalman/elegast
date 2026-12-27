@@ -59,4 +59,11 @@ internal object SearchQuery {
         val clause = " WHERE " + where.joinToString(" AND ")
         return BuiltQuery("SELECT * FROM notes$clause ORDER BY created_at DESC", args)
     }
+
+    /** The newest note that is not being recorded, and note [alsoId] when given: what the link to the last note picks from. */
+    fun latest(alsoId: String?): BuiltQuery {
+        val newest = "SELECT id FROM notes WHERE append_to IS NULL AND status != 'recording' ORDER BY created_at DESC LIMIT 1"
+        if (alsoId == null) return BuiltQuery("SELECT * FROM notes WHERE id IN ($newest)", emptyList())
+        return BuiltQuery("SELECT * FROM notes WHERE id IN ($newest) OR (id = ? AND append_to IS NULL) ORDER BY created_at DESC", listOf(alsoId))
+    }
 }
