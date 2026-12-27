@@ -77,7 +77,7 @@ fun SettingsHome(
             SettingGroup {
                 NavRow(stringResource(R.string.settings_appearance), stringResource(appearance.accent.label) + ", " + stringResource(appearance.font.label) + ", " + stringResource(appearance.density.label), onAppearance)
                 NavRow(stringResource(R.string.settings_tags), pluralStringResource(R.plurals.tag_count, tags.size, tags.size), onTags)
-                NavRow(stringResource(R.string.settings_audio_storage), AudioLimits.summary(context, settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
+                NavRow(stringResource(R.string.settings_storage), AudioLimits.storageSummary(context, settings), onAudio)
                 SwitchRow(stringResource(R.string.settings_live_words), settings.liveWords, elegast::setLiveWords, subtitle = stringResource(R.string.settings_live_words_sub))
                 NavRow(stringResource(R.string.models_title), modelSummary(shownModelState(model, models)), onModel, last = true)
             }

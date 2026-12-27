@@ -254,6 +254,26 @@ class FakeElegast : Elegast {
         _settings.value = _settings.value.copy(keepNoAudio = keepNoAudio)
     }
 
+    // Note limits: the calls made, the size the notes take, and how many notes a limit deletes now.
+    val noteLimitCalls = mutableListOf<Pair<Long?, Int?>>()
+    val notesOverCalls = mutableListOf<Pair<Long?, Int?>>()
+    var notesOver = 0
+    private val _noteBytes = MutableStateFlow(0L)
+
+    fun setNoteBytes(bytes: Long) { _noteBytes.value = bytes }
+
+    override fun setNoteLimits(maxBytes: Long?, maxAgeMonths: Int?) {
+        noteLimitCalls += maxBytes to maxAgeMonths
+        _settings.value = _settings.value.copy(maxNoteBytes = maxBytes, maxNoteAgeMonths = maxAgeMonths)
+    }
+
+    override fun noteBytes(): Flow<Long> = _noteBytes
+
+    override suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?): Int {
+        notesOverCalls += maxBytes to maxAgeMonths
+        return notesOver
+    }
+
     val liveWordsCalls = mutableListOf<Boolean>()
 
     private val _speakerModels = MutableStateFlow<ModelState>(ModelState.Missing)

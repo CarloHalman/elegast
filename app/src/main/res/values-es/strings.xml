@@ -251,7 +251,7 @@
     <string name="settings_app">Aplicación</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_tags">Etiquetas</string>
-    <string name="settings_audio_storage">Almacenamiento de audio</string>
+    <string name="settings_storage">Almacenamiento</string>
     <string name="settings_live_words">Palabras en vivo</string>
     <string name="settings_live_words_sub">Muestra las palabras mientras hablas</string>
     <string name="settings_preferences">Preferencias</string>
@@ -280,7 +280,7 @@
     <string name="settings_text_size">Tamaño del texto</string>
     <string name="settings_preview">Vista previa</string>
     <string name="settings_preview_text">Recuérdame llamar al fontanero por la fuga debajo del fregadero.</string>
-    <string name="audio_title">Almacenamiento de audio</string>
+    <string name="storage_title">Almacenamiento</string>
     <string name="audio_keep_none">No guardar audio</string>
     <string name="audio_keep_none_sub">Solo se guarda la transcripción</string>
     <string name="audio_max_size">Tamaño máximo</string>
@@ -312,6 +312,29 @@
     <string name="limit_placeholder">Sin límite</string>
     <string name="limit_invalid_months">Usa un número entero de 1 o más, o déjalo vacío.</string>
     <string name="limit_invalid_number">Usa un número, o déjalo vacío.</string>
+    <string name="storage_audio">Audio</string>
+    <string name="storage_notes">Notas</string>
+    <string name="storage_summary">Audio: %1$s. Notas: %2$s</string>
+    <string name="storage_not_kept">no se guarda</string>
+    <string name="unit_mb">MB</string>
+    <string name="limit_size_mb">%1$s MB</string>
+    <string name="notes_of_mb">de %1$s MB</string>
+    <string name="notes_summary">Notas: %1$s</string>
+    <string name="notes_limits_hint">Los dos están desactivados hasta que los pongas. Cuando se supera un límite, se eliminan las notas más antiguas con su audio y sus etiquetas. Una nota que aún se graba o se lee nunca se elimina.</string>
+    <string name="limit_invalid_mb">Usa un número de %1$d o más, o déjalo vacío.</string>
+    <string name="notes_counting">Contando las notas que superan los nuevos límites</string>
+    <string name="notes_deletes_none">Ninguna nota supera ahora los nuevos límites</string>
+    <plurals name="notes_deletes">
+        <item quantity="one">Elimina %1$d nota ahora</item>
+        <item quantity="many">Elimina %1$d notas ahora</item>
+        <item quantity="other">Elimina %1$d notas ahora</item>
+    </plurals>
+    <string name="notes_limits_text_none">Ninguna nota supera ahora estos límites. A partir de ahora, cada nota que los supere se elimina con su audio y sus etiquetas. No se puede deshacer.</string>
+    <plurals name="notes_limits_text">
+        <item quantity="one">%1$d nota se elimina ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+        <item quantity="many">%1$d notas se eliminan ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+        <item quantity="other">%1$d notas se eliminan ahora con su audio y sus etiquetas, y a partir de ahora cada nota que supere estos límites. No se puede deshacer.</item>
+    </plurals>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_empty">Aún no hay etiquetas. Una palabra que escribas en el paso de etiquetas se convierte en etiqueta.</string>
     <string name="common_loading">Cargando</string>

@@ -100,7 +100,7 @@ class ActivityFlowTest {
         rule.onNodeWithText("New tag").assertIsDisplayed()
         back()
         rule.onNodeWithText("Appearance").assertIsDisplayed()
-        click("Audio storage")
+        click("Storage")
         rule.onNodeWithText("Do not keep audio").assertIsDisplayed()
         back()
         click("Transcription models")
@@ -460,7 +460,7 @@ class ActivityFlowTest {
 
     @Test fun rotationOnTheAudioPageKeepsTheTypedLimit() {
         openSettings()
-        click("Audio storage")
+        click("Storage")
         field(0).performTextReplacement("3")
         rotate()
         rule.onNodeWithText("Do not keep audio").assertIsDisplayed()

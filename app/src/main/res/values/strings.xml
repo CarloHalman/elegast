@@ -244,7 +244,7 @@
     <string name="settings_app">App</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_tags">Tags</string>
-    <string name="settings_audio_storage">Audio storage</string>
+    <string name="settings_storage">Storage</string>
     <string name="settings_live_words">Live words</string>
     <string name="settings_live_words_sub">Show words while you speak</string>
     <string name="settings_preferences">Preferences</string>
@@ -273,7 +273,7 @@
     <string name="settings_text_size">Transcript text size</string>
     <string name="settings_preview">Preview</string>
     <string name="settings_preview_text">Remind me to call the plumber about the leak under the sink.</string>
-    <string name="audio_title">Audio storage</string>
+    <string name="storage_title">Storage</string>
     <string name="audio_keep_none">Do not keep audio</string>
     <string name="audio_keep_none_sub">Only the transcript is saved</string>
     <string name="audio_max_size">Maximum size</string>
@@ -305,6 +305,27 @@
     <string name="limit_placeholder">No limit</string>
     <string name="limit_invalid_months">Use a whole number of 1 or more, or leave it empty.</string>
     <string name="limit_invalid_number">Use a number, or leave it empty.</string>
+    <string name="storage_audio">Audio</string>
+    <string name="storage_notes">Notes</string>
+    <string name="storage_summary">Audio: %1$s. Notes: %2$s</string>
+    <string name="storage_not_kept">not kept</string>
+    <string name="unit_mb">MB</string>
+    <string name="limit_size_mb">%1$s MB</string>
+    <string name="notes_of_mb">of %1$s MB</string>
+    <string name="notes_summary">Notes: %1$s</string>
+    <string name="notes_limits_hint">Both are off unless you set them. When a limit is passed, the oldest notes are deleted with their audio and tags. A note that is still recorded or read is never deleted.</string>
+    <string name="limit_invalid_mb">Use a number of %1$d or more, or leave it empty.</string>
+    <string name="notes_counting">Counting the notes over the new limits</string>
+    <string name="notes_deletes_none">No note is over the new limits now</string>
+    <plurals name="notes_deletes">
+        <item quantity="one">Deletes %1$d note now</item>
+        <item quantity="other">Deletes %1$d notes now</item>
+    </plurals>
+    <string name="notes_limits_text_none">No note is over these limits now. From now on, every note that passes them is deleted with its audio and tags. This cannot be undone.</string>
+    <plurals name="notes_limits_text">
+        <item quantity="one">%1$d note is deleted now with its audio and tags, and from now on every note that passes these limits. This cannot be undone.</item>
+        <item quantity="other">%1$d notes are deleted now with their audio and tags, and from now on every note that passes these limits. This cannot be undone.</item>
+    </plurals>
     <string name="tags_title">Tags</string>
     <string name="tags_empty">No tags yet. A word you type in the tag step becomes a tag.</string>
     <string name="common_loading">Loading</string>

@@ -93,6 +93,31 @@ class AudioLimitsTest {
     }
 
     @Test
+    fun noteSizesAreMegabytesOfAtLeastOne() {
+        val mb = AudioLimits.BYTES_PER_MB
+        assertEquals(5 * mb, AudioLimits.parseMb("5").orNull())
+        assertEquals(1_500_000L, AudioLimits.parseMb("1,5").orNull())
+        assertEquals(mb, AudioLimits.parseMb(" 1 ").orNull())
+        assertEquals(LimitInput.NoLimit, AudioLimits.parseMb(""))
+        for (bad in listOf("0", "0.99", "-1", "abc", "1e999")) assertEquals(bad, LimitInput.Invalid, AudioLimits.parseMb(bad))
+        assertEquals("5", AudioLimits.formatMb(5 * mb))
+        assertEquals("1.5", AudioLimits.formatMb(1_500_000L))
+        assertEquals("", AudioLimits.formatMb(null))
+        assertEquals(1_500_000L, AudioLimits.parseMb(AudioLimits.formatMb(1_500_000L)).orNull())
+    }
+
+    @Test
+    fun theStorageSummaryNamesBothSections() {
+        val settings = nl.elegast.core.Settings()
+        assertEquals("Audio: 10 GB, 6 months. Notes: no limit", AudioLimits.storageSummary(context, settings))
+        assertEquals(
+            "Audio: not kept. Notes: 5 MB, no time limit",
+            AudioLimits.storageSummary(context, settings.copy(keepNoAudio = true, maxNoteBytes = 5 * AudioLimits.BYTES_PER_MB)),
+        )
+        assertEquals("no size limit, 1 month", AudioLimits.notesSummary(context, null, 1))
+    }
+
+    @Test
     fun theAudioInUseIsShownInTheUnitsOfThePhone() {
         // The phone decides the unit step and the number format, so the screen and the system agree.
         for (bytes in listOf(3 * gb + gb / 5, 10 * gb, 640L * 1_048_576, 0L)) {

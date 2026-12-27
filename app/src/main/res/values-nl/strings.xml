@@ -244,7 +244,7 @@
     <string name="settings_app">App</string>
     <string name="settings_appearance">Uiterlijk</string>
     <string name="settings_tags">Tags</string>
-    <string name="settings_audio_storage">Audio-opslag</string>
+    <string name="settings_storage">Opslag</string>
     <string name="settings_live_words">Live woorden</string>
     <string name="settings_live_words_sub">Toon woorden terwijl je praat</string>
     <string name="settings_preferences">Voorkeuren</string>
@@ -273,7 +273,7 @@
     <string name="settings_text_size">Tekstgrootte transcript</string>
     <string name="settings_preview">Voorbeeld</string>
     <string name="settings_preview_text">Herinner me eraan de loodgieter te bellen over het lek onder de gootsteen.</string>
-    <string name="audio_title">Audio-opslag</string>
+    <string name="storage_title">Opslag</string>
     <string name="audio_keep_none">Audio niet bewaren</string>
     <string name="audio_keep_none_sub">Alleen het transcript wordt bewaard</string>
     <string name="audio_max_size">Maximale grootte</string>
@@ -305,6 +305,27 @@
     <string name="limit_placeholder">Geen limiet</string>
     <string name="limit_invalid_months">Gebruik een heel getal van 1 of meer, of laat het leeg.</string>
     <string name="limit_invalid_number">Gebruik een getal, of laat het leeg.</string>
+    <string name="storage_audio">Audio</string>
+    <string name="storage_notes">Notities</string>
+    <string name="storage_summary">Audio: %1$s. Notities: %2$s</string>
+    <string name="storage_not_kept">niet bewaard</string>
+    <string name="unit_mb">MB</string>
+    <string name="limit_size_mb">%1$s MB</string>
+    <string name="notes_of_mb">van %1$s MB</string>
+    <string name="notes_summary">Notities: %1$s</string>
+    <string name="notes_limits_hint">Beide staan uit tot je ze instelt. Als een limiet wordt overschreden, worden de oudste notities verwijderd met hun audio en tags. Een notitie die nog wordt opgenomen of gelezen, wordt nooit verwijderd.</string>
+    <string name="limit_invalid_mb">Gebruik een getal van %1$d of meer, of laat het leeg.</string>
+    <string name="notes_counting">Notities boven de nieuwe limieten worden geteld</string>
+    <string name="notes_deletes_none">Geen notitie zit nu boven de nieuwe limieten</string>
+    <plurals name="notes_deletes">
+        <item quantity="one">Verwijdert nu %1$d notitie</item>
+        <item quantity="other">Verwijdert nu %1$d notities</item>
+    </plurals>
+    <string name="notes_limits_text_none">Geen notitie zit nu boven deze limieten. Vanaf nu wordt elke notitie die ze overschrijdt verwijderd met haar audio en tags. Dit kan niet ongedaan worden gemaakt.</string>
+    <plurals name="notes_limits_text">
+        <item quantity="one">%1$d notitie wordt nu verwijderd met haar audio en tags, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">%1$d notities worden nu verwijderd met hun audio en tags, en vanaf nu elke notitie die deze limieten overschrijdt. Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
     <string name="tags_title">Tags</string>
     <string name="tags_empty">Nog geen tags. Een woord dat je in de tagstap typt, wordt een tag.</string>
     <string name="common_loading">Laden</string>

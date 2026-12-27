@@ -2,12 +2,27 @@ package nl.elegast.app.screens
 
 import nl.elegast.app.*
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density as ScreenDensity
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertFalse
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOff
@@ -77,7 +92,7 @@ class SettingsHomeTest {
         show()
         rule.onNodeWithText("Blue, Mono, Normal").assertIsDisplayed()
         rule.onNodeWithText("2 tags").assertIsDisplayed()
-        rule.onNodeWithText("10 GB, 6 months").assertIsDisplayed()
+        rule.onNodeWithText("Audio: 10 GB, 6 months. Notes: no limit").assertIsDisplayed()
         rule.onNodeWithText("Ready, 640 MB").assertIsDisplayed()
     }
 
@@ -103,12 +118,15 @@ class SettingsHomeTest {
         fake.setTags(testTag("a", "home"))
         show()
         rule.onNodeWithText("1 tag").assertIsDisplayed()
-        rule.onNodeWithText("no size limit, 1 month").assertIsDisplayed()
+        rule.onNodeWithText("Audio: no size limit, 1 month. Notes: no limit").assertIsDisplayed()
         rule.onNodeWithText("Not on this phone").assertIsDisplayed()
+        fake.setSettings(Settings(maxNoteBytes = 5_000_000L, maxNoteAgeMonths = 12))
+        rule.waitForIdle()
+        rule.onNodeWithText("Audio: 10 GB, 6 months. Notes: 5 MB, 12 months").assertIsDisplayed()
         fake.setSettings(Settings(keepNoAudio = true))
         fake.setModel(ModelState.Downloading(1, 2))
         rule.waitForIdle()
-        rule.onNodeWithText("Audio is not kept").assertIsDisplayed()
+        rule.onNodeWithText("Audio: not kept. Notes: no limit").assertIsDisplayed()
         rule.onNodeWithText("Downloading").assertIsDisplayed()
         fake.setModel(ModelState.Failed("no network"))
         rule.waitForIdle()
@@ -185,7 +203,7 @@ class SettingsHomeTest {
         rule.onNodeWithText("Export notes").performClick()
         rule.onNodeWithText("Appearance").performClick()
         rule.onNodeWithText("Tags").performClick()
-        rule.onNodeWithText("Audio storage").performClick()
+        rule.onNodeWithText("Storage").performClick()
         rule.onNodeWithText("Transcription models").performClick()
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("export", "appearance", "tags", "audio", "model", "back"), calls)
@@ -291,6 +309,9 @@ class AudioStorageScreenTest {
 
     private fun fields() = rule.onAllNodes(hasSetTextAction())
 
+    /** The chip [label] of one limit: `audio-size`, `audio-age`, `note-size` or `note-age`. */
+    private fun chip(limit: String, label: String) = rule.onNode(hasText(label) and isSelectable() and hasAnyAncestor(hasTestTag("limit:$limit")))
+
     @Test fun showsTheLimitsAndWhatIsInUse() {
         fake.setKeptBytes(3_000_000_000L)
         show()
@@ -306,7 +327,7 @@ class AudioStorageScreenTest {
 
     @Test fun theBarStaysWhenNoLimitIsChosen() {
         show()
-        rule.onAllNodesWithText("No limit").onLast().performClick()
+        chip("audio-age", "No limit").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Save").assertIsDisplayed().assertIsEnabled()
         rule.onNodeWithText("Revert").assertIsDisplayed()
@@ -378,7 +399,7 @@ class AudioStorageScreenTest {
         assertEquals(listOf(10L * 1_000_000_000L to 2), fake.audioLimitCalls)
     }
 
-    private fun inDialog(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+    private fun inDialog(text: String, substring: Boolean = false) = rule.onNode(hasText(text, substring = substring) and hasAnyAncestor(isDialog()))
 
     @Test fun backWithUnsavedLimitsAsksAndSavingKeepsThem() {
         show()
@@ -426,8 +447,9 @@ class AudioStorageScreenTest {
 
     @Test fun noLimitChipEmptiesTheField() {
         show()
-        rule.onAllNodesWithText("No limit").assertCountEquals(2)
-        rule.onAllNodesWithText("No limit").onLast().performClick()
+        // One No limit chip for each of the four limits.
+        rule.onAllNodes(hasText("No limit") and isSelectable()).assertCountEquals(4)
+        chip("audio-age", "No limit").performScrollTo().performClick()
         rule.waitForIdle()
         fields()[1].assertFieldText("")
         rule.onNodeWithText("Save").assertIsEnabled().performClick()
@@ -440,8 +462,8 @@ class AudioStorageScreenTest {
         fields()[0].performTextReplacement("abc")
         fields()[1].performTextReplacement("0")
         rule.waitForIdle()
-        rule.onNodeWithText("Use a number, or leave it empty.").assertIsDisplayed()
-        rule.onNodeWithText("Use a whole number of 1 or more, or leave it empty.").assertIsDisplayed()
+        rule.onNodeWithText("Use a number, or leave it empty.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Use a whole number of 1 or more, or leave it empty.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Save").assertIsNotEnabled()
         for (bad in listOf("-1", "1e999", "99999999999999999999", "\uD83D\uDE00", "1.2.3", "\"1\"", " ")) {
             fields()[0].performTextReplacement(bad)
@@ -475,7 +497,7 @@ class AudioStorageScreenTest {
         rule.waitForIdle()
         assertEquals(listOf(true), fake.keepNoAudioCalls)
         rule.onNodeWithText("Saved").assertIsDisplayed()
-        rule.onNodeWithText("Limits are off while audio is not kept").assertIsDisplayed()
+        rule.onNodeWithText("Limits are off while audio is not kept").performScrollTo().assertIsDisplayed()
         rule.onAllNodes(isToggleable())[0].assertIsOn()
     }
 
@@ -487,10 +509,243 @@ class AudioStorageScreenTest {
         assertEquals(listOf(false), fake.keepNoAudioCalls)
     }
 
+    // The notes section
+
+    private fun tap(limit: String, label: String) {
+        chip(limit, label).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun theNotesSectionShowsWhatTheNotesTakeWithNoLimitsSet() {
+        fake.setNoteBytes(2_500_000L)
+        show()
+        rule.onNodeWithText("Audio").assertIsDisplayed()
+        rule.onNodeWithText("Notes").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(size(2_500_000L)).performScrollTo().assertIsDisplayed()
+        fields()[2].assertFieldText("")
+        fields()[3].assertFieldText("")
+        chip("note-size", "No limit").assertIsSelected()
+        chip("note-age", "No limit").assertIsSelected()
+        rule.onNodeWithText("All changes saved").assertIsDisplayed()
+    }
+
+    @Test fun aPresetFillsItsFieldAndIsMarkedWithoutMovingTheField() {
+        show()
+        chip("note-size", "5").performScrollTo()
+        val before = fields()[2].getBoundsInRoot()
+        chip("note-size", "5").performClick()
+        rule.waitForIdle()
+        fields()[2].assertFieldText("5")
+        assertEquals(before, fields()[2].getBoundsInRoot())
+        chip("note-size", "5").assertIsSelected()
+        chip("note-size", "No limit").assertIsNotSelected()
+        chip("note-size", "1").assertIsNotSelected()
+        // A value typed by hand marks its preset too, and the unit stands in the field.
+        fields()[2].performTextReplacement("10")
+        rule.waitForIdle()
+        chip("note-size", "10").assertIsSelected()
+        rule.onNode(hasText("MB") and hasAnyAncestor(hasTestTag("limit:note-size"))).assertExists()
+        tap("audio-size", "20")
+        fields()[0].assertFieldText("20")
+        chip("audio-size", "20").assertIsSelected()
+        chip("audio-size", "10").assertIsNotSelected()
+    }
+
+    @Test fun aNoteLimitAsksFirstAndSaysHowManyNotesGo() {
+        fake.notesOver = 3
+        show()
+        tap("note-age", "1")
+        rule.onNodeWithText("Deletes 3 notes now").assertIsDisplayed()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Use these limits?").assertIsDisplayed()
+        inDialog("3 notes are deleted now", substring = true).assertIsDisplayed()
+        inDialog("This cannot be undone", substring = true).assertIsDisplayed()
+        assertTrue(fake.noteLimitCalls.isEmpty())
+        rule.dialogButton("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.noteLimitCalls.isEmpty())
+        fields()[3].assertFieldText("1")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(null to 1), fake.noteLimitCalls)
+        assertEquals(null to 1, fake.notesOverCalls.last())
+        assertTrue(fake.audioLimitCalls.isEmpty())
+        rule.onNodeWithText("All changes saved").assertIsDisplayed()
+    }
+
+    @Test fun aNoteLimitThatDeletesNothingNowStillAsks() {
+        show()
+        fields()[2].performTextReplacement("20")
+        rule.waitForIdle()
+        rule.onNodeWithText("No note is over the new limits now").assertIsDisplayed()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        inDialog("No note is over these limits now", substring = true).assertIsDisplayed()
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(20_000_000L to null), fake.noteLimitCalls)
+    }
+
+    @Test fun aLooserNoteLimitIsSavedAtOnce() {
+        fake.setSettings(Settings(maxNoteBytes = 5_000_000L, maxNoteAgeMonths = 6))
+        show()
+        fields()[2].assertFieldText("5")
+        fields()[3].assertFieldText("6")
+        tap("note-size", "No limit")
+        rule.onNodeWithText("Notes: no size limit, 6 months").assertIsDisplayed()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Use these limits?").assertCountEquals(0)
+        assertEquals(listOf(null to 6), fake.noteLimitCalls)
+    }
+
+    @Test fun revertPutsTheSavedNoteLimitsBack() {
+        fake.setSettings(Settings(maxNoteBytes = 5_000_000L))
+        show()
+        fields()[2].performTextReplacement("1")
+        tap("note-age", "10")
+        rule.onNodeWithText("Revert").performClick()
+        rule.waitForIdle()
+        fields()[2].assertFieldText("5")
+        fields()[3].assertFieldText("")
+        rule.onNodeWithText("Saved").assertIsDisplayed()
+        assertTrue(fake.noteLimitCalls.isEmpty())
+    }
+
+    @Test fun aNoteSizeBelowOneMegabyteIsRefused() {
+        show()
+        for (bad in listOf("0,5", "0", "-1", "abc")) {
+            fields()[2].performTextReplacement(bad)
+            rule.waitForIdle()
+            rule.onNodeWithText("Use a number of 1 or more, or leave it empty.").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText("Save").assertIsNotEnabled()
+        }
+        fields()[2].performTextReplacement("1,5")
+        rule.waitForIdle()
+        rule.onNodeWithText("Save").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(1_500_000L to null), fake.noteLimitCalls)
+    }
+
+    @Test fun oneSaveKeepsBothSectionsAndOneQuestionNamesBoth() {
+        fake.notesOver = 2
+        show()
+        fields()[1].performTextReplacement("2")
+        tap("note-age", "5")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        inDialog("2 notes are deleted now", substring = true).assertIsDisplayed()
+        inDialog("Audio over the new limits is deleted now", substring = true).assertIsDisplayed()
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(10L * 1_000_000_000L to 2), fake.audioLimitCalls)
+        assertEquals(listOf(null to 5), fake.noteLimitCalls)
+    }
+
+    @Test fun backWithAStricterNoteLimitAsksTwiceBeforeItSavesAndLeaves() {
+        show()
+        tap("note-age", "1")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Save the new limits?").assertIsDisplayed()
+        inDialog("Save").performClick()
+        rule.waitForIdle()
+        assertEquals(0, backs)
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(null to 1), fake.noteLimitCalls)
+        assertEquals(1, backs)
+    }
+
+    @Test fun whileNoAudioIsKeptTheNoteLimitsStillWork() {
+        fake.setSettings(Settings(keepNoAudio = true))
+        show()
+        chip("audio-size", "5").assertIsNotEnabled()
+        chip("note-size", "5").performScrollTo().assertIsEnabled()
+        tap("note-size", "5")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        rule.dialogButton("Save and delete").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(5_000_000L to null), fake.noteLimitCalls)
+        assertTrue(fake.audioLimitCalls.isEmpty())
+    }
+
     @Test fun backArrowGoesBack() {
         show()
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
+    }
+}
+
+/** The storage page on a small phone: every chip of every limit fits, with the normal font and with a large one. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h640dp")
+// Native graphics, so the text has the width of a real font.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class StorageFitTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeElegast()
+
+    private fun show(fontScale: Float) {
+        rule.setScreen {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides ScreenDensity(density, fontScale)) { AudioStorageScreen(fake) {} }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun labelOf(limit: String, label: String) =
+        rule.onNode(hasText(label) and hasAnyAncestor(isSelectable()) and hasAnyAncestor(hasTestTag("limit:$limit")), useUnmergedTree = true)
+
+    private fun assertEveryChipFits() {
+        val width = rule.onRoot().getBoundsInRoot().right
+        for ((index, limit) in listOf("audio-size", "audio-age", "note-size", "note-age").withIndex()) {
+            rule.onNode(hasTestTag("limit:$limit")).performScrollTo()
+            for (label in listOf("No limit", "1", "5", "10", "20")) {
+                val chip = rule.onNode(hasText(label) and isSelectable() and hasAnyAncestor(hasTestTag("limit:$limit")))
+                val bounds = chip.getBoundsInRoot()
+                assertTrue("$limit $label within the screen", bounds.left >= 0.dp && bounds.right <= width)
+                // A one line text with an ellipsis is laid out at the full width it may take, so the overflow flag of the
+                // layout is always set; the width its line needs is compared with the width it got instead.
+                val text = labelOf(limit, label).textLayout()
+                val needed = text.multiParagraph.getLineRight(0) - text.multiParagraph.getLineLeft(0)
+                assertFalse("$limit $label not cut off", text.isLineEllipsized(0) || needed > text.size.width + 0.5f)
+            }
+            val field = rule.onAllNodes(hasSetTextAction())[index].getBoundsInRoot()
+            assertTrue("$limit field within the screen", field.left >= 0.dp && field.right <= width)
+        }
+    }
+
+    private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
+        val out = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
+    }
+
+    @Test fun withTheNormalFontNoLimitStandsNextToItsField() {
+        show(1f)
+        assertEveryChipFits()
+        for ((index, limit) in listOf("audio-size", "audio-age", "note-size", "note-age").withIndex()) {
+            val field = rule.onAllNodes(hasSetTextAction())[index].performScrollTo().getBoundsInRoot()
+            val noLimit = rule.onNode(hasText("No limit") and isSelectable() and hasAnyAncestor(hasTestTag("limit:$limit"))).getBoundsInRoot()
+            assertTrue("$limit No limit on the line of the field", noLimit.top < field.bottom && noLimit.left >= field.right)
+        }
+    }
+
+    @Test fun withALargeFontEveryChipStillFits() {
+        show(1.3f)
+        assertEveryChipFits()
+    }
+
+    @Test fun withTheLargestFontEveryChipStillFits() {
+        show(2f)
+        assertEveryChipFits()
     }
 }
 
