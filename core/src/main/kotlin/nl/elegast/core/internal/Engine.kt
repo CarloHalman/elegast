@@ -92,7 +92,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
     init {
-        AudioCleanupWorker.schedule(context)
         queue.kick()
         scope.launch {
             models.state.collect { state ->
@@ -139,8 +138,6 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // Queue and audio retention
 
     override fun retry(id: String) = queue.retry(id)
-
-    suspend fun cleanupAudio() = queue.cleanupAudio()
 
     override fun keptAudioBytes(): Flow<Long> = dao.observeAudioPaths().map(Retention::totalBytes).flowOn(Dispatchers.IO)
 

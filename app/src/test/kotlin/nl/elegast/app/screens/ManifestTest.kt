@@ -27,6 +27,13 @@ class ManifestTest {
         assertEquals(expected.sorted(), asked.sorted())
     }
 
+    @Test fun noLibraryRunsBackgroundJobsOfItsOwn() {
+        val flags = PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS
+        val info = app.packageManager.getPackageInfo(app.packageName, flags)
+        val parts = info.services.orEmpty().map { it.name } + info.receivers.orEmpty().map { it.name } + info.providers.orEmpty().map { it.name }
+        assertEquals(emptyList<String>(), parts.filter { it.startsWith("androidx.work.") })
+    }
+
     @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
         val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
         val exported = activities.filter { it.name.startsWith("nl.elegast.app") && it.exported }.map { it.name }

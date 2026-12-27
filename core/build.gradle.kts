@@ -136,7 +136,6 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.commons.compress)
-    implementation(libs.work.runtime)
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
 }
