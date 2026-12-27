@@ -2,12 +2,9 @@ package nl.elegast.app
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
@@ -15,21 +12,10 @@ import nl.elegast.core.RecordingState
  * The 1 wide home screen widget: a round record button. One tap starts a quick note, the next tap stops it. A running note
  * shows an orange button with a stop square and its time, so the state does not rest on colour alone.
  */
-class QuickNoteWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        val state = Elegast.get(context).recordingState.value
-        appWidgetIds.forEach { manager.updateAppWidget(it, views(context, state)) }
-    }
+class QuickNoteWidget : RecordWidget() {
+    override fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews = views(context, state)
 
     companion object {
-        fun update(context: Context, state: RecordingState) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, QuickNoteWidget::class.java))
-            if (ids.isEmpty()) return
-            val views = views(context, state)
-            ids.forEach { manager.updateAppWidget(it, views) }
-        }
-
         internal fun views(context: Context, state: RecordingState): RemoteViews {
             val recording = state != RecordingState.Idle
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)

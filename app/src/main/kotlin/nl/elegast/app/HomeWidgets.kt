@@ -1,18 +1,43 @@
 package nl.elegast.app
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /** The places outside the app that show the recording state: the two widgets and the quick settings tile. */
 object HomeWidgets {
     fun update(context: Context, state: RecordingState) {
-        QuickNoteWidget.update(context, state)
-        NoteWidget.update(context, state)
+        QuickNoteWidget().update(context, state)
+        NoteWidget().update(context, state)
         QuickNoteTileService.refresh(context)
+    }
+}
+
+/** The shared part of the two widgets: both show the recording state and are redrawn when it changes. */
+abstract class RecordWidget : AppWidgetProvider() {
+    /** The widget [id] for a recording [state]. */
+    protected abstract fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        val state = Elegast.get(context).recordingState.value
+        appWidgetIds.forEach { redraw(context, state, manager, it) }
+    }
+
+    /** Draws every placed widget of this kind for [state]. */
+    fun update(context: Context, state: RecordingState) {
+        val manager = AppWidgetManager.getInstance(context)
+        manager.getAppWidgetIds(ComponentName(context, javaClass)).forEach { redraw(context, state, manager, it) }
+    }
+
+    protected fun redraw(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int) {
+        manager.updateAppWidget(id, views(context, state, manager, id))
     }
 }
 

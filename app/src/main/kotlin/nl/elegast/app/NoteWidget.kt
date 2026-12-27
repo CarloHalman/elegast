@@ -2,8 +2,6 @@ package nl.elegast.app
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -18,25 +16,16 @@ import nl.elegast.core.RecordingState
  * part opens a small floating chooser with the other kinds of note, as a widget cannot hold a dropdown, and a pick starts that
  * note at once. A running note turns it orange with a stop square and its time, and the arrow part fades.
  */
-class NoteWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        val state = Elegast.get(context).recordingState.value
-        appWidgetIds.forEach { manager.updateAppWidget(it, views(context, state, widthDp(manager, it))) }
-    }
+class NoteWidget : RecordWidget() {
+    override fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews =
+        views(context, state, widthDp(manager, id))
 
     /** A resize or a change of the grid gives the widget another width, so its text is shown or hidden again. */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
-        manager.updateAppWidget(appWidgetId, views(context, Elegast.get(context).recordingState.value, widthDp(manager, appWidgetId)))
+        redraw(context, Elegast.get(context).recordingState.value, manager, appWidgetId)
     }
 
     companion object {
-        fun update(context: Context, state: RecordingState) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, NoteWidget::class.java))
-            if (ids.isEmpty()) return
-            ids.forEach { manager.updateAppWidget(it, views(context, state, widthDp(manager, it))) }
-        }
-
         /** Below this width, in dp, there is no room for the label next to the icon and the arrow: the widget shows only the icon. */
         internal const val LABEL_MIN_WIDTH_DP = 170
 
