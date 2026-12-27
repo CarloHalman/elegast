@@ -34,6 +34,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.AudioStorageScreen
 import nl.elegast.app.ExportScreen
 import kotlinx.coroutines.CompletableDeferred
+import nl.elegast.app.AudioTime
 import nl.elegast.app.LibraryScreen
 import nl.elegast.app.RecordScreen
 import nl.elegast.core.NoteMode
@@ -202,5 +203,16 @@ class LayoutShiftTest {
         rule.waitForIdle()
         rule.onNodeWithText("Stop").assertExists()
         assertSameBounds("button icon", icon, rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot())
+    }
+
+    @Test fun theAudioTimeGrowsWithItsTextAndNeverShrinksBelowItsSlot() {
+        var text by mutableStateOf("00:12 / 01:00")
+        rule.setScreen { Row { AudioTime(text) } }
+        val short = rule.onNodeWithText("00:12 / 01:00").getBoundsInRoot()
+        assertEquals("slot", 104f, short.right.value - short.left.value, 0.6f)
+        text = "1:00:12 / 10:01:00 ".repeat(8).trim()
+        rule.waitForIdle()
+        val long = rule.onNodeWithText(text).getBoundsInRoot()
+        assertTrue("a long time is not clipped to 112 dp: ${long.right.value - long.left.value}", long.right.value - long.left.value > 104f)
     }
 }

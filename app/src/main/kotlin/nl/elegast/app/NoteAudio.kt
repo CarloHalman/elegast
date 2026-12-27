@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -171,13 +172,21 @@ fun NoteAudioBar(path: String, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.border, disabledThumbColor = p.border, disabledActiveTrackColor = p.border, disabledInactiveTrackColor = p.border),
         )
-        // One width for the time and for the failure text, so the slider never moves when the state changes.
-        Text(
-            if (player.failed) stringResource(R.string.audio_none) else clock(player.positionMs.toLong()) + " / " + clock(player.durationMs.toLong()),
-            Modifier.width(112.dp).padding(end = 8.dp),
-            color = p.muted,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-        )
+        AudioTime(if (player.failed) stringResource(R.string.audio_none) else clock(player.positionMs.toLong()) + " / " + clock(player.durationMs.toLong()))
     }
+}
+
+/**
+ * The time of the audio bar, or its failure text. It is at least 112 dp wide, so the slider does not move when the state
+ * changes, and it grows with its text, so a long recording or a large font never clips it. The digits have one width each.
+ */
+@Composable
+internal fun AudioTime(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.widthIn(min = 112.dp).padding(end = 8.dp),
+        color = LocalPalette.current.muted,
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+    )
 }
