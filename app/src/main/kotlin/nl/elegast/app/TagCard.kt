@@ -75,7 +75,8 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // As high as the countdown ring, so the card keeps its height when the first touch removes the ring.
+            Row(Modifier.heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.tagstep_title), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 note?.let { ModeMark(it.summary.mode) }
                 if (!session.interacted) {

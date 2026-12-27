@@ -1,10 +1,22 @@
 package nl.elegast.app.screens
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
+import nl.elegast.app.DateBox
+import nl.elegast.app.ui.Segmented
+import org.junit.Assert.assertTrue
+import org.robolectric.annotation.Config
+import java.time.LocalDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -13,10 +25,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
-import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.AudioStorageScreen
 import nl.elegast.app.ExportScreen
@@ -33,14 +42,6 @@ class LayoutShiftTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeElegast()
 
-    private fun assertSame(what: String, before: DpRect, after: DpRect, checkTop: Boolean = true, checkSize: Boolean = true) {
-        assertEquals("$what: left", before.left.value, after.left.value, 0.1f)
-        if (checkTop) assertEquals("$what: top", before.top.value, after.top.value, 0.1f)
-        if (!checkSize) return
-        assertEquals("$what: width", before.width.value, after.width.value, 0.1f)
-        assertEquals("$what: height", before.height.value, after.height.value, 0.1f)
-    }
-
     @Test fun aChipKeepsItsWidthWhenItIsPicked() {
         var on by mutableStateOf(false)
         rule.setScreen { Row { ElegastChip("home", on, {}) } }
@@ -48,7 +49,7 @@ class LayoutShiftTest {
         val before = rule.onNode(chip).getBoundsInRoot()
         on = true
         rule.waitForIdle()
-        assertSame("chip", before, rule.onNode(chip).getBoundsInRoot())
+        assertSameBounds("chip", before, rule.onNode(chip).getBoundsInRoot())
     }
 
     @Test fun aLibraryRowKeepsItsTitleWidthWhenSelectingStarts() {
@@ -60,7 +61,7 @@ class LayoutShiftTest {
         rule.onNodeWithText(long).performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("1 selected").assertExists()
-        assertSame("title", before, rule.onNodeWithText(long).getBoundsInRoot(), checkTop = false)
+        assertSameBounds("title", before, rule.onNodeWithText(long).getBoundsInRoot(), checkTop = false)
     }
 
     @Test fun theAudioStorageBarAndFieldsStayPutWhileTyping() {
@@ -75,14 +76,14 @@ class LayoutShiftTest {
         fields[0].performTextReplacement("1")
         rule.waitForIdle()
         rule.onNodeWithText("Deletes about", substring = true).assertExists()
-        assertSame("message with a detail line", saved, rule.onNodeWithText("Unsaved changes").getBoundsInRoot(), checkTop = true, checkSize = false)
-        assertSame("first field", firstField, fields[0].getBoundsInRoot())
-        assertSame("second field", secondField, fields[1].getBoundsInRoot())
+        assertSameBounds("message with a detail line", saved, rule.onNodeWithText("Unsaved changes").getBoundsInRoot(), checkTop = true, checkSize = false)
+        assertSameBounds("first field", firstField, fields[0].getBoundsInRoot())
+        assertSameBounds("second field", secondField, fields[1].getBoundsInRoot())
 
         fields[0].performTextReplacement("abc")
         rule.waitForIdle()
-        assertSame("message with a wrong value", saved, rule.onNodeWithText("Fix the fields above").getBoundsInRoot(), checkTop = true, checkSize = false)
-        assertSame("second field with an error", secondField, fields[1].getBoundsInRoot())
+        assertSameBounds("message with a wrong value", saved, rule.onNodeWithText("Fix the fields above").getBoundsInRoot(), checkTop = true, checkSize = false)
+        assertSameBounds("second field with an error", secondField, fields[1].getBoundsInRoot())
     }
 
     @Test fun theMassExportRowsKeepTheirPlaceWhenTagsAndLanguagesArrive() {
@@ -95,9 +96,9 @@ class LayoutShiftTest {
         fake.setNotes(testNote("n1", "First"), testNote("n2", "Second", language = "nl"))
         rule.waitForIdle()
         rule.onNodeWithText("home").assertExists()
-        assertSame("mode row", mode, rule.onNodeWithText("Mode").getBoundsInRoot())
-        assertSame("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
-        assertSame("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
+        assertSameBounds("mode row", mode, rule.onNodeWithText("Mode").getBoundsInRoot())
+        assertSameBounds("language row", language, rule.onNodeWithText("Language").getBoundsInRoot())
+        assertSameBounds("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
     }
 
     @Test fun theIncludeSectionOfOneNoteStaysWhenTheNoteArrives() {
@@ -110,8 +111,38 @@ class LayoutShiftTest {
         fake.setNotes(testNote("n1", "Call the plumber"))
         rule.waitForIdle()
         rule.onNodeWithText("Call the plumber").assertExists()
-        assertSame("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
-        assertSame("markdown line", markdown, rule.onNodeWithText("One .md file").getBoundsInRoot())
-        assertSame("audio line", audio, rule.onNodeWithText("This note has audio").getBoundsInRoot())
+        assertSameBounds("include section", include, rule.onNodeWithText("INCLUDE").getBoundsInRoot())
+        assertSameBounds("markdown line", markdown, rule.onNodeWithText("One .md file").getBoundsInRoot())
+        assertSameBounds("audio line", audio, rule.onNodeWithText("This note has audio").getBoundsInRoot())
+    }
+
+    @Test fun aSegmentedOptionKeepsItsLabelWhenPicked() {
+        var picked by mutableStateOf("a")
+        rule.setScreen { Segmented(listOf("a", "bb", "ccc"), picked, { it }, { picked = it }) }
+        val before = listOf("a", "bb", "ccc").associateWith { rule.onNodeWithText(it).getBoundsInRoot() }
+        picked = "bb"
+        rule.waitForIdle()
+        before.forEach { (label, bounds) -> assertSameBounds("label $label", bounds, rule.onNodeWithText(label).getBoundsInRoot()) }
+    }
+
+    private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
+        val out = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
+    }
+
+    @Test @Config(qualifiers = "nl-w360dp-h640dp") fun theDateBoxesGiveTheirDateRoomOnA360DpPhoneInDutch() {
+        rule.setScreen {
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                DateBox(LocalDate.of(2026, 12, 14), {}, Modifier.weight(1f))
+                DateBox(LocalDate.of(2026, 9, 28), {}, Modifier.weight(1f))
+            }
+        }
+        rule.waitForIdle()
+        val dates = rule.onAllNodesWithText("2026", substring = true)
+        dates.assertCountEquals(2)
+        // The test font has no real glyph widths, so the room the text gets is asserted, not its clipping:
+        // a date such as "28 sep 2026" in 14 sp needs about 90 dp.
+        for (i in 0..1) assertTrue("date $i has room", dates[i].textLayout().layoutInput.constraints.maxWidth >= 120)
     }
 }

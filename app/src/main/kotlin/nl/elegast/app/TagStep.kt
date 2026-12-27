@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -212,7 +213,8 @@ fun TagStepScreen(
             .keepsTagStepOpen(session),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp),
+            // As high as the countdown ring, so the header keeps its height when the first touch removes the ring.
+            Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp).heightIn(min = 26.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

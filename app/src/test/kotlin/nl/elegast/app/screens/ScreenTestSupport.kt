@@ -22,6 +22,9 @@ import androidx.test.core.app.ApplicationProvider
 import nl.elegast.app.ui.Appearance
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import org.junit.Assert.assertEquals
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
@@ -115,3 +118,12 @@ fun ComposeTestRule.settle() {
 
 /** The English text of a string resource, for screens that show it. */
 fun text(@androidx.annotation.StringRes id: Int): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
+
+/** Asserts that a control kept its place, and its size unless [checkSize] is false, between two states. */
+fun assertSameBounds(what: String, before: DpRect, after: DpRect, checkTop: Boolean = true, checkSize: Boolean = true) {
+    assertEquals("$what: left", before.left.value, after.left.value, 0.1f)
+    if (checkTop) assertEquals("$what: top", before.top.value, after.top.value, 0.1f)
+    if (!checkSize) return
+    assertEquals("$what: width", before.width.value, after.width.value, 0.1f)
+    assertEquals("$what: height", before.height.value, after.height.value, 0.1f)
+}
