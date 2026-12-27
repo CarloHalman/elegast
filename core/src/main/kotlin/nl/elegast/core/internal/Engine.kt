@@ -61,7 +61,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagService = TagService(RoomTagStore(db))
     private val store = SettingsStore(context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE))
     private val models = ModelManager(context, scope, store.value.activeModelId)
-    private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context))
+    private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote)
@@ -307,6 +307,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun setLiveWords(on: Boolean) = store.setLiveWords(on)
 
+    override fun setSpeechLanguage(code: String?) = store.setSpeechLanguage(code)
+
     // Meeting mode
 
     override fun downloadSpeakerModels() {
@@ -324,7 +326,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     private fun modelInfos(states: Map<String, ModelState>, activeId: String): List<ModelInfo> = ModelRegistry.all.map {
-        ModelInfo(it.id, it.displayName, it.languages, it.archiveBytes, states[it.id] ?: ModelState.Missing, it.id == activeId, it.description, it.url)
+        ModelInfo(it.id, it.displayName, it.languages, it.archiveBytes, states[it.id] ?: ModelState.Missing, it.id == activeId, it.description, it.url, it.engine.takesLanguage)
     }
 
     companion object {

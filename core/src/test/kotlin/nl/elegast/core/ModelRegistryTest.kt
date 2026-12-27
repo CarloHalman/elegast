@@ -8,6 +8,7 @@ import nl.elegast.core.internal.ModelFiles
 import nl.elegast.core.internal.ModelManager
 import nl.elegast.core.internal.ModelRegistry
 import nl.elegast.core.internal.SettingsStore
+import nl.elegast.core.internal.SpeechLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -207,5 +208,47 @@ class ModelRegistryTest {
         assertEquals(Elegast.DEFAULT_MODEL_URL, store.value.modelUrl)
         assertNotNull(prefs.values["active_model"])
         assertNull(prefs.values["model_url"])
+    }
+
+    // Speech language
+
+    @Test
+    fun theSpeechLanguageIsKeptAndNullIsThePhone() {
+        val prefs = Prefs()
+        val store = SettingsStore(prefs)
+        assertNull(store.value.speechLanguage)
+        store.setSpeechLanguage(" NL ")
+        assertEquals("nl", store.value.speechLanguage)
+        assertEquals("nl", SettingsStore(prefs).value.speechLanguage)
+        store.setSpeechLanguage(null)
+        assertNull(store.value.speechLanguage)
+        assertNull(SettingsStore(prefs).value.speechLanguage)
+        assertNull(SettingsStore(Prefs(mapOf("speech_language" to " "))).value.speechLanguage)
+    }
+
+    @Test
+    fun aModelIsToldTheLanguageThatSuitsItsKind() {
+        val cohere = ModelRegistry.COHERE_NANO
+        val whisper = ModelRegistry.WHISPER_BASE
+        val parakeet = ModelRegistry.PARAKEET_V3
+        // Cohere needs a language: the choice, else the phone's, else English.
+        assertEquals("nl", SpeechLanguage.forModel(cohere, null, "nl"))
+        assertEquals("fr", SpeechLanguage.forModel(cohere, "fr", "nl"))
+        assertEquals("en", SpeechLanguage.forModel(cohere, null, "sv"))
+        // A choice the model does not read counts as no choice.
+        assertEquals("nl", SpeechLanguage.forModel(cohere, "sv", "nl"))
+        // Whisper finds the language itself unless one is chosen.
+        assertEquals("", SpeechLanguage.forModel(whisper, null, "nl"))
+        assertEquals("de", SpeechLanguage.forModel(whisper, "de", "nl"))
+        assertEquals("", SpeechLanguage.forModel(whisper, "xx", "nl"))
+        // Parakeet is never told anything.
+        assertEquals("", SpeechLanguage.forModel(parakeet, "nl", "nl"))
+    }
+
+    @Test
+    fun onlyTheModelsThatCanBeToldALanguageSayso() {
+        assertFalse(EngineKind.NEMO_TRANSDUCER.takesLanguage)
+        assertTrue(EngineKind.COHERE_TRANSCRIBE.takesLanguage)
+        assertTrue(EngineKind.WHISPER.takesLanguage)
     }
 }

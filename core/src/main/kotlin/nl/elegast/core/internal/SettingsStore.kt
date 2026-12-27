@@ -20,6 +20,7 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
             maxAudioAgeMonths = if (prefs.contains(KEY_MAX_MONTHS)) prefs.getInt(KEY_MAX_MONTHS, -1).takeIf { it >= 0 } else Elegast.DEFAULT_MAX_AUDIO_AGE_MONTHS,
             keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
             liveWords = prefs.getBoolean(KEY_LIVE_WORDS, true),
+            speechLanguage = prefs.getString(KEY_SPEECH_LANGUAGE, null)?.takeIf { it.isNotBlank() },
         ),
     )
     val state: StateFlow<Settings> = mutableState
@@ -61,6 +62,13 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
         mutableState.value = value.copy(liveWords = on)
     }
 
+    /** A blank code or null means the phone's language. */
+    fun setSpeechLanguage(code: String?) {
+        val clean = code?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        prefs.edit().apply { if (clean == null) remove(KEY_SPEECH_LANGUAGE) else putString(KEY_SPEECH_LANGUAGE, clean) }.apply()
+        mutableState.value = value.copy(speechLanguage = clean)
+    }
+
     private companion object {
         fun isHttps(link: String): Boolean = try {
             URI(link.trim()).let { it.scheme.equals("https", ignoreCase = true) && !it.host.isNullOrEmpty() }
@@ -74,5 +82,6 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
         const val KEY_MAX_MONTHS = "max_audio_age_months"
         const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
         const val KEY_LIVE_WORDS = "live_words"
+        const val KEY_SPEECH_LANGUAGE = "speech_language"
     }
 }

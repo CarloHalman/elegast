@@ -214,6 +214,10 @@
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Speed and memory on this phone</string>
     <string name="settings_default_action">Default record action</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_phone">Phone language</string>
+    <string name="settings_language_sub">%1$s. Applies from the next note.</string>
+    <string name="settings_language_unused">Not needed: %1$s finds the language itself</string>
     <string name="settings_not_built">%1$s (not built yet)</string>
     <string name="settings_version_unknown">Version unknown</string>
     <string name="settings_version">Version %1$s (%2$d)</string>

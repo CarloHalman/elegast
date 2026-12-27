@@ -255,6 +255,13 @@ class FakeElegast : Elegast {
         speakerDownloads++
     }
 
+    val speechLanguageCalls = mutableListOf<String?>()
+
+    override fun setSpeechLanguage(code: String?) {
+        speechLanguageCalls += code
+        _settings.value = _settings.value.copy(speechLanguage = code)
+    }
+
     override fun setLiveWords(on: Boolean) {
         liveWordsCalls += on
         _settings.value = _settings.value.copy(liveWords = on)

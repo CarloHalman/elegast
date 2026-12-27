@@ -220,6 +220,10 @@
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Velocidad y memoria de este teléfono</string>
     <string name="settings_default_action">Acción de grabación predeterminada</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_phone">Idioma del teléfono</string>
+    <string name="settings_language_sub">%1$s. Se aplica desde la próxima nota.</string>
+    <string name="settings_language_unused">No hace falta: %1$s detecta el idioma por sí mismo</string>
     <string name="settings_not_built">%1$s (aún no disponible)</string>
     <string name="settings_version_unknown">Versión desconocida</string>
     <string name="settings_version">Versión %1$s (%2$d)</string>

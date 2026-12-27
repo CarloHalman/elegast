@@ -214,6 +214,10 @@
     <string name="settings_bench">Bench</string>
     <string name="settings_bench_sub">Snelheid en geheugen op deze telefoon</string>
     <string name="settings_default_action">Standaard opnameactie</string>
+    <string name="settings_language">Taal</string>
+    <string name="settings_language_phone">Taal van de telefoon</string>
+    <string name="settings_language_sub">%1$s. Geldt vanaf de volgende notitie.</string>
+    <string name="settings_language_unused">Niet nodig: %1$s herkent de taal zelf</string>
     <string name="settings_not_built">%1$s (nog niet beschikbaar)</string>
     <string name="settings_version_unknown">Versie onbekend</string>
     <string name="settings_version">Versie %1$s (%2$d)</string>

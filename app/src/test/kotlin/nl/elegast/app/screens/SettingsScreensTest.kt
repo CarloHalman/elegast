@@ -104,9 +104,51 @@ class SettingsHomeTest {
         rule.onNode(isToggleable()).assertIsOff()
     }
 
+    private fun languageModel(takesLanguage: Boolean) = ModelInfo(
+        "m1", "Test model", listOf("nl", "en", "es"), 1L shl 28, ModelState.Ready(1L shl 29), active = true, takesLanguage = takesLanguage,
+    )
+
+    @Test fun theSpeechLanguageFollowsThePhoneAndCanBePickedByItsOwnName() {
+        fake.setModels(languageModel(takesLanguage = true))
+        show()
+        rule.onNodeWithText("Language").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Phone language. Applies from the next note.").assertIsDisplayed()
+        rule.onNodeWithText("Language").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Phone language").assertIsDisplayed()
+        rule.menuItem("English").assertIsDisplayed()
+        rule.menuItem("Español").assertIsDisplayed()
+        rule.menuItem("Nederlands").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>("nl"), fake.speechLanguageCalls)
+        rule.onNodeWithText("Nederlands. Applies from the next note.").assertIsDisplayed()
+        rule.onNodeWithText("Language").performClick()
+        rule.waitForIdle()
+        rule.menuItem("Phone language").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<String?>("nl", null), fake.speechLanguageCalls)
+    }
+
+    @Test fun aChoiceTheActiveModelDoesNotReadShowsAsThePhoneLanguage() {
+        fake.setSettings(Settings(speechLanguage = "sv"))
+        fake.setModels(languageModel(takesLanguage = true))
+        show()
+        rule.onNodeWithText("Phone language. Applies from the next note.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aModelThatFindsTheLanguageItselfLeavesTheLanguageRowOff() {
+        fake.setModels(languageModel(takesLanguage = false))
+        show()
+        rule.onNodeWithText("Not needed: Test model finds the language itself").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Language").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Nederlands").assertCountEquals(0)
+        assertTrue(fake.speechLanguageCalls.isEmpty())
+    }
+
     @Test fun theDefaultRecordActionStartsAsQuickNoteAndCanBeChanged() {
         show()
-        rule.onNodeWithText("Default record action").assertIsDisplayed()
+        rule.onNodeWithText("Default record action").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Quick note").assertIsDisplayed()
         rule.onNodeWithText("Default record action").performClick()
         rule.waitForIdle()

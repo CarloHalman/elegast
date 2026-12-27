@@ -3,15 +3,36 @@ package nl.elegast.core.internal
 import nl.elegast.core.Elegast
 
 /** Which sherpa-onnx recogniser a model needs. A new kind needs a branch in [SherpaEngine], the compiler enforces it. */
-internal enum class EngineKind {
-    /** A NeMo transducer: encoder, decoder, joiner and tokens, as in Parakeet. */
-    NEMO_TRANSDUCER,
+internal enum class EngineKind(
+    /** True when the model can be told the language it reads, so the speech language setting matters for it. */
+    val takesLanguage: Boolean,
+) {
+    /** A NeMo transducer: encoder, decoder, joiner and tokens, as in Parakeet. It finds the language itself. */
+    NEMO_TRANSDUCER(false),
 
     /** Cohere Transcribe: an encoder and a decoder, read in one language that is given with every piece. */
-    COHERE_TRANSCRIBE,
+    COHERE_TRANSCRIBE(true),
 
-    /** Whisper: an encoder and a decoder, the language found by the model itself. */
-    WHISPER,
+    /** Whisper: an encoder and a decoder, the language found by the model itself unless one is given. */
+    WHISPER(true),
+}
+
+/** Which language the speech model is told to read, from the speech language setting and the phone's language. */
+internal object SpeechLanguage {
+    /**
+     * The language code to give the recogniser of [spec], or an empty string when the model should find it itself.
+     * [chosen] is the setting (null means the phone's language) and [phone] the language code of the phone. A choice the
+     * model does not read is ignored, as if none was made. A model that needs a language up front (Cohere) falls back to
+     * English; Whisper, which finds the language itself, only gets one when the user chose it.
+     */
+    fun forModel(spec: ModelSpec, chosen: String?, phone: String): String {
+        if (!spec.engine.takesLanguage) return ""
+        chosen?.takeIf { it in spec.languages }?.let { return it }
+        return when (spec.engine) {
+            EngineKind.COHERE_TRANSCRIBE -> phone.takeIf { it in spec.languages } ?: "en"
+            else -> ""
+        }
+    }
 }
 
 /**

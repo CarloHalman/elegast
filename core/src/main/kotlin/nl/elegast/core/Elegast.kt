@@ -154,6 +154,13 @@ interface Elegast {
     /** Turns the live words on or off. Off, the preview shows words only after a pause. */
     fun setLiveWords(on: Boolean)
 
+    /**
+     * Sets the language the speech model is told to read, as a code such as `nl`, or null for the phone's language. It
+     * counts for the notes started after the change; a note that is being read keeps its language. It matters only for a
+     * model with [ModelInfo.takesLanguage]; a code the active model does not read counts as null.
+     */
+    fun setSpeechLanguage(code: String?)
+
     /** Every tag, sorted by label. */
     fun tags(): Flow<List<Tag>>
 
@@ -287,6 +294,8 @@ data class Settings(
     val keepNoAudio: Boolean = false,
     /** Show words while the speaker talks, by re-reading the last seconds. Off, they show only after a pause. */
     val liveWords: Boolean = true,
+    /** The language code the speech model is told to read, or null for the phone's language. */
+    val speechLanguage: String? = null,
 )
 
 /** One model the app can use. */
@@ -304,6 +313,8 @@ data class ModelInfo(
     val description: String = "",
     /** The https address of the archive the download starts from. */
     val url: String = "",
+    /** True when the model can be told its language, so [Settings.speechLanguage] counts for it. False when it finds the language itself. */
+    val takesLanguage: Boolean = false,
 )
 
 /**

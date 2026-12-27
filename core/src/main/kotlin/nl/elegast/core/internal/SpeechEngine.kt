@@ -52,8 +52,11 @@ internal interface SpeechEngine {
  * stops the reading: the note goes back to the queue and is read again from the start with the new model, so a note is
  * never read partly by one model and partly by another.
  */
-internal class NoteModel(private val models: ModelManager) {
+internal class NoteModel(private val models: ModelManager, speechLanguage: String? = null) {
     val id: String = models.activeId
+
+    /** The speech language setting when the note started: a change of it counts from the next note. */
+    val chosenLanguage: String? = speechLanguage
 
     /** Throws [TranscriptionStopped] when the active model is no longer the one this note started with. */
     fun check() {
@@ -83,21 +86,24 @@ internal class ModelFiles(val dir: File, val names: Set<String> = REQUIRED_NAMES
  * The speech model on the phone through sherpa-onnx, built from the description of the active model. A recorded file is
  * cut into pieces of speech by the Silero voice detector. [recognizerLock] guards the one loaded model and is held for one
  * piece of speech at a time, so a spoken tag or the live preview waits for one piece and not for a whole note. When the
- * active model changes, the next piece loads the new one. Each reading is timed and handed to [probe], which does
+ * active model changes, the next piece loads the new one, and so it does when the language it is told to read changes.
+ * [language] gives the speech language setting (null is the phone's) and [phoneLanguage] the phone's. Each reading is timed and handed to [probe], which does
  * nothing outside the bench build.
  */
 internal class SherpaEngine(
     private val context: Context,
     private val models: ModelManager,
     private val probe: SpeechProbe = SpeechProbe.None,
+    private val language: () -> String? = { null },
+    private val phoneLanguage: () -> String = { Locale.getDefault().language },
 ) : SpeechEngine {
     private val recognizerLock = Mutex()
 
     /** Guarded by [recognizerLock]. */
     private var recognizer: OfflineRecognizer? = null
 
-    /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds. */
-    private var loadedId: String? = null
+    /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds, with the language it was told. */
+    private var loadedKey: String? = null
 
     override fun ready() = models.state.value is ModelState.Ready
 
@@ -108,17 +114,20 @@ internal class SherpaEngine(
     private suspend fun timed(speech: Speech, note: NoteModel? = null): Timed = recognizerLock.withLock {
         note?.check()
         val spec = note?.let { models.specOf(it.id) } ?: models.spec
+        // A note keeps the language it started with; a spoken tag or a live preview reads with the setting as it is now.
+        val told = SpeechLanguage.forModel(spec, if (note != null) note.chosenLanguage else language(), phoneLanguage())
+        val key = "${spec.id}/$told"
         var loadMs = 0L
-        val loaded = recognizer?.takeIf { loadedId == spec.id } ?: run {
+        val loaded = recognizer?.takeIf { loadedKey == key } ?: run {
             recognizer?.release()
             recognizer = null
-            loadedId = null
+            loadedKey = null
             // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
             if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
             val started = System.nanoTime()
-            createRecognizer(spec, models.filesOf(spec.id)).also {
+            createRecognizer(spec, models.filesOf(spec.id), told).also {
                 recognizer = it
-                loadedId = spec.id
+                loadedKey = key
                 loadMs = millisSince(started)
             }
         }
@@ -142,7 +151,7 @@ internal class SherpaEngine(
         val started = System.nanoTime()
         var decodeMs = 0L
         var loadMs = 0L
-        val note = NoteModel(models)
+        val note = NoteModel(models, language())
         var modelId = note.id
         val result = newSpeechCutter(context).use { cutter ->
             transcribeSpeech(pcm, cutter) { speech ->
@@ -161,7 +170,7 @@ internal class SherpaEngine(
     override suspend fun release(whileReleased: () -> Unit) = recognizerLock.withLock {
         recognizer?.release()
         recognizer = null
-        loadedId = null
+        loadedKey = null
         whileReleased()
     }
 
@@ -179,7 +188,7 @@ internal class SherpaEngine(
         }
     }
 
-    private fun createRecognizer(spec: ModelSpec, files: ModelFiles): OfflineRecognizer {
+    private fun createRecognizer(spec: ModelSpec, files: ModelFiles, told: String): OfflineRecognizer {
         val model = when (spec.engine) {
             EngineKind.NEMO_TRANSDUCER -> OfflineModelConfig().apply {
                 transducer = OfflineTransducerModelConfig().apply {
@@ -194,8 +203,8 @@ internal class SherpaEngine(
                 cohereTranscribe = OfflineCohereTranscribeModelConfig().apply {
                     encoder = files.file("cohere-encoder.int8.onnx").path
                     decoder = files.file("cohere-decoder.int8.onnx").path
-                    // The model must be told the language: the phone's, when the model reads it.
-                    language = Locale.getDefault().language.takeIf { it in spec.languages } ?: "en"
+                    // The model must be told the language: the chosen one, else the phone's when the model reads it.
+                    language = told
                 }
                 tokens = files.file("tokens.txt").path
             }
@@ -204,6 +213,8 @@ internal class SherpaEngine(
                     encoder = files.file("base-encoder.int8.onnx").path
                     decoder = files.file("base-decoder.int8.onnx").path
                     task = "transcribe"
+                    // Empty: the model finds the language itself.
+                    language = told
                 }
                 tokens = files.file("base-tokens.txt").path
             }
