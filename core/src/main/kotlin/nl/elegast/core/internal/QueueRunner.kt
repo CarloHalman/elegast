@@ -109,18 +109,9 @@ internal class QueueRunner(
                     }
                     // The next note is read while the waiting audio is encoded, a note stopped meanwhile included, so its text
                     // does not wait for the encoding. Its raw recording goes only once both are saved (dropRawRecording).
-                    while (true) {
-                        val more = coroutineScope {
-                            val encoding = async { pipeline.encodeAll() }
-                            try {
-                                readNext()
-                            } finally {
-                                // A reading that stops lets the encoding finish, so no audio file is left half way.
-                                withContext(NonCancellable) { encoding.join() }
-                            }
-                        }
-                        if (!more) break
-                    }
+                    do {
+                        val more = readWhileEncoding({ pipeline.encodeAll() }) { readNext() }
+                    } while (more)
                 } finally {
                     // A running live transcript keeps the model; the queue run after the recording stops releases it.
                     if (!live.running) speech.release()
@@ -168,5 +159,28 @@ internal class QueueRunner(
     suspend fun cleanupAudio() = retentionLock.withLock {
         val limits = settings.value
         pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
+    }
+}
+
+/**
+ * Runs [read] while [encode] runs beside it, and gives what [read] gives. A failure of the encoding, such as a database
+ * write on a full storage, is logged and never stops the reading: the audio is encoded at a later run, and the raw
+ * recording stays until both the text and the kept audio are saved. A reading that stops lets the encoding finish, so no
+ * audio file is left half way.
+ */
+internal suspend fun <T> readWhileEncoding(encode: suspend () -> Unit, read: suspend () -> T): T = coroutineScope {
+    val encoding = async {
+        try {
+            encode()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "The audio could not be encoded and is tried again at the next run; the reading goes on", e)
+        }
+    }
+    try {
+        read()
+    } finally {
+        withContext(NonCancellable) { encoding.join() }
     }
 }
