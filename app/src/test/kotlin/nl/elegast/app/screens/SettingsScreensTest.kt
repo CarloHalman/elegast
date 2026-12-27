@@ -388,26 +388,26 @@ class AudioStorageScreenTest {
 
     @Test fun keepNoAudioAsksAndThenDisablesTheLimits() {
         show()
-        rule.onNode(isToggleable()).performClick()
+        rule.onAllNodes(isToggleable())[0].performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Stop keeping audio?").assertIsDisplayed()
         rule.dialogButton("Cancel").performClick()
         rule.waitForIdle()
         assertTrue(fake.keepNoAudioCalls.isEmpty())
-        rule.onNode(isToggleable()).performClick()
+        rule.onAllNodes(isToggleable())[0].performClick()
         rule.waitForIdle()
         rule.dialogButton("Delete audio").performClick()
         rule.waitForIdle()
         assertEquals(listOf(true), fake.keepNoAudioCalls)
         rule.onNodeWithText("Saved").assertIsDisplayed()
         rule.onNodeWithText("Limits are off while audio is not kept").assertIsDisplayed()
-        rule.onNode(isToggleable()).assertIsOn()
+        rule.onAllNodes(isToggleable())[0].assertIsOn()
     }
 
     @Test fun keepNoAudioCanBeSwitchedOffWithoutAsking() {
         fake.setSettings(Settings(keepNoAudio = true))
         show()
-        rule.onNode(isToggleable()).performClick()
+        rule.onAllNodes(isToggleable())[0].performClick()
         rule.waitForIdle()
         assertEquals(listOf(false), fake.keepNoAudioCalls)
     }

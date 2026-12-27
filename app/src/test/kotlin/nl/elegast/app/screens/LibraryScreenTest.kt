@@ -3,6 +3,8 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -306,6 +308,16 @@ class LibraryScreenTest {
         val second = rule.onNodeWithText("Second", useUnmergedTree = true).getBoundsInRoot().top
         val third = rule.onNodeWithText("Third", useUnmergedTree = true).getBoundsInRoot().top
         assertEquals("a row with a label is as high as one without", (second - first).value, (third - second).value, 0.6f)
+    }
+
+    @Test fun whilePickingNotesEachRowSaysIfItIsPicked() {
+        fake.setNotes(plumber, meeting)
+        show()
+        rule.onAllNodes(androidx.compose.ui.test.isSelected()).assertCountEquals(0)
+        rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Call the plumber").assertIsSelected()
+        rule.onNodeWithText("Budget review").assertIsNotSelected()
     }
 
     @Test fun theCheckMarkOfASelectedNoteIsOnTheRight() {

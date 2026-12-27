@@ -32,8 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -76,6 +74,7 @@ import nl.elegast.app.ui.SectionLabel
 import nl.elegast.app.ui.Segmented
 import nl.elegast.app.ui.SettingGroup
 import nl.elegast.app.ui.SettingRow
+import nl.elegast.app.ui.SwitchRow
 import nl.elegast.app.ui.ThemeMode
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.WaveStyle
@@ -116,14 +115,7 @@ fun SettingsHome(
                 NavRow(stringResource(R.string.settings_appearance), stringResource(appearance.accent.label) + ", " + stringResource(appearance.font.label) + ", " + stringResource(appearance.density.label), onAppearance)
                 NavRow(stringResource(R.string.settings_tags), pluralStringResource(R.plurals.tag_count, tags.size, tags.size), onTags)
                 NavRow(stringResource(R.string.settings_audio_storage), AudioLimits.summary(context, settings.maxAudioBytes, settings.maxAudioAgeMonths, settings.keepNoAudio), onAudio)
-                SettingRow(stringResource(R.string.settings_live_words), subtitle = stringResource(R.string.settings_live_words_sub)) {
-                    val p = LocalPalette.current
-                    Switch(
-                        checked = settings.liveWords,
-                        onCheckedChange = elegast::setLiveWords,
-                        colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
-                    )
-                }
+                SwitchRow(stringResource(R.string.settings_live_words), settings.liveWords, elegast::setLiveWords, subtitle = stringResource(R.string.settings_live_words_sub))
                 NavRow(stringResource(R.string.models_title), modelSummary(model), onModel, last = true)
             }
         }
@@ -264,7 +256,7 @@ fun ThemeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                         .clip(m.partShape)
                         .background(if (on) p.bg else p.bg.copy(alpha = 0f))
                         .then(if (on) Modifier.border(BorderStroke(2.dp, p.accent), m.partShape) else Modifier)
-                        .clickable(role = Role.RadioButton, onClickLabel = stringResource(mode.label)) { onSelect(mode) },
+                        .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(mode) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(icon, stringResource(mode.label), tint = if (on) p.accentText else p.muted, modifier = Modifier.size(22.dp))
@@ -290,7 +282,7 @@ fun AppearanceScreen(appearance: Appearance, store: AppearanceStore, onBack: () 
                             Column(
                                 Modifier
                                     .weight(1f)
-                                    .clickable(role = Role.RadioButton, onClickLabel = stringResource(accent.label)) { store.update { it.copy(accent = accent) } },
+                                    .selectable(selected = on, role = Role.RadioButton, onClick = { store.update { it.copy(accent = accent) } }),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
@@ -387,13 +379,13 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(LocalMetrics.current.d(16)),
         ) {
             SettingGroup {
-                SettingRow(stringResource(R.string.audio_keep_none), subtitle = stringResource(R.string.audio_keep_none_sub), last = true) {
-                    Switch(
-                        checked = settings.keepNoAudio,
-                        onCheckedChange = { on -> if (on) confirmKeepNone = true else elegast.setKeepNoAudio(false) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
-                    )
-                }
+                SwitchRow(
+                    stringResource(R.string.audio_keep_none),
+                    settings.keepNoAudio,
+                    { on -> if (on) confirmKeepNone = true else elegast.setKeepNoAudio(false) },
+                    subtitle = stringResource(R.string.audio_keep_none_sub),
+                    last = true,
+                )
             }
             if (!limitsOff) AudioInUse(inUse, settings.maxAudioBytes)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

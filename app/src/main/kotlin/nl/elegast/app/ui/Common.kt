@@ -15,11 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -145,11 +149,11 @@ fun ElegastChip(label: String, selected: Boolean, onClick: () -> Unit, modifier:
     val m = LocalMetrics.current
     Row(
         modifier
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
             .heightIn(min = 36.dp)
             .clip(m.partShape)
             .background(if (selected) p.accent else p.bg)
             .border(BorderStroke(1.dp, if (selected) p.accent else p.border), m.partShape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +178,7 @@ fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> Strin
                     .heightIn(min = 40.dp)
                     .clip(m.partShape)
                     .background(if (on) p.bg else Color.Transparent)
-                    .clickable(role = Role.RadioButton, onClick = { onSelect(option) }),
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -225,6 +229,25 @@ fun SettingRow(title: String, modifier: Modifier = Modifier, subtitle: String? =
             trailing()
         }
         if (!last) Divider()
+    }
+}
+
+/** A [SettingRow] with a switch. The whole row is the switch for touch and for a screen reader, so its text is its label. */
+@Composable
+fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, enabled: Boolean = true, last: Boolean = false) {
+    val p = LocalPalette.current
+    SettingRow(
+        title,
+        modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange).alpha(if (enabled) 1f else 0.6f),
+        subtitle = subtitle,
+        last = last,
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
+        )
     }
 }
 

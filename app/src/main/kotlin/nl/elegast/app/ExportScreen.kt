@@ -16,8 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +42,7 @@ import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.SectionLabel
 import nl.elegast.app.ui.SettingGroup
 import nl.elegast.app.ui.SettingRow
+import nl.elegast.app.ui.SwitchRow
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.toggled
@@ -125,25 +124,21 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
             Column {
                 SectionLabel(stringResource(R.string.export_include))
                 SettingGroup {
-                    SettingRow(
+                    SwitchRow(
                         stringResource(R.string.export_text_markdown),
+                        markdownEffective,
+                        { markdownOn = it },
                         subtitle = stringResource(if (single) R.string.export_one_md else R.string.export_one_md_each),
-                    ) {
-                        Switch(
-                            checked = markdownEffective,
-                            onCheckedChange = { markdownOn = it },
-                            enabled = audioEffective,
-                            colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
-                        )
-                    }
-                    SettingRow(stringResource(R.string.export_audio), subtitle = audioSummary(count, withAudio, loaded != null && (noteIds == null || count > 0), noteIds?.size == 1), last = true) {
-                        Switch(
-                            checked = audioEffective,
-                            onCheckedChange = { audioOn = it },
-                            enabled = withAudio > 0 && (!audioEffective || markdownEffective),
-                            colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent),
-                        )
-                    }
+                        enabled = audioEffective,
+                    )
+                    SwitchRow(
+                        stringResource(R.string.export_audio),
+                        audioEffective,
+                        { audioOn = it },
+                        subtitle = audioSummary(count, withAudio, loaded != null && (noteIds == null || count > 0), noteIds?.size == 1),
+                        enabled = withAudio > 0 && (!audioEffective || markdownEffective),
+                        last = true,
+                    )
                 }
                 Text(
                     stringResource(R.string.export_one_stays_on),
