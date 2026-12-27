@@ -100,7 +100,7 @@ class Bench private constructor(private val context: Context) {
                 if (times.isNotEmpty()) results += Reread.summarize(window, times)
             }
             RereadReport(
-                System.currentTimeMillis(), note.id, samples.size.toDouble() / AudioConfig.SAMPLE_RATE, modelId, THREADS, warmupMs, results,
+                System.currentTimeMillis(), note.id, samples.size.toDouble() / AudioConfig.SAMPLE_RATE, modelId, Tuning.speechThreads, warmupMs, results,
                 SystemStats.peakMemoryMb(), before, SystemStats.batteryTempC(context), tuningLabel,
             ).also { lastReread = it }
         } finally {
@@ -154,7 +154,6 @@ class Bench private constructor(private val context: Context) {
     }
 
     companion object {
-        private const val THREADS = 4
         private const val MAX_SECONDS = 300
 
         @Volatile

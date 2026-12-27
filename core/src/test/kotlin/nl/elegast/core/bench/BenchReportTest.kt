@@ -48,6 +48,12 @@ class BenchReportTest {
     }
 
     @Test
+    fun theSpeechModelReadsWithFourThreadsUnlessTheBenchSaysOtherwise() {
+        assertEquals(4, nl.elegast.core.internal.Tuning.speechThreads)
+        assertEquals(4, tuning.speechThreads)
+    }
+
+    @Test
     fun theLabelNamesTheSettings() {
         assertEquals("thr0.30 pre450 on60 hang450 gain", tuning.label)
         assertEquals("thr0.50 pre0 on32 hang500 nogain", BenchTuning(0.5f, 0, 32, 500, false).label)

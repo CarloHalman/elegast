@@ -7,6 +7,8 @@ data class BenchTuning(
     val onsetMs: Int,
     val hangoverMs: Int,
     val gainOn: Boolean,
+    /** The threads the speech model reads with, to time other counts than the normal 4. */
+    val speechThreads: Int = nl.elegast.core.internal.Tuning.DEFAULT_SPEECH_THREADS,
 ) {
     /** A short text that names the settings, kept in every record so two runs can be compared. */
     val label: String get() = "thr%.2f pre%d on%d hang%d %s".format(java.util.Locale.ROOT, vadThreshold, preRollMs, onsetMs, hangoverMs, if (gainOn) "gain" else "nogain")

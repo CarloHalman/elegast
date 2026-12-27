@@ -25,6 +25,12 @@ internal data class AudioTuning(
 internal object Tuning {
     @Volatile
     var current = AudioTuning()
+
+    /** The threads the speech model reads with. A change applies from the next piece of speech on. */
+    @Volatile
+    var speechThreads = DEFAULT_SPEECH_THREADS
+
+    const val DEFAULT_SPEECH_THREADS = 4
 }
 
 /** The values of meeting mode, in one place. */

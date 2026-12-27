@@ -102,13 +102,16 @@ internal class SherpaEngine(
     /** Guarded by [recognizerLock]. */
     private var recognizer: OfflineRecognizer? = null
 
-    /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds, with the language it was told. */
+    /** Guarded by [recognizerLock]: the id of the model that [recognizer] holds, with the language it was told and its threads. */
     private var loadedKey: String? = null
+
+    /** Guarded by [recognizerLock]: the threads [recognizer] reads with. */
+    private var loadedThreads = Tuning.DEFAULT_SPEECH_THREADS
 
     override fun ready() = models.state.value is ModelState.Ready
 
     /** One piece read, with the time the model took to load for it (0 when it was loaded already) and the time it took to decode. */
-    private class Timed(val result: TranscriptResult, val modelId: String, val loadMs: Long, val decodeMs: Long)
+    private class Timed(val result: TranscriptResult, val modelId: String, val loadMs: Long, val decodeMs: Long, val threads: Int)
 
     /** Reads one piece with the active model, or with the model of [note] and only that one when a note is read. */
     private suspend fun timed(speech: Speech, note: NoteModel? = null): Timed = recognizerLock.withLock {
@@ -116,7 +119,8 @@ internal class SherpaEngine(
         val spec = note?.let { models.specOf(it.id) } ?: models.spec
         // A note keeps the language it started with; a spoken tag or a live preview reads with the setting as it is now.
         val told = SpeechLanguage.forModel(spec, if (note != null) note.chosenLanguage else language(), phoneLanguage())
-        val key = "${spec.id}/$told"
+        val threads = Tuning.speechThreads
+        val key = "${spec.id}/$told/$threads"
         var loadMs = 0L
         val loaded = recognizer?.takeIf { loadedKey == key } ?: run {
             recognizer?.release()
@@ -125,15 +129,16 @@ internal class SherpaEngine(
             // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
             if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
             val started = System.nanoTime()
-            createRecognizer(spec, models.filesOf(spec.id), told).also {
+            createRecognizer(spec, models.filesOf(spec.id), told, threads).also {
                 recognizer = it
                 loadedKey = key
+                loadedThreads = threads
                 loadMs = millisSince(started)
             }
         }
         val started = System.nanoTime()
         val result = read(loaded, speech)
-        Timed(result, spec.id, loadMs, millisSince(started))
+        Timed(result, spec.id, loadMs, millisSince(started), loadedThreads)
     }
 
     override suspend fun transcribe(speech: Speech): TranscriptResult = transcribe(speech, ReadStats.PIECE)
@@ -143,7 +148,7 @@ internal class SherpaEngine(
     private suspend fun transcribe(speech: Speech, kind: String): TranscriptResult {
         val started = System.nanoTime()
         val piece = timed(speech)
-        probe.read(ReadStats(kind, piece.modelId, speech.endMs - speech.startMs, millisSince(started), piece.decodeMs, piece.loadMs, THREADS))
+        probe.read(ReadStats(kind, piece.modelId, speech.endMs - speech.startMs, millisSince(started), piece.decodeMs, piece.loadMs, piece.threads))
         return piece.result
     }
 
@@ -153,6 +158,7 @@ internal class SherpaEngine(
         var loadMs = 0L
         val note = NoteModel(models, language())
         var modelId = note.id
+        var threads = Tuning.speechThreads
         val result = newSpeechCutter(context).use { cutter ->
             transcribeSpeech(pcm, cutter) { speech ->
                 beforeEachPiece()
@@ -160,10 +166,11 @@ internal class SherpaEngine(
                 decodeMs += piece.decodeMs
                 loadMs += piece.loadMs
                 modelId = piece.modelId
+                threads = piece.threads
                 piece.result
             }
         }
-        probe.read(ReadStats(ReadStats.NOTE, modelId, AudioFiles.durationMs(pcm.length() / 2), millisSince(started), decodeMs, loadMs, THREADS))
+        probe.read(ReadStats(ReadStats.NOTE, modelId, AudioFiles.durationMs(pcm.length() / 2), millisSince(started), decodeMs, loadMs, threads))
         result
     }
 
@@ -188,7 +195,7 @@ internal class SherpaEngine(
         }
     }
 
-    private fun createRecognizer(spec: ModelSpec, files: ModelFiles, told: String): OfflineRecognizer {
+    private fun createRecognizer(spec: ModelSpec, files: ModelFiles, told: String, threads: Int): OfflineRecognizer {
         val model = when (spec.engine) {
             EngineKind.NEMO_TRANSDUCER -> OfflineModelConfig().apply {
                 transducer = OfflineTransducerModelConfig().apply {
@@ -219,7 +226,7 @@ internal class SherpaEngine(
                 tokens = files.file("base-tokens.txt").path
             }
         }
-        model.numThreads = THREADS
+        model.numThreads = threads
         model.provider = "cpu"
         val config = OfflineRecognizerConfig().apply {
             modelConfig = model
@@ -229,10 +236,6 @@ internal class SherpaEngine(
     }
 
     private fun millisSince(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
-
-    private companion object {
-        const val THREADS = 4
-    }
 }
 
 /**

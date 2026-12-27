@@ -39,6 +39,7 @@ internal object BenchProbe : SpeechProbe {
                 hangoverMs = prefs.getInt("hangover_ms", defaults.hangoverMs),
                 gainOn = prefs.getBoolean("gain_on", defaults.gainOn),
             ),
+            prefs.getInt("speech_threads", Tuning.DEFAULT_SPEECH_THREADS),
         )
         return this
     }
@@ -50,16 +51,19 @@ internal object BenchProbe : SpeechProbe {
             .putInt("onset_ms", value.onsetMs)
             .putInt("hangover_ms", value.hangoverMs)
             .putBoolean("gain_on", value.gainOn)
+            .putInt("speech_threads", value.speechThreads)
             .apply()
-        apply(Tuning.current.copy(vadThreshold = value.vadThreshold, preRollMs = value.preRollMs, onsetMs = value.onsetMs, hangoverMs = value.hangoverMs, gainOn = value.gainOn))
+        apply(Tuning.current.copy(vadThreshold = value.vadThreshold, preRollMs = value.preRollMs, onsetMs = value.onsetMs, hangoverMs = value.hangoverMs, gainOn = value.gainOn), value.speechThreads)
     }
 
-    private fun apply(value: AudioTuning) {
+    private fun apply(value: AudioTuning, speechThreads: Int) {
         Tuning.current = value
-        mutableTuning.value = tuningOf(value)
+        Tuning.speechThreads = speechThreads
+        mutableTuning.value = tuningOf(value, speechThreads)
     }
 
-    private fun tuningOf(t: AudioTuning) = BenchTuning(t.vadThreshold, t.preRollMs, t.onsetMs, t.hangoverMs, t.gainOn)
+    private fun tuningOf(t: AudioTuning, speechThreads: Int = Tuning.DEFAULT_SPEECH_THREADS) =
+        BenchTuning(t.vadThreshold, t.preRollMs, t.onsetMs, t.hangoverMs, t.gainOn, speechThreads)
 
     fun clear() {
         mutableRecords.value = emptyList()

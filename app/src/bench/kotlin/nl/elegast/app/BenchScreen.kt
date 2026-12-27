@@ -124,6 +124,9 @@ private fun TuningControls(tuning: BenchTuning, change: (BenchTuning) -> Unit) {
         Labelled("Hangover ${tuning.hangoverMs} ms") {
             Slider(tuning.hangoverMs.toFloat(), { change(tuning.copy(hangoverMs = (it / 50).roundToInt() * 50)) }, valueRange = 100f..1000f, steps = 17)
         }
+        Labelled("Speech threads ${tuning.speechThreads}, from the next reading on") {
+            Slider(tuning.speechThreads.toFloat(), { change(tuning.copy(speechThreads = it.roundToInt())) }, valueRange = 2f..8f, steps = 5)
+        }
         OutlinedButton(onClick = { change(BenchTuning(0.3f, 450, 60, 450, true)) }) { Text("Defaults") }
     }
 }
