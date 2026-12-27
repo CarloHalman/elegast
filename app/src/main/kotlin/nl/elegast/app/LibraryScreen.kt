@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,10 +107,12 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
         if (selecting) {
             TopBar(stringResource(R.string.library_selected, selected.size), onBack = { selected.clear() }) {
                 val allSelected = notes.isNotEmpty() && notes.all { it.id in selected }
-                TextButton(onClick = {
+                // An icon with a description, like the other two, so the title keeps its room in every language.
+                val toggleAll = stringResource(if (allSelected) R.string.library_select_none else R.string.library_select_all)
+                IconBtn(if (allSelected) Icons.ListX else Icons.ListChecks, toggleAll, {
                     selected.clear()
                     if (!allSelected) selected.addAll(notes.map { it.id })
-                }) { Text(stringResource(if (allSelected) R.string.library_select_none else R.string.library_select_all), fontWeight = FontWeight.SemiBold) }
+                })
                 IconBtn(Icons.Share, stringResource(R.string.library_export_selected), { onExport(selected.toList()) })
                 IconBtn(Icons.Trash, stringResource(R.string.library_delete_selected), { confirmDelete = true })
             }
@@ -152,7 +156,8 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
                 )
             }
         }
-        if (notes.isEmpty()) {
+        // Nothing is said about an empty list before the list has loaded.
+        if (loadedNotes != null && notes.isEmpty()) {
             Text(
                 stringResource(if (query.isBlank() && filter.activeCount == 0) R.string.library_empty else R.string.library_no_match),
                 Modifier.padding(m.d(16)),
@@ -315,7 +320,8 @@ private fun FilterMenu(
     onDismiss: () -> Unit,
 ) {
     val p = LocalPalette.current
-    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+    // One size for every page of the menu, so it does not jump when a page opens.
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.width(280.dp).heightIn(min = 280.dp)) {
         when (page) {
             FilterPage.MAIN -> {
                 FilterItem(stringResource(R.string.filter_date), dateSummary(filter), onDate)

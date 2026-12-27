@@ -139,10 +139,14 @@ class FakeElegast : Elegast {
         _recording.value = RecordingState.Idle
     }
 
+    /** While set, [notes] gives nothing until it is completed, so a test sees the first frame of a list before it loads. */
+    var notesGate: CompletableDeferred<Unit>? = null
+
     override fun notes(query: String, filter: NoteFilter): Flow<List<NoteSummary>> {
         noteQueries += query to filter
-        return _notes.map { all ->
-            all.filter { matches(it, query, filter) }.map { it.summary }
+        return flow {
+            notesGate?.await()
+            emitAll(_notes.map { all -> all.filter { matches(it, query, filter) }.map { it.summary } })
         }
     }
 

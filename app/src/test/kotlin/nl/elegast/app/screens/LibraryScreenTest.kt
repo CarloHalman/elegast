@@ -286,10 +286,10 @@ class LibraryScreenTest {
         rule.onNodeWithText("Call the plumber").performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("1 selected").assertIsDisplayed()
-        rule.onNodeWithText("Select all").performClick()
+        rule.onNodeWithContentDescription("Select all").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("2 selected").assertIsDisplayed()
-        rule.onNodeWithText("Select none").performClick()
+        rule.onNodeWithContentDescription("Select none").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Library").assertIsDisplayed()
     }

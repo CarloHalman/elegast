@@ -23,12 +23,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.AudioStorageScreen
 import nl.elegast.app.ExportScreen
+import kotlinx.coroutines.CompletableDeferred
 import nl.elegast.app.LibraryScreen
 import nl.elegast.app.ui.ElegastChip
 import org.junit.Assert.assertEquals
@@ -61,7 +65,7 @@ class LayoutShiftTest {
         rule.onNodeWithText(long).performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("1 selected").assertExists()
-        assertSameBounds("title", before, rule.onNodeWithText(long).getBoundsInRoot(), checkTop = false)
+        assertSameBounds("title", before, rule.onNodeWithText(long).getBoundsInRoot())
     }
 
     @Test fun theAudioStorageBarAndFieldsStayPutWhileTyping() {
@@ -144,5 +148,42 @@ class LayoutShiftTest {
         // The test font has no real glyph widths, so the room the text gets is asserted, not its clipping:
         // a date such as "28 sep 2026" in 14 sp needs about 90 dp.
         for (i in 0..1) assertTrue("date $i has room", dates[i].textLayout().layoutInput.constraints.maxWidth >= 120)
+    }
+
+    @Test fun theLibraryDoesNotSayThereAreNoNotesBeforeTheyLoad() {
+        val gate = CompletableDeferred<Unit>()
+        fake.notesGate = gate
+        rule.setScreen { LibraryScreen(fake, onBack = {}, onOpen = {}, onExport = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithText("No notes yet.").assertDoesNotExist()
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithText("No notes yet.").assertExists()
+    }
+
+    @Test fun theSelectHeaderKeepsTheRoomOfItsTitleWhenAllAreSelected() {
+        fake.setNotes(testNote("n1", "First"), testNote("n2", "Second"))
+        rule.setScreen { LibraryScreen(fake, onBack = {}, onOpen = {}, onExport = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithText("First").performTouchInput { longClick() }
+        rule.waitForIdle()
+        val before = rule.onNodeWithText("1 selected").textLayout().layoutInput.constraints.maxWidth
+        rule.onNodeWithContentDescription("Select all").performClick()
+        rule.waitForIdle()
+        assertEquals("room of the title", before, rule.onNodeWithText("2 selected").textLayout().layoutInput.constraints.maxWidth)
+    }
+
+    @Test fun theFilterMenuKeepsItsSizeBetweenItsPages() {
+        fake.setNotes(testNote("n1", "First"))
+        rule.setScreen { LibraryScreen(fake, onBack = {}, onOpen = {}, onExport = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Filter notes").performClick()
+        rule.waitForIdle()
+        val main = rule.onNode(isPopup()).getBoundsInRoot()
+        rule.menuItem("Mode").performClick()
+        rule.waitForIdle()
+        val mode = rule.onNode(isPopup()).getBoundsInRoot()
+        assertEquals("width", main.right.value - main.left.value, mode.right.value - mode.left.value, 0.1f)
+        assertEquals("height", main.bottom.value - main.top.value, mode.bottom.value - mode.top.value, 0.1f)
     }
 }

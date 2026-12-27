@@ -59,6 +59,8 @@ object Icons {
     val Retry = line(
         "retry", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5",
     )
+    val ListChecks = line("list-checks", "m3 17 2 2 4-4", "m3 7 2 2 4-4", "M13 6h8", "M13 12h8", "M13 18h8")
+    val ListX = line("list-x", "M11 12H3", "M16 6H3", "M16 18H3", "m19 10-4 4", "m15 10 4 4")
     val More = line("more", "M12 5h.01", "M12 12h.01", "M12 19h.01")
     val Edit = line("edit", "M12 20h9", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z")
     val Play = solid("play", "M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z")
