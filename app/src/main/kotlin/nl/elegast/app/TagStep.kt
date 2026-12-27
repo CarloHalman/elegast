@@ -271,9 +271,9 @@ internal fun TagStepHeader(step: TagStepState, modifier: Modifier, gap: Dp, mark
     }
 }
 
-/** The input for typed tags with the microphone next to it. [multiline] is the two line field of the full screen step. */
+/** The input for typed tags with the microphone next to it, and [end] after that. [multiline] is the two line field of the full screen step. */
 @Composable
-internal fun TagInputRow(step: TagStepState, modifier: Modifier, multiline: Boolean) {
+internal fun TagInputRow(step: TagStepState, modifier: Modifier, multiline: Boolean, end: @Composable () -> Unit = {}) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Field(
             step.session.typed,
@@ -286,6 +286,7 @@ internal fun TagInputRow(step: TagStepState, modifier: Modifier, multiline: Bool
             onDone = if (multiline) null else ({ step.save() }),
         )
         MicButton(step.speaking, step::toggleSpeaking)
+        end()
     }
 }
 

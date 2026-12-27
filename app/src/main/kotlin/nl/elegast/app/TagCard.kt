@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,9 +44,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 /**
- * The tag step as a card in the middle of a dimmed screen, for a note stopped from a widget or the tile: the home screen
- * stays behind it. The same step as the full screen one: typed and spoken tags, tags to tick, OK, and it closes by itself
- * after 5 seconds without a touch; the first touch stops the countdown for good. Nothing is lost when it closes: what was typed or ticked is saved.
+ * The tag step as a card on the bottom of a dimmed screen, for a note stopped from a widget or the tile: the home screen
+ * stays behind it. With the keyboard open the card sits right on it, with it closed on the bottom of the screen. The same
+ * step as the full screen one: the field with the microphone to dictate a tag and OK in one row, the tags to tick below,
+ * and it closes by itself after 5 seconds. The first touch, a typed letter, a ticked tag or a press on the microphone
+ * stops that countdown for good, and the card then waits for OK. Nothing is lost when it closes: what was typed or ticked is saved.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,34 +59,36 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
     val note by remember(noteId) { elegast.note(noteId) }.collectAsStateWithLifecycle(null)
     val step = rememberTagStep(elegast, noteId)
     val session = step.session
-    val shape = RoundedCornerShape(24.dp)
-    // The dim behind the card swallows touches: a stray tap must not lose the tags, only OK, back or the countdown close the card.
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    // The dim above the card swallows touches: a stray tap must not lose the tags, only OK, back or the countdown close the card.
     Box(
         Modifier
             .fillMaxSize()
             .background(p.scrim)
             .keepsTagStepOpen(session)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 26.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center,
+            .statusBarsPadding(),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
-                .widthIn(max = 420.dp)
+                // The card follows the keyboard. The bar of the navigation sits inside the card, so it fills the bottom edge.
+                .imePadding()
+                .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .shadow(16.dp, shape)
                 .background(p.bg, shape)
                 .border(BorderStroke(1.dp, p.border), shape)
-                // With the keyboard open the card is higher than the room left: it scrolls, so OK stays reachable.
+                .navigationBarsPadding()
+                // With a large keyboard the card is higher than the room left: it scrolls, so the field and OK stay reachable.
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // As high as the countdown ring, so the card keeps its height when the first touch removes the ring.
             TagStepHeader(step, Modifier, gap = 10.dp) { note?.let { ModeMark(it.summary.mode) } }
-            TagInputRow(step, Modifier, multiline = false)
+            TagInputRow(step, Modifier, multiline = false) {
+                ElegastButton(stringResource(R.string.action_ok), { step.save() }, Modifier.width(76.dp), enabled = step.speaking == Speaking.IDLE)
+            }
             TagStepMessage(step)
             val loaded = tags
             if (loaded.isNullOrEmpty()) {
@@ -96,7 +101,6 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                     TagChips(loaded, session.picked) { session.toggle(it, AppClock.now()) }
                 }
             }
-            ElegastButton(stringResource(R.string.action_ok), { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
         }
     }
 }
