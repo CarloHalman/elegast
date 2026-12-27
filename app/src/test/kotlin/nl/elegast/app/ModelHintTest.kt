@@ -21,10 +21,14 @@ class ModelHintTest {
     }
 
     @Test
-    fun aMissingOrFailedModelPointsToSettings() {
+    fun aMissingModelPointsToSettings() {
         val missing = modelHint(ModelState.Missing)
         assertEquals(R.string.hint_model_missing, missing)
-        assertEquals(missing, modelHint(ModelState.Failed("no network")))
         assertNotEquals(missing, modelHint(ModelState.Downloading(0, 0)))
+    }
+
+    @Test
+    fun aFailedModelSaysSoAndIsNotTheMissingHint() {
+        assertEquals(R.string.hint_model_failed, modelHint(ModelState.Failed("no network")))
     }
 }

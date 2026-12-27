@@ -227,6 +227,8 @@
     <string name="record_library">Bibliotheek</string>
     <string name="hint_model_downloading">Het uitschrijfmodel wordt gedownload. Notities worden opgenomen en wachten tot het klaar is.</string>
     <string name="hint_model_missing">Het uitschrijfmodel staat nog niet op deze telefoon. Notities worden opgenomen en wachten. Open Instellingen om het te downloaden.</string>
+    <string name="hint_model_failed">Het uitschrijfmodel kon niet worden gedownload: %1$s. Notities worden opgenomen en wachten. Tik hier om het opnieuw te proberen.</string>
+    <string name="hint_model_open">Open de modellen</string>
     <string name="record_stop_recording">Opname stoppen</string>
     <string name="record_a_note">Een notitie opnemen</string>
     <string name="record_more_types">Meer soorten notities</string>

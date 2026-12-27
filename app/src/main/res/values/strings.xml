@@ -227,6 +227,8 @@
     <string name="record_library">Library</string>
     <string name="hint_model_downloading">The transcription model is downloading. Notes are recorded and wait until it is ready.</string>
     <string name="hint_model_missing">The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.</string>
+    <string name="hint_model_failed">The transcription model could not be downloaded: %1$s. Notes are recorded and wait. Tap here to try again.</string>
+    <string name="hint_model_open">Open the models</string>
     <string name="record_stop_recording">Stop recording</string>
     <string name="record_a_note">Record a note</string>
     <string name="record_more_types">More note types</string>

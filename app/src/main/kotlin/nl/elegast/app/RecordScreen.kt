@@ -155,7 +155,7 @@ fun rememberRecordToggle(elegast: Elegast, mode: NoteMode = NoteMode.NOTE): (Boo
  * While a note waits for its tags the tag step takes the place of the middle part and the button stays where it is.
  */
 @Composable
-fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit, onOpenNote: (String) -> Unit = {}) {
+fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit, onOpenNote: (String) -> Unit = {}, onModels: () -> Unit = onSettings) {
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
     val modes = rememberRecordModes(elegast)
@@ -174,7 +174,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                     IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
                 }
                 TagSaveFailureNotice(elegast, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                LiveTranscript(elegast, recording, Modifier.weight(1f))
+                LiveTranscript(elegast, recording, Modifier.weight(1f), onModels)
                 Meter(elegast, recording)
                 RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)
                 LibraryShelf(onLibrary)
@@ -243,11 +243,12 @@ private fun LibraryShelf(onClick: () -> Unit) {
 internal fun modelHint(model: ModelState): Int? = when (model) {
     is ModelState.Ready -> null
     is ModelState.Downloading, is ModelState.Unpacking -> R.string.hint_model_downloading
+    is ModelState.Failed -> R.string.hint_model_failed
     else -> R.string.hint_model_missing
 }
 
 @Composable
-private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier) {
+private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier, onModels: () -> Unit) {
     val live by elegast.liveTranscript.collectAsStateWithLifecycle()
     val tentative by elegast.liveTentative.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
@@ -284,8 +285,11 @@ private fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier
                 Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
                     val hint = modelHint(model)
                     if (shown.isEmpty() && recording == RecordingState.Idle && hint != null) {
+                        // A tap on the hint opens the models page, where the model is downloaded or tried again.
+                        val why = (model as? ModelState.Failed)?.let { failureText(LocalContext.current, it.reason) }.orEmpty()
                         Text(
-                            stringResource(hint),
+                            stringResource(hint, why),
+                            Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.hint_model_open), onClick = onModels),
                             color = p.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )

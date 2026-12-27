@@ -59,8 +59,10 @@ class RecordScreenTest {
 
     private fun defaultAction(mode: NoteMode) = setDefaultRecordAction(mode)
 
+    private var models = 0
+
     private fun show() {
-        rule.setScreen { RecordScreen(fake, onLibrary = { libraries++ }, onSettings = { settings++ }, onOpenNote = { opened += it }) }
+        rule.setScreen { RecordScreen(fake, onLibrary = { libraries++ }, onSettings = { settings++ }, onOpenNote = { opened += it }, onModels = { models++ }) }
         rule.waitForIdle()
     }
 
@@ -77,6 +79,16 @@ class RecordScreenTest {
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
         rule.onNodeWithText("00:00").assertIsDisplayed()
         rule.onNodeWithText("The transcription model is not on this phone yet. Notes are recorded and wait. Open Settings to download it.").assertIsDisplayed()
+    }
+
+    @Test fun aFailedModelDownloadIsSaidAndTheHintOpensTheModels() {
+        fake.setModel(ModelState.Failed("Unable to resolve host", nl.elegast.core.FailureReason.NO_NETWORK))
+        show()
+        val hint = "The transcription model could not be downloaded: No internet connection. Notes are recorded and wait. Tap here to try again."
+        rule.onNodeWithText(hint).assertIsDisplayed()
+        rule.onNodeWithText(hint).performClick()
+        assertEquals(1, models)
+        assertEquals(0, settings)
     }
 
     @Test fun noNoteMeansNoLinkToIt() {

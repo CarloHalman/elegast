@@ -251,7 +251,7 @@ private fun Root(elegast: Elegast, store: AppearanceStore, recordRequests: Int, 
         // Each entry keeps its saved state, such as the library search, while a screen above it is open.
         entryStates.SaveableStateProvider(entryKey(stack.lastIndex)) {
             when {
-                route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) }, onOpenNote = ::openNote)
+                route == Route.RECORD -> RecordScreen(elegast, onLibrary = { go(Route.LIBRARY) }, onSettings = { go(Route.SETTINGS) }, onOpenNote = ::openNote, onModels = { go(Route.MODEL) })
                 route == Route.LIBRARY -> LibraryScreen(elegast, onBack = ::back, onOpen = ::openNote, onExport = { go(Route.EXPORT + it.orEmpty().joinToString(",")) })
                 route.startsWith(Route.NOTE) -> NoteScreen(
                     elegast, route.removePrefix(Route.NOTE),

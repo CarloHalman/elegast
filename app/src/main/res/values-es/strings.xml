@@ -233,6 +233,8 @@
     <string name="record_library">Biblioteca</string>
     <string name="hint_model_downloading">El modelo de transcripción se está descargando. Las notas se graban y esperan hasta que esté listo.</string>
     <string name="hint_model_missing">El modelo de transcripción aún no está en este teléfono. Las notas se graban y esperan. Abre Ajustes para descargarlo.</string>
+    <string name="hint_model_failed">No se pudo descargar el modelo de transcripción: %1$s. Las notas se graban y esperan. Toca aquí para intentarlo de nuevo.</string>
+    <string name="hint_model_open">Abrir los modelos</string>
     <string name="record_stop_recording">Detener la grabación</string>
     <string name="record_a_note">Grabar una nota</string>
     <string name="record_more_types">Más tipos de nota</string>
