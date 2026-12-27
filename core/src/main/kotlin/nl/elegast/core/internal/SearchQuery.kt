@@ -20,7 +20,8 @@ internal object SearchQuery {
 
     /** The SQL for the note list: newest first, narrowed by the words, the date range, the mode, the tags and the language. */
     fun notes(query: String, filter: NoteFilter): BuiltQuery {
-        val where = ArrayList<String>()
+        // A recording added to a note is no note of its own: its words are in the segments of that note.
+        val where = arrayListOf("append_to IS NULL")
         val args = ArrayList<Any>()
         // Each word is matched on its own, so the words of one search may sit in different lines of a note.
         for (term in matchTerms(query)) {
@@ -55,7 +56,7 @@ internal object SearchQuery {
             where.add("language IN (${filter.languages.joinToString(",") { "?" }})")
             args.addAll(filter.languages)
         }
-        val clause = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
+        val clause = " WHERE " + where.joinToString(" AND ")
         return BuiltQuery("SELECT * FROM notes$clause ORDER BY created_at DESC", args)
     }
 }

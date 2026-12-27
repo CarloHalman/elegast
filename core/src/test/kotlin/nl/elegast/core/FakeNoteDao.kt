@@ -86,9 +86,44 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun setAudioPath(id: String, audioPath: String?): Int = update(id) { it.copy(audioPath = audioPath) }
 
-    /** In recording order, as the rows were inserted. */
+    /** In recording order, as the rows were inserted. An added part counts as its owner note, as in the SQL. */
     override suspend fun keptAudio(): List<KeptAudio> = notes.values.filter { it.audioPath != null }.map { n ->
-        KeptAudio(n.id, n.createdAt, n.audioPath!!, n.status, segments.any { it.noteId == n.id && it.text.isNotEmpty() }, n.textEdited)
+        val o = n.appendTo?.let { notes[it] } ?: n
+        val status = if (n.status == "done") o.status else n.status
+        KeptAudio(n.id, o.createdAt, n.audioPath!!, status, segments.any { it.noteId == o.id && it.text.isNotEmpty() }, o.textEdited, o.id)
+    }
+
+    override fun observeParts(id: String): Flow<List<NoteEntity>> = throw UnsupportedOperationException()
+
+    override suspend fun getParts(id: String): List<NoteEntity> = notes.values.filter { it.appendTo == id }.sortedBy { it.createdAt }
+
+    override suspend fun partIds(ids: List<String>): List<String> = notes.values.filter { it.appendTo in ids }.map { it.id }
+
+    override suspend fun getMainNotes(): List<NoteEntity> = getAllNotes().filter { it.appendTo == null }
+
+    override suspend fun setAppendTo(id: String, appendTo: String?): Int = update(id) { it.copy(appendTo = appendTo) }
+
+    override suspend fun setLanguageIfUnknown(id: String, language: String) {
+        update(id) { if (it.language == null) it.copy(language = language) else it }
+    }
+
+    override suspend fun setTitle(id: String, title: String) {
+        update(id) { it.copy(title = title) }
+    }
+
+    /** Like the Room transaction: nothing of it stays when a step fails. */
+    override suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>): Boolean {
+        val notesBefore = LinkedHashMap(notes)
+        val segmentsBefore = ArrayList(this.segments)
+        try {
+            return super.appendTranscript(partId, language, segments)
+        } catch (e: Throwable) {
+            notes.clear()
+            notes.putAll(notesBefore)
+            this.segments.clear()
+            this.segments.addAll(segmentsBefore)
+            throw e
+        }
     }
 
     override suspend fun markAudioRemoved(id: String) {

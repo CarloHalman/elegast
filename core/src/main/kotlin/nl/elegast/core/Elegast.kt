@@ -193,6 +193,16 @@ interface Elegast {
     /** Removes the tag and its aliases and takes it off its notes. The notes and their text stay. */
     suspend fun deleteTag(id: String): TagResult
 
+    // Recording more into a note
+
+    /**
+     * Starts a recording whose text is added to the end of note [noteId], after a paragraph break, instead of making a
+     * new note. Stop it with [stop]: there is no tag step and no speaker step for it. Its audio stays a file of its own,
+     * listed in [Note.parts], so the note plays and exports every part in order. Only a note that is done can take more;
+     * for any other note, or one that is itself an added part, the recording does not start.
+     */
+    fun startAppend(noteId: String): StartResult = StartResult.NOT_SUPPORTED
+
     companion object {
         /** 10 GiB. */
         const val DEFAULT_MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
@@ -252,7 +262,8 @@ enum class StartResult {
 sealed interface RecordingState {
     data object Idle : RecordingState
     data object Starting : RecordingState
-    data class Recording(val noteId: String, val startedAtMillis: Long, val mode: NoteMode) : RecordingState
+    /** [appendTo] is the note this recording is added to, see [Elegast.startAppend], or null for a new note. */
+    data class Recording(val noteId: String, val startedAtMillis: Long, val mode: NoteMode, val appendTo: String? = null) : RecordingState
 }
 
 sealed interface ModelState {
@@ -346,6 +357,34 @@ data class Segment(
 data class Note(
     val summary: NoteSummary,
     val segments: List<Segment>,
+    /** The recordings added later with [Elegast.startAppend], oldest first. Their text is in [segments] once read. */
+    val parts: List<NotePart> = emptyList(),
+) {
+    /** The kept audio files of the note and its parts, in the order they were recorded. */
+    val audioPaths: List<String> get() = listOfNotNull(summary.audioPath?.takeIf { !summary.audioRemoved }) + parts.mapNotNull { it.audioPath }
+
+    /** The length of the note with every added part. */
+    val totalDurationMs: Long get() = summary.durationMs + parts.sumOf { it.durationMs }
+
+    /** True while an added part is recorded or waits for its text. */
+    val adding: Boolean get() = parts.any { it.status in ADDING }
+
+    private companion object {
+        val ADDING = setOf(NoteStatus.RECORDING, NoteStatus.PENDING, NoteStatus.TRANSCRIBING)
+    }
+}
+
+/**
+ * One recording added to a note. While it waits its text is not in the note yet. A [NoteStatus.FAILED] part keeps its
+ * audio and says why in [error]: [Elegast.retry] with its [id] reads it again.
+ */
+data class NotePart(
+    val id: String,
+    val status: NoteStatus,
+    val error: String?,
+    val durationMs: Long,
+    /** The kept audio file, or null while it is not written yet or after it was deleted. */
+    val audioPath: String?,
 )
 
 /** Which notes an export takes. */

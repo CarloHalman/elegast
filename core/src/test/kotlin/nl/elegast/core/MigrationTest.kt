@@ -10,6 +10,7 @@ import nl.elegast.core.internal.ElegastDb_AutoMigration_1_2_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_2_3_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_3_4_Impl
 import nl.elegast.core.internal.ElegastDb_AutoMigration_4_5_Impl
+import nl.elegast.core.internal.ElegastDb_AutoMigration_5_6_Impl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -106,6 +107,7 @@ class MigrationTest {
 
     @Test
     fun theSchemaFilesHoldTheTables() {
+        assertEquals(5, createStatements(6).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(5).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(4).count { it.startsWith("CREATE TABLE") })
         assertEquals(5, createStatements(3).count { it.startsWith("CREATE TABLE") })
@@ -218,6 +220,33 @@ class MigrationTest {
 
             // An old note was never edited by hand.
             assertEquals(listOf(listOf<Any?>("n1", "0")), migrated.rows("SELECT id, text_edited FROM notes"))
+            assertEquals(1, migrated.rows("SELECT * FROM segments").size)
+            assertEquals(1, migrated.rows("SELECT * FROM note_tags").size)
+        } finally {
+            migrated.close()
+            fresh.close()
+        }
+    }
+
+    @Test
+    fun migratingVersionFiveAddsTheNoteLinkOfAddedRecordingsAndKeepsTheNotes() {
+        val migrated = open()
+        val fresh = open()
+        try {
+            createStatements(5).forEach { migrated.exec(it) }
+            migrated.exec("INSERT INTO notes VALUES ('n1', 1, 0, 5000, 'quick', 'en', 'Hello', '/a.ogg', NULL, 'done', NULL, 0, 0, 1)")
+            migrated.exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, speaker, paragraph_break, text) VALUES ('n1', 0, 0, 10, NULL, 1, 'Hello')")
+            migrated.exec("INSERT INTO tags VALUES ('t1', 'Work', '')")
+            migrated.exec("INSERT INTO note_tags VALUES ('n1', 't1')")
+
+            ElegastDb_AutoMigration_5_6_Impl().migrate(migrated.asRoomConnection())
+
+            createStatements(6).forEach { fresh.exec(it) }
+            assertEquals(fresh.tableNames(), migrated.tableNames())
+            for (table in fresh.tableNames()) assertEquals(table, fresh.describe(table), migrated.describe(table))
+
+            // An old note is a note of its own, and keeps its hand edit.
+            assertEquals(listOf(listOf<Any?>("n1", null, "1")), migrated.rows("SELECT id, append_to, text_edited FROM notes"))
             assertEquals(1, migrated.rows("SELECT * FROM segments").size)
             assertEquals(1, migrated.rows("SELECT * FROM note_tags").size)
         } finally {

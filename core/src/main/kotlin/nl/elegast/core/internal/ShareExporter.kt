@@ -17,8 +17,8 @@ import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.ShareExport
 
-/** A note to export and its audio file, or null when the export has none for it. */
-internal class ExportItem(val note: Note, val audio: File? = null)
+/** A note to export and its audio file, or null when the export has none for it, then the files of the recordings added to it later. */
+internal class ExportItem(val note: Note, val audio: File? = null, val addedAudio: List<File> = emptyList())
 
 /**
  * One file that is ready to share: its name, type and what the user should know about it. [write] gives the content,
@@ -66,6 +66,7 @@ internal object ShareBundle {
         }
         val names = Export.fileNames(notes)
         val audioNames = items.mapIndexed { i, item -> item.audio?.let { Export.audioName(names[i], it) } }
+        val addedNames = items.mapIndexed { i, item -> item.addedAudio.mapIndexed { k, file -> Export.audioName(names[i], file, part = k + 2) } }
         return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", problems) { out ->
             ZipOutputStream(out).use { zip ->
                 fun add(name: String, level: Int, content: (OutputStream) -> Unit) {
@@ -77,13 +78,16 @@ internal object ShareBundle {
                     zip.closeEntry()
                 }
                 if (options.markdown) {
-                    notes.forEachIndexed { i, note -> add(names[i], Deflater.DEFAULT_COMPRESSION) { it.write(Export.markdown(note, audioNames[i]).toByteArray(Charsets.UTF_8)) } }
+                    notes.forEachIndexed { i, note -> add(names[i], Deflater.DEFAULT_COMPRESSION) { it.write(Export.markdown(note, audioNames[i], addedNames[i]).toByteArray(Charsets.UTF_8)) } }
                 }
                 // Audio is compressed already: it is stored as it is.
-                items.forEachIndexed { i, item -> item.audio?.let { file -> add(audioNames[i]!!, Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } } }
+                items.forEachIndexed { i, item ->
+                    item.audio?.let { file -> add(audioNames[i]!!, Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } }
+                    item.addedAudio.forEachIndexed { k, file -> add(addedNames[i][k], Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } }
+                }
                 val fileNames = names.map { if (options.markdown) it else null }
                 add(Export.jsonFileName(exportedAtMillis, offsetSeconds), Deflater.DEFAULT_COMPRESSION) {
-                    it.write(Export.json(notes, fileNames, exportedAtMillis, audioNames).toByteArray(Charsets.UTF_8))
+                    it.write(Export.json(notes, fileNames, exportedAtMillis, audioNames, addedNames).toByteArray(Charsets.UTF_8))
                 }
             }
         }

@@ -11,7 +11,7 @@ class SearchQueryTest {
     @Test
     fun emptyQueryListsEverythingNewestFirst() {
         val built = SearchQuery.notes("  ", NoteFilter())
-        assertEquals("SELECT * FROM notes ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL ORDER BY created_at DESC", built.sql)
         assertTrue(built.args.isEmpty())
     }
 
@@ -54,7 +54,7 @@ class SearchQueryTest {
     fun filterOnlyHasNoTextCondition() {
         val built = SearchQuery.notes("", NoteFilter(mode = NoteMode.QUICK))
         assertFalse(built.sql.contains("MATCH"))
-        assertEquals("SELECT * FROM notes WHERE mode = ? ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND mode = ? ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("quick"), built.args)
     }
 
@@ -67,7 +67,7 @@ class SearchQueryTest {
     @Test
     fun tagFilterMatchesNotesWithAnyOfTheTags() {
         val built = SearchQuery.notes("", NoteFilter(tagIds = linkedSetOf("t1", "t2")))
-        assertEquals("SELECT * FROM notes WHERE id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("t1", "t2"), built.args)
     }
 
@@ -81,7 +81,7 @@ class SearchQueryTest {
     @Test
     fun languageFilterMatchesTheCodeOnly() {
         val built = SearchQuery.notes("", NoteFilter(language = "nl"))
-        assertEquals("SELECT * FROM notes WHERE language = ? ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND language = ? ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("nl"), built.args)
     }
 
@@ -90,7 +90,7 @@ class SearchQueryTest {
         val built = SearchQuery.notes("plan week", NoteFilter(tagIds = linkedSetOf("t1", "t2"), language = "en"))
         val match = "id IN (SELECT segments.note_id FROM segments JOIN segments_fts ON segments_fts.rowid = segments.id WHERE segments_fts MATCH ?)"
         assertEquals(
-            "SELECT * FROM notes WHERE $match AND $match AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) AND language = ? ORDER BY created_at DESC",
+            "SELECT * FROM notes WHERE append_to IS NULL AND $match AND $match AND id IN (SELECT note_id FROM note_tags WHERE tag_id IN (?,?)) AND language = ? ORDER BY created_at DESC",
             built.sql,
         )
         assertEquals(listOf<Any>("\"plan*\"", "\"week*\"", "t1", "t2", "en"), built.args)
@@ -99,19 +99,19 @@ class SearchQueryTest {
     @Test
     fun modeSetMatchesNotesOfAnyOfTheModes() {
         val built = SearchQuery.notes("", NoteFilter(modes = linkedSetOf(NoteMode.NOTE, NoteMode.MEETING)))
-        assertEquals("SELECT * FROM notes WHERE mode IN (?,?) ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND mode IN (?,?) ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("note", "meeting"), built.args)
     }
 
     @Test
     fun languageSetMatchesNotesOfAnyOfTheLanguages() {
         val built = SearchQuery.notes("", NoteFilter(languages = linkedSetOf("en", "nl")))
-        assertEquals("SELECT * FROM notes WHERE language IN (?,?) ORDER BY created_at DESC", built.sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL AND language IN (?,?) ORDER BY created_at DESC", built.sql)
         assertEquals(listOf<Any>("en", "nl"), built.args)
     }
 
     @Test
     fun emptySetsAddNoCondition() {
-        assertEquals("SELECT * FROM notes ORDER BY created_at DESC", SearchQuery.notes("", NoteFilter(modes = emptySet(), languages = emptySet())).sql)
+        assertEquals("SELECT * FROM notes WHERE append_to IS NULL ORDER BY created_at DESC", SearchQuery.notes("", NoteFilter(modes = emptySet(), languages = emptySet())).sql)
     }
 }

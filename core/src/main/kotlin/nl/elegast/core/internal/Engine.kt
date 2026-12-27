@@ -156,8 +156,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     }
 
     override fun note(id: String): Flow<Note?> =
-        combine(dao.observeNote(id), dao.observeSegments(id), tagDao.observeNoteLabels()) { note, segments, labels ->
-            note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id])
+        combine(dao.observeNote(id), dao.observeSegments(id), tagDao.observeNoteLabels(), dao.observeParts(id)) { note, segments, labels, parts ->
+            note?.toNote(segments, labels.filter { it.noteId == id }.byNote()[id], parts)
         }
 
     /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
@@ -188,7 +188,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport {
         val entities = when (selection) {
-            ExportSelection.Everything -> dao.getAllNotes()
+            ExportSelection.Everything -> dao.getMainNotes()
             is ExportSelection.Notes -> dao.getNotes(selection.ids)
             is ExportSelection.Matching -> {
                 val built = SearchQuery.notes(selection.query, selection.filter)
@@ -198,8 +198,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
         val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.byNote()
         try {
             val items = entities.map { entity ->
-                val audio = if (options.audio) pipeline.audioForExport(entity) else null
-                ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio)
+                val audio = if (options.audio) pipeline.audioWithParts(entity) else emptyList()
+                ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio.firstOrNull(), audio.drop(1))
             }
             return shareExporter.export(items, options)
         } finally {
@@ -242,6 +242,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override suspend fun mergeTags(keepId: String, mergedId: String): TagResult = withContext(Dispatchers.IO) { tagService.merge(keepId, mergedId) }
 
     override suspend fun deleteTag(id: String): TagResult = withContext(Dispatchers.IO) { tagService.delete(id) }
+
+    // Recording more into a note
+
+    override fun startAppend(noteId: String): StartResult = recorder.start(NoteMode.QUICK, appendTo = noteId)
 
     // Model and settings
 

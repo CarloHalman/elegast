@@ -58,6 +58,10 @@ internal class Recorder(
     @Volatile
     private var startingMode = NoteMode.QUICK
 
+    /** The note the starting recording is added to, or null for a new note. Set with [startingMode]. */
+    @Volatile
+    private var startingAppendTo: String? = null
+
     @Volatile
     private var stopRequested = false
 
@@ -78,14 +82,19 @@ internal class Recorder(
     private fun hasMicrophone() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    fun start(mode: NoteMode): StartResult {
+    /**
+     * Starts a recording of [mode], or one added to note [appendTo]: such a part is kept as a quick note, so it never
+     * gets a tag step or speakers, and its text goes to that note once read.
+     */
+    fun start(mode: NoteMode, appendTo: String? = null): StartResult {
         if (!hasMicrophone()) return StartResult.NEEDS_MICROPHONE_PERMISSION
         // Below this the recording, its kept audio and the database writes may not fit.
         if (context.filesDir.usableSpace < MIN_FREE_BYTES) return StartResult.STORAGE_FULL
         val clip = synchronized(this) {
             if (mutableState.value != RecordingState.Idle) return StartResult.ALREADY_RECORDING
             mutableState.value = RecordingState.Starting
-            startingMode = mode
+            startingMode = if (appendTo != null) NoteMode.QUICK else mode
+            startingAppendTo = appendTo
             queue.resume()
             tagStep.close()
             stopRequested = false
@@ -123,8 +132,11 @@ internal class Recorder(
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
                 val mode = startingMode
+                val appendTo = startingAppendTo
                 val pcm = try {
-                    pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000, mode)
+                    // A note that cannot take more, such as one deleted meanwhile, gets nothing: the recording does not start.
+                    if (appendTo != null && !pipeline.canAppendTo(appendTo)) throw IllegalStateException("The note cannot take more")
+                    pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000, mode, appendTo)
                 } catch (e: Exception) {
                     mutableState.value = RecordingState.Idle
                     return@holding
@@ -151,7 +163,7 @@ internal class Recorder(
                 recorder = newRecorder
                 recordLock.activeId = id
                 synchronized(this@Recorder) {
-                    mutableState.value = RecordingState.Recording(id, now, mode)
+                    mutableState.value = RecordingState.Recording(id, now, mode, appendTo)
                     stopNow = stopRequested
                 }
             }

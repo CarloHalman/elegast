@@ -65,11 +65,13 @@ internal class NotePipeline(
     /**
      * Makes the note row of a new recording, before the microphone starts, and returns the file to record into. A note
      * or meeting also gets a small `<id>.mode` file with its mode, so recovery can make a meeting a meeting again when
-     * the row is lost with the last database writes.
+     * the row is lost with the last database writes. A recording added to note [appendTo] gets `<id>.append` with that
+     * id for the same reason, so its words still go to that note.
      */
-    suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int, mode: NoteMode): File {
+    suspend fun startNote(id: String, createdAt: Long, utcOffsetSeconds: Int, mode: NoteMode, appendTo: String? = null): File {
         val pcm = pcmFile(id)
         if (mode != NoteMode.QUICK) withContext(Dispatchers.IO) { writeMode(id, mode) }
+        if (appendTo != null) withContext(Dispatchers.IO) { writeSidecar(appendFile(id), appendTo) }
         dao.insertNote(
             NoteEntity(
                 id = id,
@@ -83,9 +85,19 @@ internal class NotePipeline(
                 pcmPath = pcm.path,
                 status = NoteStatus.RECORDING.id,
                 error = null,
+                appendTo = appendTo,
             ),
         )
         return pcm
+    }
+
+    /**
+     * True when a recording may be added to note [id]: it is there, done and no added part itself. Called with the
+     * recording lock held, before the part starts.
+     */
+    suspend fun canAppendTo(id: String): Boolean {
+        val note = dao.getNote(id) ?: return false
+        return note.status == NoteStatus.DONE.id && note.appendTo == null
     }
 
     /**
@@ -100,6 +112,7 @@ internal class NotePipeline(
                 withContext(Dispatchers.IO) {
                     pcmFile(id).delete()
                     modeFile(id).delete()
+                    appendFile(id).delete()
                 }
                 false
             }
@@ -172,7 +185,7 @@ internal class NotePipeline(
         val ids = files.filter { it.extension in NOTE_FILE_EXTENSIONS }.map { it.nameWithoutExtension }.toSortedSet()
         // A mode file of a note that has no row and no audio belongs to nothing.
         withContext(Dispatchers.IO) {
-            files.filter { it.extension == MODE_EXTENSION && it.nameWithoutExtension !in ids && it.nameWithoutExtension !in notes && it.nameWithoutExtension != activeId }
+            files.filter { it.extension in SIDECAR_EXTENSIONS && it.nameWithoutExtension !in ids && it.nameWithoutExtension !in notes && it.nameWithoutExtension != activeId }
                 .forEach { it.delete() }
         }
         for (id in ids) {
@@ -189,12 +202,14 @@ internal class NotePipeline(
             val pcm = pcmFile(id).takeIf { pcmBytes > 0 }
             val source = pcm ?: kept
             if (source == null) {
-                withContext(Dispatchers.IO) { (NOTE_FILE_EXTENSIONS + MODE_EXTENSION).forEach { File(recordingsDir, "$id.$it").delete() } }
+                withContext(Dispatchers.IO) { (NOTE_FILE_EXTENSIONS + SIDECAR_EXTENSIONS).forEach { File(recordingsDir, "$id.$it").delete() } }
                 continue
             }
             val durationMs = AudioFiles.durationMs(pcmBytes / 2)
             val createdAt = withContext(Dispatchers.IO) { source.lastModified() } - durationMs
             val mode = withContext(Dispatchers.IO) { readMode(id) }
+            // A part whose note is gone becomes a note of its own.
+            val appendTo = withContext(Dispatchers.IO) { readSidecar(appendFile(id)) }?.takeIf { it in notes }
             dao.insertNote(
                 NoteEntity(
                     id = id,
@@ -208,12 +223,35 @@ internal class NotePipeline(
                     pcmPath = pcm?.path,
                     status = NoteStatus.PENDING.id,
                     error = null,
+                    appendTo = appendTo,
                 ),
             )
         }
     }
 
     private fun modeFile(id: String) = File(recordingsDir, "$id.$MODE_EXTENSION")
+
+    private fun appendFile(id: String) = File(recordingsDir, "$id.$APPEND_EXTENSION")
+
+    /** Saves a small text next to a recording. Best effort, as [writeMode]: it only helps recovery. */
+    private fun writeSidecar(file: File, text: String) {
+        try {
+            FileOutputStream(file).use {
+                it.write(text.toByteArray())
+                it.fd.sync()
+            }
+        } catch (e: IOException) {
+            Log.w(LOG_TAG, "A recovery hint could not be saved: a recovered part would be a note of its own", e)
+            file.delete()
+        }
+    }
+
+    private fun readSidecar(file: File): String? = try {
+        file.takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null }
+    } catch (e: IOException) {
+        Log.d(LOG_TAG, "An unreadable recovery hint is left out.", e)
+        null
+    }
 
     /** Saves the mode of note [id] next to its recording. Best effort: it only helps recovery, so a failure must not stop the recording. */
     private fun writeMode(id: String, mode: NoteMode) {
@@ -331,8 +369,9 @@ internal class NotePipeline(
             // A note whose text was edited by hand keeps its text whatever a new reading finds, so it is not told apart again.
             // A meeting whose earlier reading was cut off skips them: the speaker detection may be what stopped the app, and
             // the words of a meeting matter more than its labels, so a retry must not hit the same crash again.
+            // A part added to a note is read without speakers: its labels would not match those of the note before it.
             val labelled = when {
-                note.mode != NoteMode.MEETING.id || note.textEdited -> SpeakerOutcome(emptyList(), null)
+                note.appendTo != null || note.mode != NoteMode.MEETING.id || note.textEdited -> SpeakerOutcome(emptyList(), null)
                 note.attempts > 0 -> SpeakerOutcome(emptyList(), "$NO_LABELS: the speakers were skipped because an earlier reading was cut off")
                 else -> tellSpeakersApart(source, speakers)
             }
@@ -343,7 +382,9 @@ internal class NotePipeline(
                 SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = speaker, paragraphBreak = true, text = paragraph.text)
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
-            if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
+            if (note.appendTo != null) {
+                if (dao.appendTranscript(note.id, language, segments)) dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
+            } else if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
                 if (labelled.problem != null && segments.isNotEmpty()) dao.setStatus(note.id, NoteStatus.DONE.id, labelled.problem)
                 dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
             }
@@ -434,26 +475,34 @@ internal class NotePipeline(
      * The age holds up when the clock was set wrong. In recording order a note is never older than one recorded before
      * it, so a clock set back while it was recorded does not make it old. Age counts up to the newest note at most, so a
      * clock set ahead does not make fresh audio old.
+     *
+     * A note and the recordings added to it count as one: their files are summed and go together, so a note never keeps
+     * only some of its audio. They wait as long as one of them waits for its text.
      */
     suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
         if (maxBytes == null && maxAgeMonths == null && !keepNoAudio) return
         val finished = NoteStatus.DONE.id
-        val notes = dao.keptAudio().associateBy { it.id }
-        if (notes.isEmpty()) return
+        val kept = dao.keptAudio()
+        if (kept.isEmpty()) return
+        val byOwner = kept.groupBy { it.owner }
         var newest = Long.MIN_VALUE
         val files = withContext(Dispatchers.IO) {
-            notes.values.map {
-                newest = maxOf(newest, it.createdAt)
-                AudioFile(it.id, newest, File(it.audioPath).length(), it.status == finished && it.hasText, it.textEdited)
+            byOwner.map { (owner, rows) ->
+                val first = rows.first()
+                newest = maxOf(newest, first.createdAt)
+                val deletable = rows.all { it.status == finished && it.hasText }
+                AudioFile(owner, newest, rows.sumOf { File(it.audioPath).length() }, deletable, rows.any { it.textEdited })
             }
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(now(), newest), it, zone()) }
-        for (id in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
-            // A stopped worker stops between two files, never between a file and its row.
-            currentCoroutineContext().ensureActive()
-            withContext(NonCancellable) {
-                withContext(Dispatchers.IO) { File(notes.getValue(id).audioPath).delete() }
-                dao.markAudioRemoved(id)
+        for (owner in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
+            for (row in byOwner.getValue(owner)) {
+                // A stopped worker stops between two files, never between a file and its row.
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) { File(row.audioPath).delete() }
+                    dao.markAudioRemoved(row.id)
+                }
             }
         }
     }
@@ -469,7 +518,10 @@ internal class NotePipeline(
      * the second pass takes one it named before the rows went. A transcript saved meanwhile goes with the rows.
      */
     suspend fun delete(requested: List<String>, activeId: String?) {
-        val ids = requested.filter { it != activeId }
+        // The recordings added to a note go with it. One that is being recorded stays and becomes a note of its own.
+        val parts = dao.partIds(requested)
+        val ids = (requested + parts).distinct().filter { it != activeId }
+        if (activeId != null && activeId in parts) dao.setAppendTo(activeId, null)
         if (ids.isEmpty()) return
         val notes = dao.getNotes(ids)
         withContext(Dispatchers.IO) {
@@ -508,6 +560,10 @@ internal class NotePipeline(
         }
     }
 
+    /** The audio files of [note] and of the recordings added to it, in the order they were recorded. See [audioForExport]. */
+    suspend fun audioWithParts(note: NoteEntity): List<File> =
+        listOfNotNull(audioForExport(note)) + dao.getParts(note.id).mapNotNull { audioForExport(it) }
+
     /** Removes the WAVs that [audioForExport] made. */
     suspend fun clearExportAudio() {
         withContext(Dispatchers.IO) { File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively() }
@@ -535,6 +591,8 @@ internal class NotePipeline(
         const val DURATION_SLACK_MS = 1_000L
         const val EXPORT_AUDIO_FOLDER = "share-audio"
         const val MODE_EXTENSION = "mode"
+        const val APPEND_EXTENSION = "append"
+        val SIDECAR_EXTENSIONS = listOf(MODE_EXTENSION, APPEND_EXTENSION)
         const val PART_EXTENSION = ".part"
         const val DECODED_PREFIX = "decoded-"
         val NOTE_FILE_EXTENSIONS = listOf("pcm", "ogg", "wav")

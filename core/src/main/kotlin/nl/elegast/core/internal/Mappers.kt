@@ -2,6 +2,7 @@ package nl.elegast.core.internal
 
 import nl.elegast.core.Note
 import nl.elegast.core.NoteMode
+import nl.elegast.core.NotePart
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteSummary
 import nl.elegast.core.Segment
@@ -27,7 +28,8 @@ internal fun NoteEntity.toSummary(tags: List<String>?) = NoteSummary(
     audioPath = audioPath,
 )
 
-internal fun NoteEntity.toNote(segments: List<SegmentEntity>, tags: List<String>?) = Note(
+internal fun NoteEntity.toNote(segments: List<SegmentEntity>, tags: List<String>?, parts: List<NoteEntity> = emptyList()) = Note(
     summary = toSummary(tags),
     segments = segments.map { Segment(it.index, it.startMs, it.endMs, it.speaker, it.text) },
+    parts = parts.map { NotePart(it.id, it.toSummary(null).status, it.error, it.durationMs, it.audioPath) },
 )

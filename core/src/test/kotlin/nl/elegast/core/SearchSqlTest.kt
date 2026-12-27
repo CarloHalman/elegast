@@ -14,7 +14,7 @@ class SearchSqlTest {
     private val db: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
 
     init {
-        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/5.json").readText()
+        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/6.json").readText()
         val pattern = Regex("\"tableName\":\\s*\"([^\"]+)\"|\"createSql\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"|\"(CREATE TRIGGER [^\"]*)\"")
         var table = ""
         for (match in pattern.findAll(schema)) {
@@ -114,5 +114,16 @@ class SearchSqlTest {
 
         exec("DELETE FROM segments WHERE note_id = 'a' AND idx = 0")
         assertEquals(emptyList<String>(), search("milk"))
+    }
+
+    @Test
+    fun aRecordingAddedToANoteIsNoNoteOfItsOwnAndItsWordsFindTheNote() {
+        note("main", text = "first thought")
+        exec("INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status, append_to) VALUES ('part', 5, 0, 0, 'quick', '', 'done', 'main')")
+        // The words of the part are saved on the note it was added to.
+        exec("INSERT INTO segments (note_id, idx, start_ms, end_ms, paragraph_break, text) VALUES ('main', 1, 0, 0, 1, 'later addition')")
+
+        assertEquals(listOf("main"), search(""))
+        assertEquals(listOf("main"), search("addition"))
     }
 }

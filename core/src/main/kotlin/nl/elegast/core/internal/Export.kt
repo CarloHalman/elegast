@@ -57,9 +57,13 @@ internal object Export {
         }
     }
 
-    /** The name of the audio file of a note in an export: the name of its markdown file with the extension of the audio file. */
-    fun audioName(markdownName: String, audio: File): String =
-        markdownName.removeSuffix(".md") + "." + audio.extension.lowercase().ifEmpty { "audio" }
+    /**
+     * The name of the audio file of a note in an export: the name of its markdown file with the extension of the audio
+     * file. A recording added to the note later, its [part] 2 and up, gets `_part2` and so on: no markdown name has an
+     * underscore in its last part, so it never meets the audio of another note.
+     */
+    fun audioName(markdownName: String, audio: File, part: Int = 1): String =
+        markdownName.removeSuffix(".md") + (if (part > 1) "_part$part" else "") + "." + audio.extension.lowercase().ifEmpty { "audio" }
 
     fun clock(ms: Long, withHours: Boolean): String {
         val total = ms / 1000
@@ -84,11 +88,14 @@ internal object Export {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
     }
 
-    /** The markdown of [note]. [audioFile] is the name of its audio file in the same export, null when there is none. */
-    fun markdown(note: Note, audioFile: String? = null): String {
+    /**
+     * The markdown of [note]. [audioFile] is the name of its audio file in the same export, null when there is none, and
+     * [addedAudio] the files of the recordings added to it later, in order, listed as `audio_added` when there are any.
+     */
+    fun markdown(note: Note, audioFile: String? = null, addedAudio: List<String> = emptyList()): String {
         val summary = note.summary
         val speakers = note.segments.mapNotNull { it.speaker }.distinct()
-        val withHours = summary.durationMs >= 3_600_000L
+        val withHours = note.totalDurationMs >= 3_600_000L
         val out = StringBuilder()
         out.append("---\n")
         out.append("id: ").append(yamlScalar(summary.id)).append('\n')
@@ -96,8 +103,9 @@ internal object Export {
         out.append("mode: ").append(yamlScalar(summary.mode.id)).append('\n')
         out.append("status: ").append(yamlScalar(summary.status.id)).append('\n')
         out.append("language: ").append(yamlScalar(summary.language)).append('\n')
-        out.append("duration_seconds: ").append(seconds(summary.durationMs)).append('\n')
+        out.append("duration_seconds: ").append(seconds(note.totalDurationMs)).append('\n')
         audioFile?.let { out.append("audio: ").append(yamlScalar(it)).append('\n') }
+        if (addedAudio.isNotEmpty()) yamlList(out, "audio_added", addedAudio)
         yamlList(out, "speakers", speakers)
         yamlList(out, "tags", summary.tags)
         out.append("---\n")
@@ -154,10 +162,17 @@ internal object Export {
 
     /**
      * One JSON file for machines: every exported note with its paragraphs as segments, the name of its markdown file and
-     * the name of its audio file. A name is null when that file is not in the export.
+     * the name of its audio file. A name is null when that file is not in the export. A note with recordings added later
+     * also has `audio_added`, their files in order.
      */
-    fun json(notes: List<Note>, fileNames: List<String?>, exportedAtMillis: Long, audioNames: List<String?> = notes.map { null }): String {
-        require(notes.size == fileNames.size && notes.size == audioNames.size)
+    fun json(
+        notes: List<Note>,
+        fileNames: List<String?>,
+        exportedAtMillis: Long,
+        audioNames: List<String?> = notes.map { null },
+        addedAudioNames: List<List<String>> = notes.map { emptyList() },
+    ): String {
+        require(notes.size == fileNames.size && notes.size == audioNames.size && notes.size == addedAudioNames.size)
         val out = StringBuilder()
         out.append("{\n  \"format\": \"elegast-export\",\n  \"version\": 2,\n")
         out.append("  \"exported\": ").append(jsonString(isoWithOffset(exportedAtMillis, 0))).append(",\n")
@@ -168,12 +183,13 @@ internal object Export {
             out.append("    {\"id\":").append(jsonString(s.id))
             out.append(",\"file\":").append(jsonNullable(fileNames[i]))
             out.append(",\"audio\":").append(jsonNullable(audioNames[i]))
+            if (addedAudioNames[i].isNotEmpty()) out.append(",\"audio_added\":[").append(addedAudioNames[i].joinToString(",") { jsonString(it) }).append(']')
             out.append(",\"created\":").append(jsonString(isoWithOffset(s.createdAtMillis, s.utcOffsetSeconds)))
             out.append(",\"mode\":").append(jsonString(s.mode.id))
             out.append(",\"status\":").append(jsonString(s.status.id))
             out.append(",\"error\":").append(jsonNullable(s.error))
             out.append(",\"language\":").append(jsonNullable(s.language))
-            out.append(",\"duration_seconds\":").append(seconds(s.durationMs))
+            out.append(",\"duration_seconds\":").append(seconds(note.totalDurationMs))
             out.append(",\"title\":").append(jsonString(s.title))
             out.append(",\"speakers\":[").append(note.segments.mapNotNull { it.speaker }.distinct().joinToString(",") { jsonString(it) }).append(']')
             out.append(",\"tags\":[").append(s.tags.joinToString(",") { jsonString(it) }).append(']')

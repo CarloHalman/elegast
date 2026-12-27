@@ -39,6 +39,13 @@ internal data class NoteEntity(
     @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
     /** True once the text was rewritten by hand. A transcription that finishes later keeps that text. */
     @ColumnInfo(name = "text_edited", defaultValue = "0") val textEdited: Boolean = false,
+    /**
+     * The note this row is a later recording of, or null for a note of its own. Such a part is no note in the list: its
+     * text goes to the end of that note once read, and its audio stays its own file. See [NoteDao.appendTranscript].
+     * It has no index on purpose: a new index makes the automatic migration rebuild the notes table, and dropping the old
+     * table takes the text and tags with it through their foreign keys. Notes are few, so a scan is cheap.
+     */
+    @ColumnInfo(name = "append_to", defaultValue = "NULL") val appendTo: String? = null,
 )
 
 @Entity(
@@ -57,7 +64,11 @@ internal data class SegmentEntity(
     val text: String,
 )
 
-/** A note's kept audio file, whether the note has text and whether it was rewritten by hand, for the audio limits. Listed in recording order. */
+/**
+ * A kept audio file, whether its note has text and whether it was rewritten by hand, for the audio limits. Listed in
+ * recording order. An added part ([NoteEntity.appendTo]) counts as its [owner] note: the time, text and hand edit are
+ * the owner's, and the status is the owner's once the part itself is done.
+ */
 internal data class KeptAudio(
     val id: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
@@ -65,6 +76,7 @@ internal data class KeptAudio(
     val status: String,
     @ColumnInfo(name = "has_text") val hasText: Boolean,
     @ColumnInfo(name = "text_edited") val textEdited: Boolean,
+    val owner: String = id,
 )
 
 @Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
@@ -172,9 +184,11 @@ internal interface NoteDao {
     suspend fun setAudioPath(id: String, audioPath: String?): Int
 
     @Query(
-        "SELECT id, created_at, audio_path, status, text_edited, " +
-            "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = notes.id AND segments.text <> '') AS has_text " +
-            "FROM notes WHERE audio_path IS NOT NULL ORDER BY rowid",
+        "SELECT n.id AS id, COALESCE(o.id, n.id) AS owner, COALESCE(o.created_at, n.created_at) AS created_at, n.audio_path AS audio_path, " +
+            "CASE WHEN n.status = 'done' THEN COALESCE(o.status, n.status) ELSE n.status END AS status, " +
+            "COALESCE(o.text_edited, n.text_edited) AS text_edited, " +
+            "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = COALESCE(o.id, n.id) AND segments.text <> '') AS has_text " +
+            "FROM notes n LEFT JOIN notes o ON o.id = n.append_to WHERE n.audio_path IS NOT NULL ORDER BY n.rowid",
     )
     suspend fun keptAudio(): List<KeptAudio>
 
@@ -220,6 +234,58 @@ internal interface NoteDao {
     suspend fun deleteNotes(ids: List<String>) {
         deleteSegmentsOf(ids)
         deleteNotesOnly(ids)
+    }
+
+    // Recordings added to a note.
+
+    @Query("SELECT * FROM notes WHERE append_to = :id ORDER BY created_at, rowid")
+    fun observeParts(id: String): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE append_to = :id ORDER BY created_at, rowid")
+    suspend fun getParts(id: String): List<NoteEntity>
+
+    @Query("SELECT id FROM notes WHERE append_to IN (:ids)")
+    suspend fun partIds(ids: List<String>): List<String>
+
+    /** Every note of its own, without the added parts, newest first. */
+    @Query("SELECT * FROM notes WHERE append_to IS NULL ORDER BY created_at DESC")
+    suspend fun getMainNotes(): List<NoteEntity>
+
+    @Query("UPDATE notes SET append_to = :appendTo WHERE id = :id")
+    suspend fun setAppendTo(id: String, appendTo: String?): Int
+
+    @Query("UPDATE notes SET language = :language WHERE id = :id AND language IS NULL")
+    suspend fun setLanguageIfUnknown(id: String, language: String)
+
+    @Query("UPDATE notes SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: String, title: String)
+
+    /**
+     * Adds the text of part [partId] to the end of its note [NoteEntity.appendTo], one transaction. The paragraphs come
+     * after the last one the note has, a hand edit included, and their times count on from the end of the note and its
+     * earlier parts, so they match the audio played in order. Earlier text, its title and a hand edit stay as they are:
+     * only a note without text gets its title from the new words. The part is marked done without text of its own. A part
+     * whose note was deleted meanwhile becomes a note of its own with this text, so no words are lost. False when the
+     * part itself is gone.
+     */
+    @Transaction
+    suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>): Boolean {
+        val part = getNote(partId) ?: return false
+        val parent = part.appendTo?.let { getNote(it) }
+        if (parent == null) {
+            setAppendTo(partId, null)
+            return saveTranscript(partId, language, noteTitle(segments.map { it.text }), segments.map { it.copy(noteId = partId) })
+        }
+        if (markDone(partId, null, "") == 0) return false
+        val earlier = getSegments(parent.id)
+        val first = (earlier.maxOfOrNull { it.index } ?: -1) + 1
+        val offset = parent.durationMs + getParts(parent.id).takeWhile { it.id != partId }.sumOf { it.durationMs }
+        insertSegments(
+            segments.mapIndexed { i, s -> s.copy(id = 0, noteId = parent.id, index = first + i, startMs = s.startMs + offset, endMs = s.endMs + offset, speaker = null) },
+        )
+        if (language != null) setLanguageIfUnknown(parent.id, language)
+        if (!parent.textEdited && earlier.none { it.text.isNotBlank() } && segments.isNotEmpty()) setTitle(parent.id, noteTitle(segments.map { it.text }))
+        return true
     }
 
     @Query("SELECT * FROM notes WHERE pcm_path IS NOT NULL AND audio_path IS NULL AND status != 'recording'")
@@ -323,12 +389,13 @@ internal class DropTagLinks : AutoMigrationSpec
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
         TagEntity::class, TagAliasEntity::class, NoteTagEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {
