@@ -3,7 +3,10 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import java.text.Normalizer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -251,7 +254,13 @@ class FakeElegast : Elegast {
         _settings.value = _settings.value.copy(liveWords = on)
     }
 
-    override fun tags(): Flow<List<Tag>> = _tags.map { list -> list.sortedBy { it.label.lowercase() } }
+    /** While set, [tags] gives nothing until it is completed, so a test sees the first frame of a screen before its tags load. */
+    var tagsGate: CompletableDeferred<Unit>? = null
+
+    override fun tags(): Flow<List<Tag>> = flow {
+        tagsGate?.await()
+        emitAll(_tags.map { list -> list.sortedBy { it.label.lowercase() } })
+    }
 
     override fun finishTagging(noteId: String, typed: String, pickedTagIds: List<String>) {
         finishTaggingCalls += Triple(noteId, typed, pickedTagIds)

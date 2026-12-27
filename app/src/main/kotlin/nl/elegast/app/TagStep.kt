@@ -64,6 +64,7 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
+import nl.elegast.core.Tag
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
@@ -197,7 +198,8 @@ fun TagStepScreen(
 ) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    // Null until the tags are loaded, so the step does not say that there are none in its first frame.
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
     val step = rememberTagStep(elegast, noteId)
     val session = step.session
     val speaking = step.speaking
@@ -252,12 +254,13 @@ fun TagStepScreen(
                 .border(BorderStroke(1.dp, p.border), m.boxShape)
                 .background(p.bg.copy(alpha = 0.82f)),
         ) {
-            if (tags.isEmpty()) {
+            val loaded = tags
+            if (loaded != null && loaded.isEmpty()) {
                 Text(stringResource(R.string.tagstep_empty), Modifier.padding(14.dp), color = p.muted)
-            } else {
+            } else if (loaded != null) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tags.forEach { tag ->
+                        loaded.forEach { tag ->
                             ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
                         }
                     }

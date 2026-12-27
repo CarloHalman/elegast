@@ -10,6 +10,7 @@ import nl.elegast.app.RecordScreen
 import nl.elegast.app.TagCardScreen
 import nl.elegast.core.NoteMode
 import nl.elegast.core.NoteStatus
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -60,5 +61,25 @@ class TagLayoutShiftTest {
         rule.onNodeWithText("Closes in 5 s").assertDoesNotExist()
         assertSameBounds("OK button", ok, rule.onNodeWithText("OK").getBoundsInRoot())
         assertSameBounds("tag chip", work, rule.onNodeWithText("work").getBoundsInRoot())
+    }
+
+    @Test fun theCardOpensAtItsFinalSizeAndDoesNotClaimThereAreNoTags() {
+        val gate = CompletableDeferred<Unit>()
+        fake.tagsGate = gate
+        showCard()
+        rule.onNodeWithText("No tags yet. A word you type here becomes a tag.").assertDoesNotExist()
+        val ok = rule.onNodeWithText("OK").getBoundsInRoot()
+        val title = rule.onNodeWithText("Add tags").getBoundsInRoot()
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithText("home").assertExists()
+        assertSameBounds("OK button", ok, rule.onNodeWithText("OK").getBoundsInRoot())
+        assertSameBounds("title", title, rule.onNodeWithText("Add tags").getBoundsInRoot())
+    }
+
+    @Test fun theStepDoesNotClaimThereAreNoTagsBeforeTheyLoad() {
+        fake.tagsGate = CompletableDeferred()
+        showStep()
+        rule.onNodeWithText("No tags yet. A word you type here becomes a tag.").assertDoesNotExist()
     }
 }

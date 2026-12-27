@@ -37,6 +37,7 @@ import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
+import nl.elegast.core.Tag
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -48,7 +49,8 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun TagCardScreen(elegast: Elegast, noteId: String) {
     val p = LocalPalette.current
-    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle(emptyList())
+    // Null until the tags are loaded: the card then holds the room of one row of tags and does not say that there are none.
+    val tags by remember { elegast.tags() }.collectAsStateWithLifecycle<List<Tag>?>(null)
     val note by remember(noteId) { elegast.note(noteId) }.collectAsStateWithLifecycle(null)
     val step = rememberTagStep(elegast, noteId)
     val session = step.session
@@ -95,13 +97,16 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                 MicButton(step.speaking, step::toggleSpeaking)
             }
             step.message?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
-            if (tags.isEmpty()) {
-                Text(stringResource(R.string.tagstep_empty), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            val loaded = tags
+            if (loaded.isNullOrEmpty()) {
+                Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
+                    if (loaded != null) Text(stringResource(R.string.tagstep_empty), color = p.muted, style = MaterialTheme.typography.bodySmall)
+                }
             } else {
                 // A long list scrolls inside the card, so the card never grows past the screen.
-                Box(Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.heightIn(min = 36.dp, max = 168.dp).verticalScroll(rememberScrollState())) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tags.forEach { tag ->
+                        loaded.forEach { tag ->
                             ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
                         }
                     }
