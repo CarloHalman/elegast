@@ -80,6 +80,26 @@ internal data class KeptAudio(
     val owner: String = id,
 )
 
+/**
+ * A note of its own for the note limits, listed in recording order, with what its size is made of (see [NoteSize]). Its
+ * added parts count with it: their rows, and the end of the newest recording.
+ */
+internal data class StoredNoteRow(
+    val id: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val status: String,
+    /** When the newest recording of the note or of a part added to it ended. */
+    @ColumnInfo(name = "last_end") val lastEnd: Long,
+    /** Added parts that are not done: being recorded, waiting, being read or failed. */
+    @ColumnInfo(name = "open_parts") val openParts: Int,
+    /** The note row and the rows of its parts. */
+    @ColumnInfo(name = "row_count") val rowCount: Int,
+    /** The title, paragraph texts and speaker names in UTF-8 bytes. */
+    @ColumnInfo(name = "text_bytes") val textBytes: Long,
+    val paragraphs: Int,
+    val tags: Int,
+)
+
 @Fts4(contentEntity = SegmentEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "segments_fts")
 internal data class SegmentFts(val text: String)
@@ -120,6 +140,17 @@ internal data class NoteTagEntity(
 internal data class NoteLabel(val noteId: String, val label: String)
 
 internal data class TagCount(val tagId: String, val count: Int)
+
+/** The notes of their own with their parts and sizes, for the note limits. See [StoredNoteRow]. */
+internal const val STORED_NOTES =
+    "SELECT n.id AS id, n.created_at AS created_at, n.status AS status, " +
+        "MAX(n.created_at + n.duration_ms, COALESCE((SELECT MAX(p.created_at + p.duration_ms) FROM notes p WHERE p.append_to = n.id), 0)) AS last_end, " +
+        "(SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id AND p.status != 'done') AS open_parts, " +
+        "1 + (SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id) AS row_count, " +
+        "LENGTH(CAST(n.title AS BLOB)) + COALESCE((SELECT SUM(LENGTH(CAST(s.text AS BLOB)) + COALESCE(LENGTH(CAST(s.speaker AS BLOB)), 0)) FROM segments s WHERE s.note_id = n.id), 0) AS text_bytes, " +
+        "(SELECT COUNT(*) FROM segments s WHERE s.note_id = n.id) AS paragraphs, " +
+        "(SELECT COUNT(*) FROM note_tags t WHERE t.note_id = n.id) AS tags " +
+        "FROM notes n WHERE n.append_to IS NULL ORDER BY n.rowid"
 
 @Dao
 internal interface NoteDao {
@@ -221,6 +252,12 @@ internal interface NoteDao {
             "FROM notes n LEFT JOIN notes o ON o.id = n.append_to WHERE n.audio_path IS NOT NULL ORDER BY n.rowid",
     )
     suspend fun keptAudio(): List<KeptAudio>
+
+    @Query(STORED_NOTES)
+    suspend fun storedNotes(): List<StoredNoteRow>
+
+    @Query(STORED_NOTES)
+    fun observeStoredNotes(): Flow<List<StoredNoteRow>>
 
     @Query("SELECT DISTINCT language FROM notes WHERE language IS NOT NULL ORDER BY language")
     fun observeLanguages(): Flow<List<String>>

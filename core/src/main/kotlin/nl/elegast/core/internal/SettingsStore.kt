@@ -21,6 +21,8 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
             keepNoAudio = prefs.getBoolean(KEY_KEEP_NO_AUDIO, false),
             liveWords = prefs.getBoolean(KEY_LIVE_WORDS, true),
             speechLanguage = prefs.getString(KEY_SPEECH_LANGUAGE, null)?.takeIf { it.isNotBlank() },
+            maxNoteBytes = prefs.getLong(KEY_MAX_NOTE_BYTES, -1).takeIf { it >= 0 },
+            maxNoteAgeMonths = prefs.getInt(KEY_MAX_NOTE_MONTHS, -1).takeIf { it >= 1 },
         ),
     )
     val state: StateFlow<Settings> = mutableState
@@ -50,6 +52,14 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
         val months = maxAgeMonths?.coerceAtLeast(1)
         prefs.edit().putLong(KEY_MAX_BYTES, bytes ?: -1).putInt(KEY_MAX_MONTHS, months ?: -1).apply()
         mutableState.value = value.copy(maxAudioBytes = bytes, maxAudioAgeMonths = months)
+    }
+
+    /** Both are off unless set: a missing value means no limit, as deleting notes is only ever the user's choice. */
+    fun setNoteLimits(maxBytes: Long?, maxAgeMonths: Int?) {
+        val bytes = maxBytes?.coerceAtLeast(0)
+        val months = maxAgeMonths?.coerceAtLeast(1)
+        prefs.edit().putLong(KEY_MAX_NOTE_BYTES, bytes ?: -1).putInt(KEY_MAX_NOTE_MONTHS, months ?: -1).apply()
+        mutableState.value = value.copy(maxNoteBytes = bytes, maxNoteAgeMonths = months)
     }
 
     fun setKeepNoAudio(keepNoAudio: Boolean) {
@@ -83,5 +93,7 @@ internal class SettingsStore(private val prefs: SharedPreferences) {
         const val KEY_KEEP_NO_AUDIO = "keep_no_audio"
         const val KEY_LIVE_WORDS = "live_words"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
+        const val KEY_MAX_NOTE_BYTES = "max_note_bytes"
+        const val KEY_MAX_NOTE_MONTHS = "max_note_age_months"
     }
 }

@@ -154,6 +154,26 @@ interface Elegast {
     /** When true, the audio file of a note is deleted once the note is transcribed. The note then shows its audio is gone. */
     fun setKeepNoAudio(keepNoAudio: Boolean)
 
+    // Note limits
+
+    /**
+     * Sets the note limits. A note older than [maxAgeMonths] months is deleted, and while all notes together take more
+     * than [maxBytes] the oldest go first. A note goes as with [delete]: its audio, tags and added parts go with it. A
+     * null value means no limit, and both are off unless the user sets them. A note is never deleted while it is
+     * recorded, waits for or is in its reading, is in its tag step, has an added part that is not done, or ended less
+     * than a minute ago. [maxAgeMonths] is at least 1.
+     */
+    fun setNoteLimits(maxBytes: Long?, maxAgeMonths: Int?)
+
+    /**
+     * The size in bytes of all notes in the database, the size the note size limit counts: their text and data, not
+     * their audio. It follows every change.
+     */
+    fun noteBytes(): Flow<Long>
+
+    /** How many notes [setNoteLimits] with these limits would delete now. */
+    suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?): Int
+
     /** Turns the live words on or off. Off, the preview shows words only after a pause. */
     fun setLiveWords(on: Boolean)
 
@@ -303,6 +323,10 @@ data class Settings(
     val liveWords: Boolean = true,
     /** The language code the speech model is told to read, or null for the phone's language. */
     val speechLanguage: String? = null,
+    /** The most all notes together may take, see [Elegast.setNoteLimits]. Null, the default, means no limit. */
+    val maxNoteBytes: Long? = null,
+    /** How many months a note is kept, see [Elegast.setNoteLimits]. Null, the default, means no limit. */
+    val maxNoteAgeMonths: Int? = null,
 )
 
 /** One model the app can use. */

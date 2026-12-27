@@ -555,6 +555,50 @@ internal class NotePipeline(
     }
 
     /**
+     * The notes the note limits delete now, oldest first: notes older than [maxAgeMonths] months, then the oldest notes
+     * while all notes take more than [maxBytes] (see [NoteSize]). A null limit means no limit.
+     *
+     * Deleting a note destroys words, so only a note that is plainly finished may go: it is done, every part added to it
+     * is done, it is not in [keep] (the note in its tag step, the note being recorded), and its newest recording ended at
+     * least [FRESH_MS] ago. A note that is recorded, waits, is read or failed is never chosen. Its size still counts, so a
+     * size limit takes older notes in its place.
+     *
+     * The age holds up when the clock was set wrong, as for the audio limits: in recording order a note is never older
+     * than one recorded before it, and age counts up to the newest note at most.
+     */
+    suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?, keep: Set<String> = emptySet()): List<String> {
+        if (maxBytes == null && maxAgeMonths == null) return emptyList()
+        val rows = dao.storedNotes()
+        if (rows.isEmpty()) return emptyList()
+        val time = now()
+        var newest = Long.MIN_VALUE
+        val notes = rows.map { row ->
+            newest = maxOf(newest, row.createdAt)
+            val finished = row.status == NoteStatus.DONE.id && row.openParts == 0 && row.id !in keep && row.lastEnd <= time - FRESH_MS
+            StoredNote(row.id, newest, NoteSize.of(row), finished)
+        }
+        val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(time, newest), it, zone()) }
+        return Retention.selectNotes(notes, maxBytes, cutoff)
+    }
+
+    /**
+     * Deletes the notes over the note limits, see [notesOverLimits], each as a delete by hand does ([delete]), so their
+     * audio, parts and every file of theirs go and a kill halfway leaves nothing that comes back as a note. It deletes
+     * a batch at a time, so a long list stays within what one query may name, and a stopped worker stops between two
+     * batches. Gives the ids deleted. Call it with the recording lock held: [activeId] is the note being recorded.
+     */
+    suspend fun cleanupNotes(maxBytes: Long?, maxAgeMonths: Int?, activeId: String?, keep: Set<String>): List<String> {
+        val doomed = notesOverLimits(maxBytes, maxAgeMonths, keep + listOfNotNull(activeId))
+        val gone = ArrayList<String>()
+        for (batch in doomed.chunked(DELETE_BATCH)) {
+            currentCoroutineContext().ensureActive()
+            delete(batch, activeId)
+            gone += batch
+        }
+        return gone
+    }
+
+    /**
      * Deletes the notes with their text, tags and every file of theirs: the files the row names, and any other file of
      * the note, such as a WAV left by an older encode or a decoded copy. A file left behind would come back as a note
      * at the next start. The last shared file goes too, as it may hold their text. The note being recorded, [activeId],
@@ -676,6 +720,12 @@ internal class NotePipeline(
 
     private companion object {
         const val MAX_CUT_OFF_ATTEMPTS = 2
+
+        /** A note whose newest recording ended less than this long ago is never deleted by the note limits. */
+        const val FRESH_MS = 60_000L
+
+        /** How many notes the note limits delete in one go. */
+        const val DELETE_BATCH = 100
 
         /** What the encoded Opus file may differ from the raw recording in length: the encoder pads to whole frames. */
         const val DURATION_SLACK_MS = 1_000L

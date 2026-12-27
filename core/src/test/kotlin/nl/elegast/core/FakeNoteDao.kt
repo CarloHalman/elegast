@@ -8,6 +8,7 @@ import nl.elegast.core.internal.KeptAudio
 import nl.elegast.core.internal.NoteDao
 import nl.elegast.core.internal.NoteEntity
 import nl.elegast.core.internal.SegmentEntity
+import nl.elegast.core.internal.StoredNoteRow
 
 /** The note queries in memory, with the same meaning as the SQL in NoteDao. [copy] is the state a new process would find. */
 internal class FakeNoteDao : NoteDao {
@@ -106,6 +107,28 @@ internal class FakeNoteDao : NoteDao {
         val status = if (n.status == "done") o.status else n.status
         KeptAudio(n.id, o.createdAt, n.audioPath!!, status, segments.any { it.noteId == o.id && it.text.isNotEmpty() }, o.textEdited, o.id)
     }
+
+    /** The tags on each note, as the note_tags table would hold them. */
+    val tagCounts = HashMap<String, Int>()
+
+    /** In recording order, as the rows were inserted, with the same sums as the SQL. */
+    override suspend fun storedNotes(): List<StoredNoteRow> = notes.values.filter { it.appendTo == null }.map { n ->
+        val parts = notes.values.filter { it.appendTo == n.id }
+        val paragraphs = segments.filter { it.noteId == n.id }
+        StoredNoteRow(
+            id = n.id,
+            createdAt = n.createdAt,
+            status = n.status,
+            lastEnd = (parts + n).maxOf { it.createdAt + it.durationMs },
+            openParts = parts.count { it.status != "done" },
+            rowCount = 1 + parts.size,
+            textBytes = n.title.toByteArray().size + paragraphs.sumOf { it.text.toByteArray().size + (it.speaker?.toByteArray()?.size ?: 0) }.toLong(),
+            paragraphs = paragraphs.size,
+            tags = tagCounts[n.id] ?: 0,
+        )
+    }
+
+    override fun observeStoredNotes(): Flow<List<StoredNoteRow>> = throw UnsupportedOperationException()
 
     override fun observeParts(id: String): Flow<List<NoteEntity>> = throw UnsupportedOperationException()
 

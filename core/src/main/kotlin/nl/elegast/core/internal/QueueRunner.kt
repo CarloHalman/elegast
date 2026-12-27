@@ -19,8 +19,9 @@ import nl.elegast.core.NoteMode
 
 /**
  * Encodes and transcribes the waiting notes, after putting back in order what an earlier process left behind, and then
- * applies the audio limits. [queueLock] is second in the lock order: [recordLock] comes before it, and the speech
- * engine's model lock comes after it.
+ * applies the note and audio limits. [queueLock] is second in the lock order: [recordLock] comes before it, and the speech
+ * engine's model lock comes after it. The retention lock of the limits is taken with no other lock held and comes before
+ * [recordLock]: nothing that holds the recording lock or the queue lock waits for it.
  */
 internal class QueueRunner(
     private val context: Context,
@@ -34,6 +35,10 @@ internal class QueueRunner(
     private val diarizer: Diarizer,
     /** Called when a note waits and the model cannot read: it may make a model that is on the phone active. */
     private val pickModel: () -> Unit = {},
+    /** The note whose tag step is open, if any. The note limits leave it. */
+    private val tagPrompt: () -> String? = { null },
+    /** Called with the ids the note limits deleted, for what follows a delete by hand. */
+    private val afterNotesDeleted: suspend (List<String>) -> Unit = {},
 ) {
     private val queueLock = Mutex()
     private val retentionLock = Mutex()
@@ -120,7 +125,7 @@ internal class QueueRunner(
                     if (!live.running) speech.release()
                 }
             }
-            cleanupAudio()
+            cleanup()
         } catch (e: CancellationException) {
             throw e
         } catch (e: TranscriptionStopped) {
@@ -158,10 +163,29 @@ internal class QueueRunner(
         }
     }
 
-    /** Deletes the oldest audio files until the size and age limits hold, or all of them when no audio is kept. The notes keep their text and tags. */
-    suspend fun cleanupAudio() = retentionLock.withLock {
+    /**
+     * Applies the storage limits. The note limits come first and delete whole notes, see [NotePipeline.cleanupNotes].
+     * Then the audio limits delete the oldest audio files until they hold, or all of them when no audio is kept; those
+     * notes keep their text and tags.
+     */
+    suspend fun cleanup() = retentionLock.withLock {
         val limits = settings.value
+        cleanupNotes(limits.maxNoteBytes, limits.maxNoteAgeMonths)
         pipeline.cleanupAudio(limits.maxAudioBytes, limits.maxAudioAgeMonths, limits.keepNoAudio)
+    }
+
+    /**
+     * Deletes the notes over the note limits. It waits for the first recovery, as until then a row may still miss its
+     * parts or its state; the queue run after the recovery applies the limits. The recording lock is held, so no
+     * recording or added part starts meanwhile and the tag step that opens at a stop is seen.
+     */
+    private suspend fun cleanupNotes(maxBytes: Long?, maxAgeMonths: Int?) {
+        if (maxBytes == null && maxAgeMonths == null) return
+        // Read under the recording lock, which the recovery holds when it sets it.
+        val gone = recordLock.holding { activeId ->
+            if (recovered) pipeline.cleanupNotes(maxBytes, maxAgeMonths, activeId, setOfNotNull(tagPrompt())) else emptyList()
+        }
+        if (gone.isNotEmpty()) afterNotesDeleted(gone)
     }
 }
 

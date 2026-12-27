@@ -77,7 +77,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     )
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
-    private val queue: QueueRunner = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels), pickModel = { models.activatePresent() })
+    private val queue: QueueRunner = QueueRunner(
+        context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels),
+        pickModel = { models.activatePresent() }, tagPrompt = { tagStep.prompt.value }, afterNotesDeleted = ::afterDelete,
+    )
     private val recorder: Recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
 
     /** For the bench build, which measures the reading on the phone. */
@@ -203,18 +206,23 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun delete(ids: List<String>) {
         scope.launch {
             recordLock.holding { activeId -> pipeline.delete(ids, activeId) }
-            // The tags that failed to save for a deleted note can never be saved: the typed words go with the note.
-            tagStep.forgetDeleted(ids)
-            // Only tidies the search index: the notes are already gone when it fails.
-            withContext(Dispatchers.IO) {
-                try {
-                    db.optimizeSearch()
-                } catch (e: Exception) {
-                    Log.d(LOG_TAG, "The notes are gone already; a failed optimize only leaves the index a little larger.", e)
-                }
-            }
+            afterDelete(ids)
             // The space freed may let a queue that stopped on a full storage go on.
             queue.kick()
+        }
+    }
+
+    /** What follows every delete of notes, by hand or by the note limits. */
+    private suspend fun afterDelete(ids: List<String>) {
+        // The tags that failed to save for a deleted note can never be saved: the typed words go with the note.
+        tagStep.forgetDeleted(ids)
+        // Only tidies the search index: the notes are already gone when it fails.
+        withContext(Dispatchers.IO) {
+            try {
+                db.optimizeSearch()
+            } catch (e: Exception) {
+                Log.d(LOG_TAG, "The notes are gone already; a failed optimize only leaves the index a little larger.", e)
+            }
         }
     }
 
@@ -329,8 +337,20 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun setAudioLimits(maxBytes: Long?, maxAgeMonths: Int?) {
         store.setAudioLimits(maxBytes, maxAgeMonths)
-        scope.launch { queue.cleanupAudio() }
+        scope.launch { queue.cleanup() }
     }
+
+    // Note limits
+
+    override fun setNoteLimits(maxBytes: Long?, maxAgeMonths: Int?) {
+        store.setNoteLimits(maxBytes, maxAgeMonths)
+        scope.launch { queue.cleanup() }
+    }
+
+    override fun noteBytes(): Flow<Long> = dao.observeStoredNotes().map { notes -> notes.sumOf(NoteSize::of) }.flowOn(Dispatchers.Default)
+
+    override suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?): Int =
+        pipeline.notesOverLimits(maxBytes?.coerceAtLeast(0), maxAgeMonths?.coerceAtLeast(1), setOfNotNull(tagStep.prompt.value)).size
 
     override fun setLiveWords(on: Boolean) = store.setLiveWords(on)
 
@@ -349,7 +369,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun setKeepNoAudio(keepNoAudio: Boolean) {
         store.setKeepNoAudio(keepNoAudio)
-        scope.launch { queue.cleanupAudio() }
+        scope.launch { queue.cleanup() }
     }
 
     private fun modelInfos(states: Map<String, ModelState>, activeId: String): List<ModelInfo> = ModelRegistry.all.map {
