@@ -42,6 +42,15 @@ class ManifestTest {
         assertEquals(true, "androidx.profileinstaller.ProfileInstallerInitializer" in initializers)
     }
 
+    @Test fun theIconsAreTheHerbWithAThemedLayer() {
+        assertEquals(nl.elegast.app.R.mipmap.ic_launcher, app.applicationInfo.icon)
+        val icon = app.getDrawable(nl.elegast.app.R.mipmap.ic_launcher_round) as android.graphics.drawable.AdaptiveIconDrawable
+        // The themed icon of Android 13 and later needs the one colour layer.
+        assertEquals(true, icon.monochrome != null)
+        val tile = app.packageManager.getServiceInfo(android.content.ComponentName(app, nl.elegast.app.QuickNoteTileService::class.java), 0)
+        assertEquals(nl.elegast.app.R.drawable.ic_tile_herb, tile.icon)
+    }
+
     @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
         val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
         // Every activity counts, also one a library adds, such as the empty test activity of the Compose test library.

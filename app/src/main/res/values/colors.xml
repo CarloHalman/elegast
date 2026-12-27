@@ -1,11 +1,20 @@
 <resources>
-    <!-- The launcher icon: white sprig on blue, with an orange tip. The widgets use the same pair. -->
-    <color name="launcher_background">#FF2B5C8A</color>
-    <!-- Widgets: blue idle, orange while recording, with dark ink on the orange. -->
-    <color name="widget_blue">#FF2B5C8A</color>
-    <color name="widget_orange">#FFF2A650</color>
-    <color name="widget_ink">#FF111111</color>
-    <color name="widget_white">#FFFFFFFF</color>
+    <!-- Palette A, Ink and ember: the launcher icon, the tile glyph and the widgets. Dark versions in values-night. -->
+    <color name="icon_paper">#FFF3EFE8</color>
+    <color name="icon_ink">#FF16181C</color>
+    <!-- The faint sprigs behind the herb and the herbs of the widget texture. -->
+    <color name="icon_back">#FFCBC5BA</color>
+    <!-- The microphone and everything that says a note records. -->
+    <color name="icon_ember">#FFD9700F</color>
+    <!-- The steps of the fading outline of the 1 wide widget while a note records (widget_rec_pulse). -->
+    <color name="icon_ember_97">#F7D9700F</color>
+    <color name="icon_ember_88">#E0D9700F</color>
+    <color name="icon_ember_75">#BFD9700F</color>
+    <color name="icon_ember_60">#99D9700F</color>
+    <color name="icon_ember_45">#73D9700F</color>
+    <color name="icon_ember_32">#52D9700F</color>
+    <color name="icon_ember_23">#3BD9700F</color>
+    <color name="icon_ember_20">#33D9700F</color>
     <!-- The window behind the first frame: the palette background, dark in values-night. -->
     <color name="window_background">#FFFFFFFF</color>
 </resources>

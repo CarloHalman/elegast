@@ -57,6 +57,8 @@ class WidgetScreensTest {
 
     private fun View.text(id: Int): TextView = findViewById(id)
 
+    private fun View.imageRes(id: Int): Int = shadowOf(findViewById<android.widget.ImageView>(id).drawable).createdFromResId
+
     @Test fun theChooserListsNoteAndMeetingAndBothCanBePicked() {
         val picked = mutableListOf<NoteMode>()
         rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(), onPick = { picked += it }, onDismiss = {}) }
@@ -82,9 +84,9 @@ class WidgetScreensTest {
     @Test fun theWideWidgetStartsANoteAndTheArrowOpensTheChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Idle))
         assertEquals("Note", view.text(R.id.widget_title).text.toString())
-        assertEquals("Tap to start", view.text(R.id.widget_sub).text.toString())
-        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_sub).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_title).visibility)
         assertEquals(View.GONE, view.findViewById<View>(R.id.widget_timer).visibility)
+        assertEquals(R.drawable.ic_widget_herb, view.imageRes(R.id.widget_icon))
         assertTrue(view.findViewById<View>(R.id.widget_start).hasOnClickListeners())
         assertTrue(view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
     }
@@ -93,10 +95,8 @@ class WidgetScreensTest {
         val wide = render(NoteWidget.views(app, RecordingState.Idle, widthDp = 200))
         assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, wide.text(R.id.widget_title).autoSizeTextType)
         assertEquals(View.VISIBLE, wide.findViewById<View>(R.id.widget_title).visibility)
-        assertEquals(View.VISIBLE, wide.findViewById<View>(R.id.widget_sub).visibility)
         val narrow = render(NoteWidget.views(app, RecordingState.Idle, widthDp = 110))
         assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_title).visibility)
-        assertEquals(View.GONE, narrow.findViewById<View>(R.id.widget_sub).visibility)
         assertEquals("the icon still names what it does", "Note", narrow.findViewById<View>(R.id.widget_start).contentDescription.toString())
         val unknown = render(NoteWidget.views(app, RecordingState.Idle))
         assertEquals("without a known width the label stays", View.VISIBLE, unknown.findViewById<View>(R.id.widget_title).visibility)
@@ -110,9 +110,11 @@ class WidgetScreensTest {
 
     @Test fun aRunningNoteTurnsTheWideWidgetIntoAStopWithATimerAndNoChooser() {
         val view = render(NoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis() - 12_000, NoteMode.NOTE)))
-        assertEquals("Stop", view.text(R.id.widget_title).text.toString())
-        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_sub).visibility)
+        // The time takes the place of the label, and the microphone of the herb is a stop square.
+        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_title).visibility)
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_timer).visibility)
+        assertEquals(R.drawable.ic_widget_herb_rec, view.imageRes(R.id.widget_icon))
+        assertEquals("Stop", view.findViewById<View>(R.id.widget_start).contentDescription.toString())
         assertTrue(view.findViewById<View>(R.id.widget_start).hasOnClickListeners())
         assertTrue(!view.findViewById<View>(R.id.widget_more).hasOnClickListeners())
     }
@@ -160,10 +162,25 @@ class WidgetScreensTest {
         }
     }
 
-    @Test fun theHerbWatermarkHasNoSeeThroughSettingSoItIsOneShade() {
-        listOf(NoteWidget.views(app, RecordingState.Idle), NoteWidget.views(app, RecordingState.Recording("n", 0, NoteMode.NOTE)), QuickNoteWidget.views(app, RecordingState.Idle)).forEach {
-            assertEquals(1f, render(it).findViewById<View>(R.id.widget_watermark).alpha, 0f)
-        }
+    @Test fun theSmallWidgetHasNothingBehindTheHerbUntilANoteRecords() {
+        val idle = render(QuickNoteWidget.views(app, RecordingState.Idle))
+        assertNull(idle.findViewById<View>(R.id.widget_root).background)
+        assertEquals(View.GONE, idle.findViewById<View>(R.id.widget_pulse).visibility)
+        assertEquals(R.drawable.ic_widget_herb, idle.imageRes(R.id.widget_icon))
+        val running = render(QuickNoteWidget.views(app, RecordingState.Recording("n", System.currentTimeMillis(), NoteMode.NOTE)))
+        assertEquals(R.drawable.widget_rec_fill, shadowOf(running.findViewById<View>(R.id.widget_root).background).createdFromResId)
+        assertEquals(R.drawable.ic_widget_herb_rec, running.imageRes(R.id.widget_icon))
+        // The outline fades by the frames of its drawable, which the indeterminate bar starts: the widget needs no updates for it.
+        val pulse = running.findViewById<android.widget.ProgressBar>(R.id.widget_pulse)
+        assertEquals(View.VISIBLE, pulse.visibility)
+        val frames = pulse.indeterminateDrawable as android.graphics.drawable.AnimationDrawable
+        assertTrue(!frames.isOneShot)
+        assertEquals(2_000, (0 until frames.numberOfFrames).sumOf { frames.getDuration(it) })
+    }
+
+    @Test fun theTileShowsTheHerbAndAStopSquareWhileANoteRuns() {
+        assertEquals(R.drawable.ic_tile_herb, tileIcon(running = false))
+        assertEquals(R.drawable.ic_tile_herb_rec, tileIcon(running = true))
     }
 
     @Test fun theTileOpensTheAppOnTheRecordScreenWithARequestToStartANote() {

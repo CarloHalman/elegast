@@ -1,21 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The 1 wide widget: a round record button and a label on a blue seal. It turns orange and shows a stop square while recording. -->
+<!-- The 1 wide widget: the herb and a label, with nothing behind them. While a note records, the microphone is a stop square,
+     the label is the time, and a still filled tile with a fading ember outline shows behind them. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_blue"
-    android:padding="6dp">
+    android:layout_height="match_parent">
 
-    <ImageView
-        android:id="@+id/widget_watermark"
-        android:layout_width="96dp"
-        android:layout_height="96dp"
-        android:layout_gravity="end|top"
-        android:layout_marginTop="-24dp"
-        android:layout_marginEnd="-26dp"
-        android:contentDescription="@null"
-        android:src="@drawable/ic_widget_herb_blue" />
+    <!-- The only view a widget may animate: as an indeterminate bar it starts the frames of its drawable. Hidden while idle. -->
+    <ProgressBar
+        android:id="@+id/widget_pulse"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/widget_rec_pulse"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,30 +22,22 @@
         android:gravity="center"
         android:orientation="vertical">
 
-        <FrameLayout
-            android:id="@+id/widget_button"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="@drawable/widget_button_white">
-
-            <ImageView
-                android:id="@+id/widget_button_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_mic" />
-        </FrameLayout>
+        <ImageView
+            android:id="@+id/widget_icon"
+            android:layout_width="54dp"
+            android:layout_height="52.5dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_herb" />
 
         <TextView
             android:id="@+id/widget_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_note_label"
-            android:textColor="@color/widget_white"
+            android:textColor="@color/icon_ink"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -54,8 +45,9 @@
             android:id="@+id/widget_timer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/widget_white"
+            android:layout_marginTop="2dp"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/icon_ink"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />

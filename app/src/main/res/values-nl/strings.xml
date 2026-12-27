@@ -312,7 +312,6 @@
     <string name="widget_description">Tik om een notitie te starten, tik nogmaals om te stoppen.</string>
     <string name="widget_note_label">Notitie</string>
     <string name="widget_note_description">Tik om een notitie te starten, met de pijl start je een notitie of vergadering. Tik nogmaals om te stoppen.</string>
-    <string name="widget_note_sub">Tik om te starten</string>
     <string name="widget_stop">Stop</string>
     <string name="widget_starting">Starten</string>
     <string name="widget_more">Meer soorten notities</string>

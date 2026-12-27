@@ -4,13 +4,15 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /**
- * The 1 wide home screen widget: a round record button. One tap starts a note, the next tap stops it. A running note
- * shows an orange button with a stop square and its time, so the state does not rest on colour alone.
+ * The 1 wide home screen widget: the herb with a label. One tap starts a note, the next tap stops it. A running note shows a
+ * stop square in place of the microphone and its time, on a still tile with a fading ember outline, so the state does not rest
+ * on colour alone.
  */
 class QuickNoteWidget : RecordWidget() {
     override fun views(context: Context, state: RecordingState, manager: AppWidgetManager, id: Int): RemoteViews = views(context, state)
@@ -19,8 +21,10 @@ class QuickNoteWidget : RecordWidget() {
         internal fun views(context: Context, state: RecordingState): RemoteViews {
             val recording = state != RecordingState.Idle
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
-            views.setInt(R.id.widget_button, "setBackgroundResource", if (recording) R.drawable.widget_button_orange else R.drawable.widget_button_white)
-            views.setImageViewResource(R.id.widget_button_icon, if (recording) R.drawable.ic_widget_stop_ink else R.drawable.ic_widget_mic)
+            views.setImageViewResource(R.id.widget_icon, if (recording) R.drawable.ic_widget_herb_rec else R.drawable.ic_widget_herb)
+            // A background of 0 clears it: idle the herb stands on the wallpaper with nothing behind it.
+            views.setInt(R.id.widget_root, "setBackgroundResource", if (recording) R.drawable.widget_rec_fill else 0)
+            views.setViewVisibility(R.id.widget_pulse, if (recording) View.VISIBLE else View.GONE)
             views.showTimer(state, R.id.widget_label, R.id.widget_timer, context.getString(R.string.widget_note_label), context.getString(R.string.widget_starting))
             views.setOnClickPendingIntent(R.id.widget_root, tapIntent(context, REQUEST_CODE, NoteMode.NOTE, recording))
             return views

@@ -320,7 +320,6 @@
     <string name="widget_description">Toca para empezar una nota, toca otra vez para parar.</string>
     <string name="widget_note_label">Nota</string>
     <string name="widget_note_description">Toca para empezar una nota; la flecha inicia una nota o una reunión. Toca otra vez para parar.</string>
-    <string name="widget_note_sub">Toca para empezar</string>
     <string name="widget_stop">Detener</string>
     <string name="widget_starting">Iniciando</string>
     <string name="widget_more">Más tipos de nota</string>

@@ -12,7 +12,7 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.RecordingState
 
 /**
- * The quick settings tile: a toggle for a note. It shows the sprig and its label, with the hint "Tap to record" or
+ * The quick settings tile: a toggle for a note. It shows the herb and its label, with the hint "Tap to record" or
  * "Recording, tap to stop"; the tile colours come from the system.
  *
  * A tap that starts a note opens the app on the record screen with a record request, and the note starts there at once: a
@@ -114,13 +114,16 @@ internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 internal fun tileTap(state: RecordingState): TileTap =
     if (state is RecordingState.Recording) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
 
+/** The tile glyph: the herb, with a stop square in place of the microphone while a note runs. */
+internal fun tileIcon(running: Boolean): Int = if (running) R.drawable.ic_tile_herb_rec else R.drawable.ic_tile_herb
+
 internal fun refreshTile(context: Context, tile: Tile?, state: RecordingState) {
     tile ?: return
     val running = state != RecordingState.Idle
     tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     tile.label = context.getString(R.string.tile_label)
     tile.subtitle = context.getString(if (running) R.string.tile_recording else R.string.tile_idle)
-    // A stop square for a running note, so the state does not rest on the tile colour alone.
-    tile.icon = Icon.createWithResource(context, if (running) R.drawable.ic_widget_stop_white else R.drawable.ic_tile_sprig)
+    // The herb holds a stop square for a running note, so the state does not rest on the tile colour alone.
+    tile.icon = Icon.createWithResource(context, tileIcon(running))
     tile.updateTile()
 }

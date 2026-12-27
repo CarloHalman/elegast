@@ -1,4 +1,17 @@
 <resources>
+    <!-- Palette A, Ink and ember, dark. -->
+    <color name="icon_paper">#FF16181C</color>
+    <color name="icon_ink">#FFF3EFE8</color>
+    <color name="icon_back">#FF41454D</color>
+    <color name="icon_ember">#FFF29A3A</color>
+    <color name="icon_ember_97">#F7F29A3A</color>
+    <color name="icon_ember_88">#E0F29A3A</color>
+    <color name="icon_ember_75">#BFF29A3A</color>
+    <color name="icon_ember_60">#99F29A3A</color>
+    <color name="icon_ember_45">#73F29A3A</color>
+    <color name="icon_ember_32">#52F29A3A</color>
+    <color name="icon_ember_23">#3BF29A3A</color>
+    <color name="icon_ember_20">#33F29A3A</color>
     <!-- The window behind the first frame: the dark palette background. -->
     <color name="window_background">#FF12151A</color>
 </resources>

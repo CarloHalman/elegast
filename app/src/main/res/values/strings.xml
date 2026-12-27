@@ -312,7 +312,6 @@
     <string name="widget_description">Tap to start a note, tap again to stop.</string>
     <string name="widget_note_label">Note</string>
     <string name="widget_note_description">Tap to start a note, the arrow starts a note or a meeting. Tap again to stop.</string>
-    <string name="widget_note_sub">Tap to start</string>
     <string name="widget_stop">Stop</string>
     <string name="widget_starting">Starting</string>
     <string name="widget_more">More note types</string>

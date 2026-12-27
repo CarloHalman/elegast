@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2 wide widget: a leaf pill (rounding 42 top left and bottom right, 22 on the other two) with faint still herbs as texture, stretched to the widget. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="176dp"
+    android:height="84dp"
+    android:viewportWidth="176"
+    android:viewportHeight="84">
+    <path android:pathData="M42,0 L154,0 C166.15,0 176,9.85 176,22 L176,42 C176,65.2 157.2,84 134,84 L22,84 C9.85,84 0,74.15 0,62 L0,42 C0,18.8 18.8,0 42,0 Z" android:fillColor="@color/icon_paper" />
+    <group>
+        <clip-path android:pathData="M42,0 L154,0 C166.15,0 176,9.85 176,22 L176,42 C176,65.2 157.2,84 134,84 L22,84 C9.85,84 0,74.15 0,62 L0,42 C0,18.8 18.8,0 42,0 Z" />
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-18" android:scaleX="0.34" android:scaleY="0.34" android:translateX="18.8" android:translateY="-31.25">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.3" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.3" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.3" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="28" android:scaleX="0.31" android:scaleY="0.31" android:translateX="-17.2" android:translateY="30.75">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.29" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.29" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.29" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="8" android:scaleX="0.23" android:scaleY="0.23" android:translateX="34.8" android:translateY="-1.25">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.2" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.2" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.2" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-40" android:scaleX="0.29" android:scaleY="0.29" android:translateX="108.8" android:translateY="34.75">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.5" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.5" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.5" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="22" android:scaleX="0.2" android:scaleY="0.2" android:translateX="-35.2" android:translateY="-39.25">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.24" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.24" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.24" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="16" android:scaleX="1.49" android:scaleY="1.49" android:translateX="100.8" android:translateY="2.75">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.7" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.7" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.7" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="-30" android:scaleX="0.71" android:scaleY="0.71" android:translateX="50.8" android:translateY="26.75">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.6" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.6" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.6" />
+        </group>
+        <group android:pivotX="55.21" android:pivotY="47.25" android:rotation="38" android:scaleX="0.54" android:scaleY="0.54" android:translateX="70.8" android:translateY="-39.25">
+            <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="@color/icon_back" android:strokeWidth="3" android:strokeAlpha="0.5" />
+            <path android:pathData="@string/herb_d_body" android:fillColor="@color/icon_back" android:fillAlpha="0.5" />
+            <path android:pathData="@string/herb_d_mic" android:fillColor="@color/icon_back" android:fillAlpha="0.5" />
+        </group>
+    </group>
+</vector>
