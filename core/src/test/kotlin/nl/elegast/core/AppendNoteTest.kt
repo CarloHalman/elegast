@@ -1,6 +1,7 @@
 package nl.elegast.core
 
 import java.io.File
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nl.elegast.core.internal.Export
 import nl.elegast.core.internal.NoteEntity
@@ -304,6 +305,30 @@ class AppendNoteTest {
         assertNull(f.dao.note("p1").audioPath)
         assertTrue(f.dao.note("p1").audioRemoved)
         assertEquals(listOf("fresh.ogg"), f.recordings.list()!!.filter { it.endsWith(".ogg") })
+    }
+
+    @Test
+    fun aStoppedCleanupNeverLeavesHalfTheAudioOfANote() = runBlocking {
+        doneNote("Old thought")
+        f.dao.notes["n1"] = f.dao.note("n1").copy(createdAt = PipelineFixture.NOW - 400 * PipelineFixture.DAY)
+        recordPart("p1")
+        readPart("p1")
+        f.row("old", NoteStatus.DONE, audio = f.opus("old"), createdAt = PipelineFixture.NOW - 300 * PipelineFixture.DAY)
+        f.addText("old")
+        f.row("fresh", NoteStatus.DONE, audio = f.opus("fresh"), createdAt = PipelineFixture.NOW)
+        f.addText("fresh")
+        var job: kotlinx.coroutines.Job? = null
+        // The worker is stopped right after the first file went.
+        f.dao.afterAudioRemoved = { job?.cancel() }
+
+        job = launch { f.pipeline.cleanupAudio(maxBytes = null, maxAgeMonths = 6, keepNoAudio = false) }
+        job.join()
+
+        assertNull(f.dao.note("n1").audioPath)
+        assertNull(f.dao.note("p1").audioPath)
+        assertFalse(f.file("p1.ogg").exists())
+        // The stop holds before the next note.
+        assertTrue(File(f.dao.note("old").audioPath!!).isFile)
     }
 
     @Test

@@ -129,8 +129,12 @@ internal class FakeNoteDao : NoteDao {
         }
     }
 
+    /** Runs right after a row loses its audio, to stand for a stop of the worker. */
+    var afterAudioRemoved: () -> Unit = {}
+
     override suspend fun markAudioRemoved(id: String) {
         update(id) { it.copy(audioPath = null, audioRemoved = true) }
+        afterAudioRemoved()
     }
 
     override suspend fun clearPcmPath(id: String) {

@@ -502,10 +502,10 @@ internal class NotePipeline(
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(now(), newest), it, zone()) }
         for (owner in Retention.select(files, maxBytes, cutoff, keepNoAudio)) {
-            for (row in byOwner.getValue(owner)) {
-                // A stopped worker stops between two files, never between a file and its row.
-                currentCoroutineContext().ensureActive()
-                withContext(NonCancellable) {
+            // A stopped worker stops between two notes, never inside a note and its parts or between a file and its row.
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                for (row in byOwner.getValue(owner)) {
                     withContext(Dispatchers.IO) { File(row.audioPath).delete() }
                     dao.markAudioRemoved(row.id)
                 }
