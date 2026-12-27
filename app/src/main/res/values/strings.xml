@@ -316,6 +316,7 @@
     <string name="widget_starting">Starting</string>
     <string name="widget_more">More note types</string>
     <string name="tile_label">New note</string>
+    <string name="tile_label_recording">Recording note</string>
     <string name="tile_idle">Tap to record</string>
     <string name="tile_recording">Tap to stop</string>
     <!-- Recording more into an open note -->

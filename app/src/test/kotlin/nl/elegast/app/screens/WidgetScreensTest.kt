@@ -237,11 +237,13 @@ class WidgetScreensTest {
         for (state in listOf(recording, RecordingState.Starting)) {
             val look = tileLook(state)
             assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, look.tileState)
+            assertEquals("Recording note", app.getString(look.label))
             assertEquals("Tap to stop", app.getString(look.hint))
             assertEquals(R.drawable.ic_tile_herb_rec, look.icon)
         }
         val idle = tileLook(RecordingState.Idle)
         assertEquals(android.service.quicksettings.Tile.STATE_INACTIVE, idle.tileState)
+        assertEquals("New note", app.getString(idle.label))
         assertEquals("Tap to record", app.getString(idle.hint))
         assertEquals(R.drawable.ic_tile_herb, idle.icon)
     }

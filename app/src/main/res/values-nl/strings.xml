@@ -316,6 +316,7 @@
     <string name="widget_starting">Starten</string>
     <string name="widget_more">Meer soorten notities</string>
     <string name="tile_label">Nieuwe notitie</string>
+    <string name="tile_label_recording">Opname loopt</string>
     <string name="tile_idle">Tik om op te nemen</string>
     <string name="tile_recording">Tik om te stoppen</string>
     <!-- Meer inspreken in een open notitie -->

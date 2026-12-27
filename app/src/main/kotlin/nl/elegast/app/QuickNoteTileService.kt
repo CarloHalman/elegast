@@ -140,13 +140,14 @@ internal enum class TileTap { OPEN_SCREEN, STOP_HERE }
 internal fun tileTap(state: RecordingState): TileTap =
     if (state is RecordingState.Recording) TileTap.STOP_HERE else TileTap.OPEN_SCREEN
 
-/** What the tile shows for a recording [state]: its colour state, its hint and its glyph. */
-internal data class TileLook(val tileState: Int, val hint: Int, val icon: Int)
+/** What the tile shows for a recording [state]: its colour state, its label, its hint and its glyph. */
+internal data class TileLook(val tileState: Int, val label: Int, val hint: Int, val icon: Int)
 
 internal fun tileLook(state: RecordingState): TileLook {
     val running = state != RecordingState.Idle
     return TileLook(
         tileState = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+        label = if (running) R.string.tile_label_recording else R.string.tile_label,
         hint = if (running) R.string.tile_recording else R.string.tile_idle,
         // The herb holds a stop square for a running note, so the state does not rest on the tile colour alone.
         icon = tileIcon(running),
@@ -160,7 +161,7 @@ internal fun refreshTile(context: Context, tile: Tile?, state: RecordingState) {
     tile ?: return
     val look = tileLook(state)
     tile.state = look.tileState
-    tile.label = context.getString(R.string.tile_label)
+    tile.label = context.getString(look.label)
     tile.subtitle = context.getString(look.hint)
     tile.icon = Icon.createWithResource(context, look.icon)
     tile.updateTile()
