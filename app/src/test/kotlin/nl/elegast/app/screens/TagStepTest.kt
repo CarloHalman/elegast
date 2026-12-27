@@ -321,4 +321,29 @@ class TagStepTest {
         rule.waitForIdle()
         assertEquals(text, fake.finishTaggingCalls.single().second)
     }
+
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work, home", listOf("a"), "database or disk is full")
+
+    @Test fun aTagSaveThatFailedShowsItsReasonAndCanBeRetriedOrDismissed() {
+        fake.setTagSaveFailure(failure)
+        rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
+        rule.onNodeWithText("What you entered: work, home").assertIsDisplayed()
+        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Retry").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.retryTagSaveCalls)
+        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.dismissTagSaveFailureCalls)
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    }
+
+    @Test fun withoutAFailureTheRecordScreenShowsNoFailureCard() {
+        rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    }
 }

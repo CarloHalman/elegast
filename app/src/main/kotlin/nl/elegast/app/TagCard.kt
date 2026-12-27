@@ -38,6 +38,8 @@ import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
 import nl.elegast.core.Tag
+import nl.elegast.core.TagSaveFailure
+import nl.elegast.app.ui.LocalMetrics
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -116,5 +118,52 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             }
             ElegastButton(stringResource(R.string.action_ok), { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
         }
+    }
+}
+
+/**
+ * What the user sees when the tags of a note could not be saved, such as on a full storage: the core closed the tag step
+ * and keeps the entry, so this shows what was entered and why it failed, with Retry and Dismiss. It is empty while there is
+ * no failure, and [hide] can leave out one the screen should not show.
+ */
+@Composable
+fun TagSaveFailureNotice(elegast: Elegast, modifier: Modifier = Modifier, hide: (TagSaveFailure) -> Boolean = { false }) {
+    val failure by elegast.tagSaveFailure.collectAsStateWithLifecycle()
+    failure?.takeUnless(hide)?.let { TagSaveFailureCard(it, elegast::retryTagSave, elegast::dismissTagSaveFailure, modifier) }
+}
+
+@Composable
+internal fun TagSaveFailureCard(failure: TagSaveFailure, onRetry: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(p.bg, m.boxShape)
+            .border(BorderStroke(1.dp, p.border), m.boxShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.tagfail_title), fontWeight = FontWeight.SemiBold)
+        if (failure.typed.isNotBlank()) Text(stringResource(R.string.tagfail_entry, failure.typed.trim()), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tagfail_reason, failure.reason), color = p.mark2, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tagfail_note), color = p.muted, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ElegastButton(stringResource(R.string.tagfail_retry), onRetry, Modifier.weight(1f))
+            ElegastButton(stringResource(R.string.tagfail_dismiss), onDismiss, Modifier.weight(1f), ghost = true)
+        }
+    }
+}
+
+/** The failure card in the middle of the dimmed screen of the widget activity, in the place of the tag card. */
+@Composable
+fun TagSaveFailureScreen(elegast: Elegast, hide: (TagSaveFailure) -> Boolean = { false }) {
+    val failure by elegast.tagSaveFailure.collectAsStateWithLifecycle()
+    val shown = failure?.takeUnless(hide) ?: return
+    Box(
+        Modifier.fillMaxSize().background(LocalPalette.current.scrim).statusBarsPadding().navigationBarsPadding().padding(horizontal = 26.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        TagSaveFailureCard(shown, elegast::retryTagSave, elegast::dismissTagSaveFailure, Modifier.widthIn(max = 420.dp).shadow(16.dp, LocalMetrics.current.boxShape))
     }
 }

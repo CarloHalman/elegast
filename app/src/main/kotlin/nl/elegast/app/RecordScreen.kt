@@ -171,6 +171,7 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                     LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
                     IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
                 }
+                TagSaveFailureNotice(elegast, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 LiveTranscript(elegast, recording, Modifier.weight(1f))
                 Meter(elegast, recording)
                 RecordSplitButton(recording, mode, { val _ = modes.toggle(it) }, { val _ = modes.pick(it) }, lifted = false)

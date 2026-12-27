@@ -67,23 +67,31 @@ class QuickNoteActivity : ComponentActivity() {
         }
     }
 
-    /** Shows the tag step as a card, and closes when the note is saved or there is nothing to tag. */
+    /**
+     * Shows the tag step as a card, and closes when the note is saved or there is nothing to tag. A tag save that fails
+     * keeps the screen open with the failure card (Retry or Dismiss), as the step has closed by then: only a failure
+     * that came after this screen opened counts, an older one waits on the main screen.
+     */
     private fun hostTagStep() {
+        val failureAtStart = elegast.tagSaveFailure.value
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
+                val failure by elegast.tagSaveFailure.collectAsStateWithLifecycle()
+                val newFailure = failure?.takeIf { it != failureAtStart }
                 var shown by remember { mutableStateOf(false) }
                 // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
-                LaunchedEffect(recording, prompt) {
+                LaunchedEffect(recording, prompt, newFailure) {
                     prompt?.let {
                         shown = true
                         shownNoteId = it
                     }
-                    if (prompt == null && (shown || recording == RecordingState.Idle)) finish()
+                    if (prompt == null && newFailure == null && (shown || recording == RecordingState.Idle)) finish()
                 }
                 prompt?.let { id -> key(id) { TagCardScreen(elegast, id) } }
+                if (prompt == null) TagSaveFailureScreen(elegast) { it == failureAtStart }
             }
         }
     }

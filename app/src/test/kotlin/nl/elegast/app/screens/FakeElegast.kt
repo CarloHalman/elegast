@@ -29,6 +29,7 @@ import nl.elegast.core.StartResult
 import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
 import nl.elegast.core.TagResult
+import nl.elegast.core.TagSaveFailure
 
 /**
  * An in memory [Elegast] for the screen tests. It follows the rules of the interface that the screens lean on: one
@@ -296,6 +297,22 @@ class FakeElegast : Elegast {
             if (n.summary.id == noteId) n.copy(summary = n.summary.copy(tags = labels.distinct())) else n
         }
         if (_prompt.value == noteId) _prompt.value = null
+    }
+
+    private val _tagFailure = MutableStateFlow<TagSaveFailure?>(null)
+    override val tagSaveFailure: StateFlow<TagSaveFailure?> = _tagFailure
+    var retryTagSaveCalls = 0
+    var dismissTagSaveFailureCalls = 0
+
+    fun setTagSaveFailure(failure: TagSaveFailure?) { _tagFailure.value = failure }
+
+    override fun retryTagSave() {
+        retryTagSaveCalls++
+    }
+
+    override fun dismissTagSaveFailure() {
+        dismissTagSaveFailureCalls++
+        _tagFailure.value = null
     }
 
     override fun dismissTagPrompt(noteId: String) {

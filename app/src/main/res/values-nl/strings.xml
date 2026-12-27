@@ -293,6 +293,12 @@
     <string name="tagstep_mic_failed">De microfoon kon niet starten</string>
     <string name="tagstep_stop_dictating">Dicteren van tags stoppen</string>
     <string name="tagstep_dictate">Tags dicteren</string>
+    <string name="tagfail_title">Tags niet opgeslagen</string>
+    <string name="tagfail_entry">Wat je invulde: %1$s</string>
+    <string name="tagfail_reason">Reden: %1$s</string>
+    <string name="tagfail_note">De notitie zelf is bewaard.</string>
+    <string name="tagfail_retry">Opnieuw proberen</string>
+    <string name="tagfail_dismiss">Sluiten</string>
     <string name="widget_not_available">Nog niet beschikbaar</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tik om een snelle notitie te starten, tik nogmaals om te stoppen. Ze wordt zonder tags bewaard.</string>

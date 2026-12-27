@@ -293,6 +293,12 @@
     <string name="tagstep_mic_failed">The microphone could not start</string>
     <string name="tagstep_stop_dictating">Stop dictating tags</string>
     <string name="tagstep_dictate">Dictate tags</string>
+    <string name="tagfail_title">Tags not saved</string>
+    <string name="tagfail_entry">What you entered: %1$s</string>
+    <string name="tagfail_reason">Reason: %1$s</string>
+    <string name="tagfail_note">The note itself is kept.</string>
+    <string name="tagfail_retry">Retry</string>
+    <string name="tagfail_dismiss">Dismiss</string>
     <string name="widget_not_available">Not available yet</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tap to start a quick note, tap again to stop. It is saved without tags.</string>

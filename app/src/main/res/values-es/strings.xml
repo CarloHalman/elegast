@@ -300,6 +300,12 @@
     <string name="tagstep_mic_failed">No se pudo iniciar el micrófono</string>
     <string name="tagstep_stop_dictating">Dejar de dictar etiquetas</string>
     <string name="tagstep_dictate">Dictar etiquetas</string>
+    <string name="tagfail_title">Etiquetas no guardadas</string>
+    <string name="tagfail_entry">Lo que escribiste: %1$s</string>
+    <string name="tagfail_reason">Motivo: %1$s</string>
+    <string name="tagfail_note">La nota en sí se conserva.</string>
+    <string name="tagfail_retry">Reintentar</string>
+    <string name="tagfail_dismiss">Descartar</string>
     <string name="widget_not_available">Aún no disponible</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Toca para empezar una nota rápida, toca otra vez para parar. Se guarda sin etiquetas.</string>

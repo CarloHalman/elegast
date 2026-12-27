@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
@@ -30,6 +32,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.After
+import androidx.test.core.app.ActivityScenario
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -391,5 +396,76 @@ class WidgetScreensTest {
         assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Starting))
         assertEquals(TileTap.STOP_HERE, tileTap(RecordingState.Recording("n", 0, NoteMode.QUICK)))
         assertEquals(TileTap.OPEN_SCREEN, tileTap(RecordingState.Recording("n", 0, NoteMode.NOTE)))
+    }
+
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full")
+
+    @Test fun theFailureCardShowsOverTheDimmedScreenWithRetryAndDismiss() {
+        fake.setTagSaveFailure(failure)
+        rule.setScreen { TagSaveFailureScreen(fake) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
+        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Retry").performClick()
+        assertEquals(1, fake.retryTagSaveCalls)
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.dismissTagSaveFailureCalls)
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
+    }
+}
+
+/** The transparent screen of the widgets while a tag save fails. */
+@RunWith(AndroidJUnit4::class)
+class QuickNoteFailureTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val fake = FakeElegast()
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val failure = nl.elegast.core.TagSaveFailure("note-1", "work", emptyList(), "database or disk is full")
+
+    @Before fun setUp() {
+        grantRecordPermissions()
+        fake.setNotes(testNote("note-1", "", NoteStatus.PENDING, text = "", mode = NoteMode.NOTE))
+        ElegastSource.override = fake
+        TileRequests.take()
+    }
+
+    @After fun tearDown() {
+        ElegastSource.override = null
+    }
+
+    private fun open(mode: NoteMode): QuickNoteActivity {
+        var opened: QuickNoteActivity? = null
+        ActivityScenario.launch<QuickNoteActivity>(
+            Intent(app, QuickNoteActivity::class.java).putExtra(QuickNoteActivity.EXTRA_MODE, mode.id),
+        ).onActivity { opened = it }
+        return opened!!
+    }
+
+    @Test fun theWidgetScreenStaysOpenForATagSaveThatFailsAndClosesOnDismiss() {
+        fake.start(NoteMode.NOTE)
+        val activity = open(NoteMode.NOTE)
+        rule.waitForIdle()
+        // The tap stopped the running note and its tag card is open. Then the save fails and the step closes.
+        assertEquals(listOf(true), fake.stopCalls)
+        rule.onNodeWithText("Add tags").assertIsDisplayed()
+        fake.setTagSaveFailure(failure)
+        fake.setPrompt(null)
+        rule.waitForIdle()
+        assertTrue(!activity.isFinishing)
+        rule.onNodeWithText("Tags not saved").assertIsDisplayed()
+        rule.onNodeWithText("Reason: database or disk is full").assertIsDisplayed()
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.dismissTagSaveFailureCalls)
+        rule.waitUntil(5_000) { activity.isFinishing }
+    }
+
+    @Test fun aFailureFromBeforeDoesNotHoldTheWidgetScreenOpen() {
+        fake.setTagSaveFailure(failure)
+        fake.start(NoteMode.QUICK)
+        val activity = open(NoteMode.QUICK)
+        rule.waitUntil(5_000) { activity.isFinishing }
+        rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
     }
 }
