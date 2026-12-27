@@ -17,7 +17,6 @@ import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +42,7 @@ import org.robolectric.shadows.ShadowToast
 
 @RunWith(AndroidJUnit4::class)
 class RecordScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private var libraries = 0
     private var settings = 0

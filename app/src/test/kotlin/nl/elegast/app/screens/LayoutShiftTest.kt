@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isPopup
@@ -51,7 +50,7 @@ import org.junit.runner.RunWith
 /** Each test shows a control in two states and asserts that nothing around the finger changes size or place. */
 @RunWith(AndroidJUnit4::class)
 class LayoutShiftTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
 
     @Test fun aChipKeepsItsWidthWhenItIsPicked() {

@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,7 +30,7 @@ import org.junit.runner.RunWith
 /** Starting and ending select mode moves nothing: the search bar and every row keep their place and height. */
 @RunWith(AndroidJUnit4::class)
 class LibrarySelectShiftTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private val titles = listOf("Plain note", "Second note", "Failed note", "A very long title that never fits on one line of a small phone screen at all", "Meeting note", "No language")
 

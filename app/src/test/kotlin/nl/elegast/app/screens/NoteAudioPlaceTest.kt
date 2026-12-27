@@ -4,7 +4,6 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.NoteAudioPlayer
 import nl.elegast.app.rememberNoteAudioPlayer
@@ -22,7 +21,7 @@ import org.robolectric.shadows.util.DataSource
 /** The place in the audio of a note when its track grows or the note changes (#135). */
 @RunWith(AndroidJUnit4::class)
 class NoteAudioPlaceTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
 
     private fun media(path: String, ms: Int): AudioSlot {
         ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(path), ShadowMediaPlayer.MediaInfo(ms, 0))

@@ -13,7 +13,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
@@ -40,7 +39,7 @@ import org.robolectric.Shadows.shadowOf
 /** The mode chooser, the two widgets as the launcher draws them, and the tile. */
 @RunWith(AndroidJUnit4::class)
 class WidgetScreensTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val rule = createMainThreadAndroidComposeRule<ComponentActivity>()
     private val fake = FakeElegast()
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 

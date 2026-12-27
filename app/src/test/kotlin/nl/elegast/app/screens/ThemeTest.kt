@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.ui.Accent
@@ -33,7 +32,7 @@ import org.robolectric.annotation.Config
 /** Every screen in the light and the dark theme, and the look settings that change how a screen is drawn. */
 @RunWith(AndroidJUnit4::class)
 class ThemeTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private val store: AppearanceStore by lazy { freshAppearanceStore() }
     private var dark: Boolean? = null

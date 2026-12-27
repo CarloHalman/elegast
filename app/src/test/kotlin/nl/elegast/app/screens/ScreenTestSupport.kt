@@ -4,11 +4,14 @@ import nl.elegast.app.*
 
 import android.Manifest
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestFlags
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.hasAnyAncestor
@@ -17,6 +20,8 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import nl.elegast.app.ui.Appearance
@@ -25,10 +30,29 @@ import nl.elegast.app.ui.ElegastTheme
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+
+/**
+ * The Compose test rule every screen test uses. The rule runs the effects of a screen (LaunchedEffect, produceState) on a
+ * test dispatcher that is unconfined by default. After a withContext(Dispatchers.IO) such an effect carries on on the IO
+ * thread, so it wrote state off the main thread and crashed a test now and then. A standard test dispatcher queues the
+ * effect on the test clock, which the main thread runs, as the main dispatcher does in the app.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+fun createMainThreadComposeRule(): ComposeContentTestRule {
+    ComposeUiTestFlags.isStandardTestDispatcherSupportEnabled = true
+    return createComposeRule(StandardTestDispatcher())
+}
+
+/** Same as [createMainThreadComposeRule], for a rule that starts the activity [A]. */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+inline fun <reified A : ComponentActivity> createMainThreadAndroidComposeRule() =
+    createAndroidComposeRule<A>(StandardTestDispatcher().also { ComposeUiTestFlags.isStandardTestDispatcherSupportEnabled = true })
 
 /** Shows a screen inside the app theme, as the activity does. */
 fun ComposeContentTestRule.setScreen(appearance: Appearance = Appearance(), content: @Composable () -> Unit) {

@@ -30,7 +30,6 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -60,7 +59,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SettingsHomeTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private lateinit var store: AppearanceStore
     private val calls = mutableListOf<String>()
@@ -217,7 +216,7 @@ class SettingsHomeTest {
 
 @RunWith(AndroidJUnit4::class)
 class AppearanceScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private lateinit var store: AppearanceStore
     private var backs = 0
 
@@ -282,7 +281,7 @@ class AppearanceScreenTest {
 
 @RunWith(AndroidJUnit4::class)
 class AudioStorageScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
 
@@ -673,7 +672,7 @@ class AudioStorageScreenTest {
 // Native graphics, so the text has the width of a real font.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StorageFitTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
 
     private fun show(fontScale: Float) {
@@ -735,7 +734,7 @@ class StorageFitTest {
 
 @RunWith(AndroidJUnit4::class)
 class ModelScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
     // The system file size format counts in decimal units.
@@ -852,7 +851,7 @@ class ModelScreenTest {
 
 @RunWith(AndroidJUnit4::class)
 class ModelAddScreenTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
     private val fake = FakeElegast()
     private var backs = 0
     // The system file size format counts in decimal units.

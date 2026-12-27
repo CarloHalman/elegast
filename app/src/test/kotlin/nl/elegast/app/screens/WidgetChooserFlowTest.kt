@@ -3,7 +3,6 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import android.content.Intent
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,7 +31,7 @@ class WidgetChooserFlowTest {
             ElegastSource.override = null
         }
     }
-    private val compose = createAndroidComposeRule<WidgetChooserActivity>()
+    private val compose = createMainThreadAndroidComposeRule<WidgetChooserActivity>()
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(setup).around(compose)
 

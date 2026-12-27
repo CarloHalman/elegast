@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,7 +30,7 @@ import org.junit.runner.RunWith
 /** What a screen reader hears of the shared controls (#113) and how big their tap area is (#114). */
 @RunWith(AndroidJUnit4::class)
 class ControlSemanticsTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createMainThreadComposeRule()
 
     @Test fun aChipSaysWhetherItIsOn() {
         var on by mutableStateOf(false)
