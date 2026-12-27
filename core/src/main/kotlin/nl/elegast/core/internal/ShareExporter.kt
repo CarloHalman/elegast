@@ -17,8 +17,13 @@ import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.ShareExport
 
-/** A note to export and its audio file, or null when the export has none for it, then the files of the recordings added to it later. */
-internal class ExportItem(val note: Note, val audio: File? = null, val addedAudio: List<File> = emptyList())
+/**
+ * A note to export and its own audio file, or null when the export has none for it, then the files of the recordings
+ * added to it later, in their order, with null for one that has none: part 2 is always the first added recording.
+ */
+internal class ExportItem(val note: Note, val audio: File? = null, val addedAudio: List<File?> = emptyList()) {
+    val hasAudio: Boolean get() = audio != null || addedAudio.any { it != null }
+}
 
 /**
  * One file that is ready to share: its name, type and what the user should know about it. [write] gives the content,
@@ -42,7 +47,7 @@ internal object ShareBundle {
     fun nothingToExport(items: List<ExportItem>, options: ExportOptions): String? = when {
         items.isEmpty() -> "There are no notes to export"
         !options.markdown && !options.audio -> "Choose markdown, audio or both"
-        !options.markdown && items.none { it.audio != null } -> "None of these notes has an audio file left"
+        !options.markdown && items.none { it.hasAudio } -> "None of these notes has an audio file left"
         else -> null
     }
 
@@ -57,16 +62,17 @@ internal object ShareBundle {
         val notes = items.map { it.note }
         val problems = listOfNotNull(
             untranscribed(notes.count { it.summary.status != NoteStatus.DONE }),
-            missingAudio(if (options.audio) items.count { it.audio == null } else 0),
+            missingAudio(if (options.audio) items.count { !it.hasAudio } else 0),
         )
-        val withAudio = items.any { it.audio != null }
+        val withAudio = items.any { it.hasAudio }
         if (notes.size == 1 && options.markdown && !withAudio) {
             val note = notes.single()
             return ShareFile(Export.fileName(note), "text/markdown", problems) { it.write(Export.markdown(note).toByteArray(Charsets.UTF_8)) }
         }
         val names = Export.fileNames(notes)
         val audioNames = items.mapIndexed { i, item -> item.audio?.let { Export.audioName(names[i], it) } }
-        val addedNames = items.mapIndexed { i, item -> item.addedAudio.mapIndexed { k, file -> Export.audioName(names[i], file, part = k + 2) } }
+        // A part is named after its place among the parts, also when one before it has no audio.
+        val addedNames = items.mapIndexed { i, item -> item.addedAudio.mapIndexedNotNull { k, file -> file?.let { Export.audioName(names[i], it, part = k + 2) } } }
         return ShareFile(zipName(exportedAtMillis, offsetSeconds), "application/zip", problems) { out ->
             ZipOutputStream(out).use { zip ->
                 fun add(name: String, level: Int, content: (OutputStream) -> Unit) {
@@ -83,7 +89,7 @@ internal object ShareBundle {
                 // Audio is compressed already: it is stored as it is.
                 items.forEachIndexed { i, item ->
                     item.audio?.let { file -> add(audioNames[i]!!, Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } }
-                    item.addedAudio.forEachIndexed { k, file -> add(addedNames[i][k], Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } }
+                    item.addedAudio.filterNotNull().forEachIndexed { k, file -> add(addedNames[i][k], Deflater.NO_COMPRESSION) { out -> file.inputStream().use { it.copyTo(out) } } }
                 }
                 val fileNames = names.map { if (options.markdown) it else null }
                 add(Export.jsonFileName(exportedAtMillis, offsetSeconds), Deflater.DEFAULT_COMPRESSION) {

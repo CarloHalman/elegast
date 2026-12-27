@@ -388,14 +388,43 @@ class AppendNoteTest {
 
         val files = f.pipeline.audioWithParts(f.dao.note("n1"))
 
-        assertEquals(listOf("n1.ogg", "p1.ogg"), files.map { it.name })
-        assertEquals("a.ogg", Export.audioName("a.md", files[0]))
-        assertEquals("a_part2.ogg", Export.audioName("a.md", files[1], part = 2))
+        assertEquals(listOf("n1.ogg", "p1.ogg"), files.map { it?.name })
+        assertEquals("a.ogg", Export.audioName("a.md", files[0]!!))
+        assertEquals("a_part2.ogg", Export.audioName("a.md", files[1]!!, part = 2))
         val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), null, f.dao.getParts("n1"))
         val markdown = Export.markdown(note, "a.ogg", listOf("a_part2.ogg"))
         assertTrue(markdown, markdown.contains("audio: a.ogg\naudio_added:\n  - a_part2.ogg\n"))
         assertTrue(markdown, markdown.contains("duration_seconds: 3.0\n"))
         val json = Export.json(listOf(note), listOf("a.md"), PipelineFixture.NOW, listOf("a.ogg"), listOf(listOf("a_part2.ogg")))
         assertTrue(json, json.contains("\"audio\":\"a.ogg\",\"audio_added\":[\"a_part2.ogg\"]"))
+    }
+
+    @Test
+    fun aNoteWhoseOwnAudioIsGoneKeepsItsPlaceSoThePartsKeepTheirNamesAndTimes() = runBlocking {
+        doneNote("Old thought", seconds = 2)
+        recordPart("p1")
+        readPart("p1")
+        recordPart("p2", seconds = 3)
+        readPart("p2")
+        // The audio limits took the note's own audio and that of its first part before the second was added.
+        f.dao.markAudioRemoved("n1")
+        f.dao.markAudioRemoved("p1")
+
+        val files = f.pipeline.audioWithParts(f.dao.note("n1"))
+
+        assertEquals(listOf(null, null, "p2.ogg"), files.map { it?.name })
+        val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), null, f.dao.getParts("n1"))
+        assertEquals(listOf(null, null, f.dao.note("p2").audioPath), note.audioTrack.map { it.path })
+        assertEquals(listOf(2000L, 1000L, 3000L), note.audioTrack.map { it.durationMs })
+        val zip = nl.elegast.core.internal.ShareBundle.build(
+            listOf(nl.elegast.core.internal.ExportItem(note, files.first(), files.drop(1))), ExportOptions(markdown = true, audio = true), PipelineFixture.NOW, 0,
+        )!!
+        val names = java.util.zip.ZipInputStream(zip.bytes.inputStream()).use { z -> generateSequence { z.nextEntry?.name }.toList() }
+        val audio = names.filter { it.endsWith(".ogg") }
+        // The part keeps the name of its place, the third recording, and is never taken for the note's own audio.
+        assertEquals(1, audio.size)
+        assertTrue(audio.single(), audio.single().endsWith("_part3.ogg"))
+        // A note with audio of a part only is not reported as without audio.
+        assertTrue(zip.problems.toString(), zip.problems.none { it.contains("no audio") })
     }
 }

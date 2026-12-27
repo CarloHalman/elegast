@@ -35,15 +35,21 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.clock
+import nl.elegast.core.AudioSlot
 import androidx.compose.ui.res.stringResource
 
 /**
- * Plays the kept audio files of one note, the note and the recordings added to it, one after the other as one track.
- * They are prepared when the screen opens and released when the screen goes away. A file that cannot be played makes
- * the whole player fail, so the times of the text never point into the wrong part.
+ * Plays one note as one track: the note and the recordings added to it, one after the other ([Note.audioTrack]). The track
+ * counts with the length of each recording as saved, a recording without audio included, so the times of the text always
+ * point at the right place: a gap is skipped while playing, and a seek into it goes to the next audio. A file that cannot
+ * be played makes the whole player fail. [makePlayer] is for the tests.
  */
-internal class NoteAudioPlayer(private val paths: List<String>) {
-    constructor(path: String) : this(listOf(path))
+internal class NoteAudioPlayer(track: List<AudioSlot>, private val makePlayer: () -> MediaPlayer = ::MediaPlayer) {
+    constructor(path: String) : this(listOf(AudioSlot(path, 0)))
+
+    // Recordings at the end without audio, such as a part still waiting to be written, add no silence to the track.
+    private val slots = track.subList(0, track.indexOfLast { it.path != null } + 1)
+    private val lengths = IntArray(slots.size) { slots[it].durationMs.coerceIn(0, Int.MAX_VALUE.toLong()).toInt() }
 
     var ready by mutableStateOf(false)
         private set
@@ -53,63 +59,122 @@ internal class NoteAudioPlayer(private val paths: List<String>) {
         private set
     var positionMs by mutableIntStateOf(0)
         private set
-    var durationMs by mutableIntStateOf(0)
+    var durationMs by mutableIntStateOf(lengths.sum())
         private set
-    private var players: List<MediaPlayer> = emptyList()
-    private var durations = IntArray(0)
-    private var prepared = 0
+    private val players = arrayOfNulls<MediaPlayer>(slots.size)
+    private val prepared = BooleanArray(slots.size)
 
-    /** The part that plays or plays next. */
+    /** The recording that plays or plays next: always one with audio once prepared. */
     private var current = 0
 
-    private fun startOf(part: Int): Int = (0 until part).sumOf { durations[it] }
+    /** Where in [current] to start once its player is prepared. */
+    private var startInCurrent = 0
+
+    private fun startOf(slot: Int): Int = (0 until slot).sumOf { lengths[it] }
+
+    /** The first recording with audio from [slot] on, or null. */
+    private fun audioFrom(slot: Int): Int? = (slot until slots.size).firstOrNull { slots[it].path != null }
 
     fun prepare() {
-        if (players.isNotEmpty() || failed || paths.isEmpty()) return
-        durations = IntArray(paths.size)
-        prepared = 0
-        val made = ArrayList<MediaPlayer>()
+        if (failed || players.any { it != null }) return
+        current = audioFrom(0) ?: return
+        startInCurrent = 0
+        keepAround()
+    }
+
+    /** Opens the player of every recording with audio. */
+    private fun keepAround() {
+        for (i in players.indices) open(i)
+    }
+
+    private fun open(slot: Int) {
+        if (players[slot] != null || failed) return
+        val path = slots[slot].path ?: return
+        val mp = makePlayer()
+        players[slot] = mp
         try {
-            paths.forEachIndexed { i, path ->
-                val mp = MediaPlayer()
-                made += mp
-                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                mp.setOnPreparedListener {
-                    durations[i] = it.duration
-                    if (++prepared == paths.size) {
-                        durationMs = durations.sum()
-                        ready = true
-                    }
-                }
-                mp.setOnCompletionListener { next(i) }
-                mp.setOnErrorListener { _, _, _ ->
-                    fail()
-                    true
-                }
-                mp.setDataSource(path)
-                mp.prepareAsync()
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setOnPreparedListener { prepared(slot, it) }
+            mp.setOnCompletionListener { if (players[slot] === it) next(slot) }
+            mp.setOnErrorListener { player, _, _ ->
+                if (players[slot] === player) fail()
+                true
             }
-            players = made
+            mp.setDataSource(path)
+            mp.prepareAsync()
         } catch (e: Exception) {
-            made.forEach { it.release() }
-            failed = true
+            fail()
         }
     }
 
-    /** Part [i] ended: the next one plays from its start, or after the last the track goes back to the beginning. */
-    private fun next(i: Int) {
-        if (i != current) return
+    private fun prepared(slot: Int, mp: MediaPlayer) {
+        if (players[slot] !== mp) return
+        prepared[slot] = true
+        // A recording whose length was not saved, such as one recovered from its audio alone, counts as long as its file.
+        if (lengths[slot] == 0) {
+            lengths[slot] = mp.duration.coerceAtLeast(0)
+            durationMs = lengths.sum()
+        }
+        if (slot != current) return
         try {
-            if (i + 1 < players.size) {
-                current = i + 1
-                players[current].seekTo(0)
-                if (playing) players[current].start()
-            } else {
-                playing = false
-                current = 0
-                players.forEach { it.seekTo(0) }
-                positionMs = 0
+            if (startInCurrent > 0) mp.seekTo(startInCurrent)
+            if (playing) mp.start()
+            ready = true
+        } catch (e: IllegalStateException) {
+            fail()
+        }
+    }
+
+    private fun close(slot: Int) {
+        players[slot]?.release()
+        players[slot] = null
+        prepared[slot] = false
+    }
+
+    /** Recording [slot] ended: the next one with audio plays from its start, or after the last the track goes back to the beginning. */
+    private fun next(slot: Int) {
+        if (slot != current) return
+        val following = audioFrom(slot + 1)
+        moveTo(following ?: audioFrom(0) ?: return, 0)
+        if (following == null) {
+            playing = false
+            positionMs = 0
+        } else {
+            positionMs = startOf(following)
+            startPlayingCurrent()
+        }
+    }
+
+    /** Makes [slot] the current recording, to start at [offsetMs] in it. */
+    private fun moveTo(slot: Int, offsetMs: Int) {
+        if (slot != current) {
+            pauseCurrent()
+            current = slot
+            keepAround()
+        }
+        startInCurrent = offsetMs
+        if (prepared[current]) {
+            try {
+                players[current]?.seekTo(offsetMs)
+            } catch (e: IllegalStateException) {
+                fail()
             }
+        }
+    }
+
+    private fun startPlayingCurrent() {
+        if (!playing || !prepared[current]) return
+        try {
+            players[current]?.start()
+        } catch (e: IllegalStateException) {
+            fail()
+        }
+    }
+
+    private fun pauseCurrent() {
+        if (!prepared[current]) return
+        try {
+            players[current]?.let { if (it.isPlaying) it.pause() }
         } catch (e: IllegalStateException) {
             fail()
         }
@@ -117,36 +182,27 @@ internal class NoteAudioPlayer(private val paths: List<String>) {
 
     fun toggle() {
         if (!ready) return
-        val mp = players.getOrNull(current) ?: return
-        try {
-            if (playing) mp.pause() else mp.start()
-            playing = !playing
-        } catch (e: IllegalStateException) {
-            fail()
-        }
+        if (playing) pauseCurrent()
+        playing = !playing
+        startPlayingCurrent()
     }
 
     fun seekTo(ms: Int) {
         if (!ready) return
-        try {
-            var part = 0
-            while (part < players.size - 1 && ms >= startOf(part + 1)) part++
-            if (part != current) {
-                if (playing) players[current].pause()
-                current = part
-                if (playing) players[current].start()
-            }
-            players[current].seekTo(ms - startOf(current))
-            positionMs = ms
-        } catch (e: IllegalStateException) {
-            fail()
-        }
+        var slot = 0
+        while (slot < slots.size - 1 && ms >= startOf(slot + 1)) slot++
+        // A place in a recording without audio goes to the start of the next one that has it.
+        val target = audioFrom(slot) ?: return
+        val offset = if (target == slot) (ms - startOf(slot)).coerceAtLeast(0) else 0
+        moveTo(target, offset)
+        positionMs = startOf(target) + offset
+        startPlayingCurrent()
     }
 
     /** Reads the position while it plays. */
     fun tick() {
-        if (!playing) return
-        val mp = players.getOrNull(current) ?: return
+        if (!playing || !prepared[current]) return
+        val mp = players[current] ?: return
         try {
             positionMs = startOf(current) + mp.currentPosition
         } catch (e: IllegalStateException) {
@@ -156,17 +212,12 @@ internal class NoteAudioPlayer(private val paths: List<String>) {
 
     fun pause() {
         if (!playing) return
-        try {
-            players.getOrNull(current)?.pause()
-        } catch (e: IllegalStateException) {
-            fail()
-        }
+        pauseCurrent()
         playing = false
     }
 
     fun release() {
-        players.forEach { it.release() }
-        players = emptyList()
+        for (i in players.indices) close(i)
         playing = false
         ready = false
         current = 0
@@ -179,12 +230,12 @@ internal class NoteAudioPlayer(private val paths: List<String>) {
 }
 
 /**
- * Keeps one player for [paths] while the calling screen shows, so it plays on when its bar scrolls out of a list. It
+ * Keeps one player for [track] while the calling screen shows, so it plays on when its bar scrolls out of a list. It
  * pauses when the app goes to the background and is released when the screen goes away or the files change.
  */
 @Composable
-internal fun rememberNoteAudioPlayer(paths: List<String>): NoteAudioPlayer {
-    val player = remember(paths) { NoteAudioPlayer(paths) }
+internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
+    val player = remember(track) { NoteAudioPlayer(track) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
         player.prepare()
@@ -207,7 +258,7 @@ internal fun rememberNoteAudioPlayer(paths: List<String>): NoteAudioPlayer {
 /** A play and pause button, the place in the audio and the time, one fixed height whatever the state. */
 @Composable
 fun NoteAudioBar(path: String, modifier: Modifier = Modifier) {
-    NoteAudioBar(rememberNoteAudioPlayer(listOf(path)), modifier)
+    NoteAudioBar(rememberNoteAudioPlayer(listOf(AudioSlot(path, 0))), modifier)
 }
 
 /** The bar of a [player] that the screen keeps, see [rememberNoteAudioPlayer]. */

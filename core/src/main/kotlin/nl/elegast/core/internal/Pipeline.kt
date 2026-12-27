@@ -593,9 +593,12 @@ internal class NotePipeline(
         }
     }
 
-    /** The audio files of [note] and of the recordings added to it, in the order they were recorded. See [audioForExport]. */
-    suspend fun audioWithParts(note: NoteEntity): List<File> =
-        listOfNotNull(audioForExport(note)) + dao.getParts(note.id).mapNotNull { audioForExport(it) }
+    /**
+     * The audio files of [note] and of each recording added to it, in the order they were recorded, with null in the place
+     * of one that has none, so the note's own audio and each part keep their names. See [audioForExport].
+     */
+    suspend fun audioWithParts(note: NoteEntity): List<File?> =
+        listOf(audioForExport(note)) + dao.getParts(note.id).map { audioForExport(it) }
 
     /** Removes the WAVs that [audioForExport] made. */
     suspend fun clearExportAudio() {

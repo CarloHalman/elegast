@@ -374,6 +374,13 @@ data class Note(
     /** The kept audio files of the note and its parts, in the order they were recorded. */
     val audioPaths: List<String> get() = listOfNotNull(summary.audioPath?.takeIf { !summary.audioRemoved }) + parts.mapNotNull { it.audioPath }
 
+    /**
+     * The note and each added part in the order they were recorded, each with its kept file or null when it has none, and
+     * its length. The times of [segments] count over all of them, one without audio included, so a player keeps its place.
+     */
+    val audioTrack: List<AudioSlot>
+        get() = listOf(AudioSlot(summary.audioPath?.takeIf { !summary.audioRemoved }, summary.durationMs)) + parts.map { AudioSlot(it.audioPath, it.durationMs) }
+
     /** The length of the note with every added part. */
     val totalDurationMs: Long get() = summary.durationMs + parts.sumOf { it.durationMs }
 
@@ -397,6 +404,9 @@ data class NotePart(
     /** The kept audio file, or null while it is not written yet or after it was deleted. */
     val audioPath: String?,
 )
+
+/** One recording of a note in [Note.audioTrack]: its kept audio file, or null when it has none, and its length. */
+data class AudioSlot(val path: String?, val durationMs: Long)
 
 /** Which notes an export takes. */
 sealed interface ExportSelection {
