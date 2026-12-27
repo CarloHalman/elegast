@@ -10,10 +10,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import nl.elegast.core.TagSaveFailure
 import nl.elegast.core.internal.TagStep
 import org.junit.After
@@ -62,8 +61,8 @@ class TagStepTest {
         assertTrue(saved.isEmpty())
 
         full = false
-        flaky.retry()
-        withTimeout(5_000) { while (flaky.failure.value != null) delay(10) }
+        flaky.retry().joinAll()
+        assertEquals(null, flaky.failure.value)
 
         assertEquals(listOf(Triple("n1", listOf("work", "home"), listOf("t1"))), synchronized(saved) { saved.toList() })
     }
@@ -75,9 +74,7 @@ class TagStepTest {
         failing.finish("n1", "work", emptyList()).join()
         val first = failing.failure.value
 
-        failing.retry()
-        delay(100)
-        executor.submit {}.get()
+        failing.retry().joinAll()
 
         assertEquals(first, failing.failure.value)
     }
@@ -107,8 +104,8 @@ class TagStepTest {
         assertEquals("n1", flaky.failure.value?.noteId)
 
         full = false
-        flaky.retry()
-        withTimeout(5_000) { while (flaky.failures.value.isNotEmpty()) delay(10) }
+        flaky.retry().joinAll()
+        assertTrue(flaky.failures.value.isEmpty())
         assertEquals(setOf("n1", "n2"), synchronized(saved) { saved.map { it.first }.toSet() })
     }
 

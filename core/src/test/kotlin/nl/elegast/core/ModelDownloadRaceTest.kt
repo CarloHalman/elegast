@@ -10,6 +10,7 @@ import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -27,6 +28,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,8 +74,9 @@ class ModelDownloadRaceTest {
 
         models.cancel()
         models.download(server.url)
-        Thread.sleep(500)
-        // Both would write the same part file and unpack into the same folder.
+        // Both would write the same part file and unpack into the same folder, so no second request may come while the
+        // first one is held. The wait ends when a request arrives, so a wrong order fails at once.
+        assertFalse(server.awaitArrival(NO_SECOND_REQUEST_MS))
         assertEquals(1, server.requests.get())
 
         held.countDown()
@@ -103,6 +106,11 @@ class ModelDownloadRaceTest {
         assertTrue(ModelFiles(modelDir()).isComplete())
     }
 
+    private companion object {
+        /** How long a second request is waited for, to show that it does not come. */
+        const val NO_SECOND_REQUEST_MS = 500L
+    }
+
     private fun modelDir() = File(tmp.root, "models/parakeet-tdt-0.6b-v3-int8")
 
     private fun installModel() {
@@ -117,7 +125,8 @@ class ModelDownloadRaceTest {
                 while (models.state.value.let { it !is ModelState.Downloading || it.bytesTotal == 0L }) delay(10)
             }
         }
-        Thread.sleep(200)
+        // The server saw the request and has sent its headers: the download now waits for the body.
+        assertTrue(server.awaitArrival(10_000))
     }
 
     private fun awaitWorkDone() = runBlocking {
@@ -146,6 +155,7 @@ class ModelDownloadRaceTest {
     /** Serves the archive on the loopback address. A held request sends its headers and waits with the body. */
     private class ArchiveServer(private val body: ByteArray) {
         val requests = AtomicInteger()
+        private val arrivals = Semaphore(0)
         private val holds = ConcurrentLinkedQueue<CountDownLatch>()
         private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         private val threads = Executors.newCachedThreadPool()
@@ -166,6 +176,7 @@ class ModelDownloadRaceTest {
                     val line = input.readLine()
                 } while (!line.isNullOrEmpty())
                 requests.incrementAndGet()
+                arrivals.release()
                 val hold = holds.poll()
                 val out = client.getOutputStream()
                 out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
@@ -179,6 +190,9 @@ class ModelDownloadRaceTest {
         }
 
         val url: String get() = "http://127.0.0.1:${socket.localPort}/model.tar.bz2"
+
+        /** Waits for the next request that nobody counted yet. False when none comes within [millis]. */
+        fun awaitArrival(millis: Long): Boolean = arrivals.tryAcquire(millis, TimeUnit.MILLISECONDS)
 
         fun holdNext(): CountDownLatch = CountDownLatch(1).also { holds.add(it) }
 

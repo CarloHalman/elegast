@@ -254,7 +254,9 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun dismissTagPrompt(noteId: String) = tagStep.close(noteId)
 
-    override fun retryTagSave() = tagStep.retry()
+    override fun retryTagSave() {
+        tagStep.retry()
+    }
 
     override fun dismissTagSaveFailure() = tagStep.dismissFailure()
 

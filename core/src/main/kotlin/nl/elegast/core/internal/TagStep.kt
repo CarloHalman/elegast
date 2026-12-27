@@ -76,10 +76,8 @@ internal class TagStep(
         }
     }
 
-    /** Saves every entry in [failures] again. */
-    fun retry() {
-        for (entry in mutableFailures.value) finish(entry.noteId, entry.typed, entry.pickedTagIds)
-    }
+    /** Saves every entry in [failures] again. The jobs of the saves are for the tests. */
+    fun retry(): List<Job> = mutableFailures.value.map { entry -> finish(entry.noteId, entry.typed, entry.pickedTagIds) }
 
     /** Gives up on the entry in [failure]. */
     fun dismissFailure() {
