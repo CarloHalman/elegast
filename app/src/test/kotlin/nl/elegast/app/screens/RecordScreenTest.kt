@@ -228,7 +228,8 @@ class RecordScreenTest {
     }
 
     @Test fun linesAgedOnAnotherScreenAreGoneWhenTheScreenOpens() {
-        val start = AppClock.now() - LineAge.SHOWN_MS
+        // The screen's clock starts at TEST_CLOCK_START when it is shown, whatever clock an earlier test left behind.
+        val start = TEST_CLOCK_START - LineAge.SHOWN_MS
         fake.setLiveText(LiveText("note-1", NoteMode.NOTE, start, listOf(TextLine(0, "Said long ago"), TextLine(30_000, "Said a while ago"))))
         show()
         rule.onAllNodesWithText("Said long ago").assertCountEquals(0)
@@ -554,7 +555,8 @@ class RecordScreenTest {
         near(stop.right, wave.right)
         near(stop.left, area.left)
         near(stop.right, area.right)
-        near(stop.left, text.left)
+        // Each line starts with its time, so the time stamp sits on the column edge and the words follow it.
+        near(stop.left, rule.onNodeWithText("0:00").getBoundsInRoot().left)
         assertTrue("the words stay inside the column", text.right <= stop.right + 0.6.dp)
     }
 
