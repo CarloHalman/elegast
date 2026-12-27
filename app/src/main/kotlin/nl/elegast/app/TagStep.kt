@@ -57,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import nl.elegast.app.ui.ElegastButton
@@ -156,6 +158,10 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
             }
         }
     }
+
+    // A clip that still records when the screen leaves the foreground ends there and is read: the microphone closes at once,
+    // and what was said waits as words for when the screen is back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clip.stop() }
 
     LaunchedEffect(clip.result) {
         clip.takeResult()?.let {

@@ -20,6 +20,7 @@ import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
+import nl.elegast.core.TAG_CLIP_MAX_MS
 import nl.elegast.core.TagClipResult
 
 /**
@@ -225,7 +226,7 @@ internal class Recorder(
         if (!hasMicrophone()) return StartResult.NEEDS_MICROPHONE_PERMISSION
         synchronized(this) {
             if (mutableState.value != RecordingState.Idle || clipRecorder != null) return StartResult.ALREADY_RECORDING
-            val recorder = PcmRecorder(clipFile)
+            val recorder = PcmRecorder(clipFile, maxSamples = TAG_CLIP_MAX_MS * AudioConfig.SAMPLE_RATE / 1000)
             return try {
                 recorder.start()
                 clipRecorder = recorder

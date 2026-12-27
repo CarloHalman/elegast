@@ -13,8 +13,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.elegast.core.StartResult
+import nl.elegast.core.TAG_CLIP_MAX_MS
 import nl.elegast.core.TagClipResult
 
 internal enum class Speaking { IDLE, RECORDING, READING }
@@ -28,6 +30,7 @@ internal class TagClip(
     private val startClip: () -> StartResult,
     private val finishClip: suspend () -> TagClipResult,
     private val cancelClip: () -> Unit,
+    private val maxMs: Long = TAG_CLIP_MAX_MS,
 ) {
     var speaking by mutableStateOf(Speaking.IDLE)
         private set
@@ -37,17 +40,27 @@ internal class TagClip(
         private set
 
     private var reading: Job? = null
+    private var limit: Job? = null
 
     fun start(): StartResult {
         if (speaking != Speaking.IDLE) return StartResult.ALREADY_RECORDING
         val started = startClip()
-        if (started == StartResult.STARTED) speaking = Speaking.RECORDING
+        if (started == StartResult.STARTED) {
+            speaking = Speaking.RECORDING
+            // The core stops the microphone at the same limit: this moves the screen on to reading what was said.
+            limit = scope.launch {
+                delay(maxMs)
+                stop()
+            }
+        }
         return started
     }
 
-    /** Stops the recording and reads it. */
+    /** Stops the recording and reads it. A screen that goes to the background calls this too, so nothing said is lost. */
     fun stop() {
         if (speaking != Speaking.RECORDING) return
+        limit?.cancel()
+        limit = null
         speaking = Speaking.READING
         reading = scope.launch {
             val words = finishClip()
@@ -60,6 +73,8 @@ internal class TagClip(
 
     /** Drops a clip that still records or is read, for when the tag step closes. */
     fun close() {
+        limit?.cancel()
+        limit = null
         reading?.cancel()
         reading = null
         if (speaking == Speaking.RECORDING) cancelClip()

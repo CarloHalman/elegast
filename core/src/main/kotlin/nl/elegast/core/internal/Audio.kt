@@ -36,11 +36,14 @@ internal object AudioConfig {
 /**
  * Records the microphone as 16 kHz mono 16 bit PCM into a file, on its own thread. [onFailure] runs on that thread when
  * the microphone or the file fails before [stop]. [onBlock] sees every block on that thread once it is in the file.
+ * With [maxSamples] the recorder stops writing and lets go of the microphone once that many samples are in the file;
+ * [stop] then only closes it.
  */
 internal class PcmRecorder(
     private val file: File,
     private val onFailure: () -> Unit = {},
     private val onBlock: ((ShortArray, Int) -> Unit)? = null,
+    private val maxSamples: Long = Long.MAX_VALUE,
 ) {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
@@ -104,11 +107,19 @@ internal class PcmRecorder(
         try {
             PcmSink(file).use { sink ->
                 val writer = BlockWriter(sink, onBlock)
-                while (recording) {
+                while (recording && samplesWritten < maxSamples) {
                     val n = audioRecord.read(shorts, 0, shorts.size)
                     if (n < 0) throw IllegalStateException("The microphone stopped with error $n")
                     writer.write(shorts, n)
                     samplesWritten += n
+                }
+                // A full clip lets go of the microphone at once, whether or not anyone calls stop.
+                if (recording) {
+                    try {
+                        audioRecord.stop()
+                    } catch (e: IllegalStateException) {
+                        Log.d(LOG_TAG, "The microphone was stopped already: stop below still releases it.", e)
+                    }
                 }
             }
         } catch (e: Throwable) {

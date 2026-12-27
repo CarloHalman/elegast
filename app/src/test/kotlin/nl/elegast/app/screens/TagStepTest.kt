@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.FailureReason
 import nl.elegast.core.NoteStatus
@@ -273,6 +274,22 @@ class TagStepTest {
         rule.onNodeWithContentDescription("Stop dictating tags").performClick()
         rule.waitForIdle()
         field().assertFieldText("urgent call plumber")
+    }
+
+    @Test fun aDictationEndsWhenTheScreenGoesToTheBackgroundAndItsWordsAreKept() {
+        fake.clipResult = TagClipResult(listOf("call", "plumber"))
+        showStep()
+        rule.onNodeWithContentDescription("Dictate tags").performClick()
+        rule.waitForIdle()
+        assertEquals(0, fake.tagClipFinishes)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.waitForIdle()
+        assertEquals("the clip is finished, the microphone is closed", 1, fake.tagClipFinishes)
+        assertEquals("the words are kept, not dropped", 0, fake.tagClipCancels)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+        field().assertFieldText("call plumber")
+        rule.onNodeWithContentDescription("Dictate tags").assertIsDisplayed()
     }
 
     @Test fun aDictationThatFailsShowsItsError() {

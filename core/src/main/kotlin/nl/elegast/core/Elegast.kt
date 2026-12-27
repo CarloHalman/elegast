@@ -173,7 +173,7 @@ interface Elegast {
     /** Closes the tag step of note [noteId] without tags. The step of a newer note stays open. */
     fun dismissTagPrompt(noteId: String)
 
-    /** Starts recording a short spoken clip of tag words. */
+    /** Starts recording a short spoken clip of tag words. It stops by itself after [TAG_CLIP_MAX_MS]. */
     fun startTagClip(): StartResult
 
     /** Stops the clip and reads it. The words are lowercase without punctuation, ready to be used as typed words. */
@@ -250,6 +250,9 @@ enum class NoteMode(val id: String) {
 }
 
 enum class NoteStatus { RECORDING, PENDING, TRANSCRIBING, DONE, FAILED }
+
+/** The longest spoken tag clip in milliseconds. The core stops the microphone there, and a screen finishes the clip then. */
+const val TAG_CLIP_MAX_MS = 30_000L
 
 enum class StartResult {
     STARTED,

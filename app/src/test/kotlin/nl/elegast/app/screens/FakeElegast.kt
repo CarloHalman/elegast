@@ -96,6 +96,7 @@ class FakeElegast : Elegast {
     val tagCalls = mutableListOf<String>()
     var tagClipStarts = 0
     var tagClipCancels = 0
+    var tagClipFinishes = 0
 
     // Setup helpers for the tests.
 
@@ -346,7 +347,10 @@ class FakeElegast : Elegast {
         return clipStartResult
     }
 
-    override suspend fun finishTagClip(): TagClipResult = clipResult
+    override suspend fun finishTagClip(): TagClipResult {
+        tagClipFinishes++
+        return clipResult
+    }
 
     override fun cancelTagClip() {
         tagClipCancels++

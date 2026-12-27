@@ -38,6 +38,30 @@ class TagClipTest {
     }
 
     @Test
+    fun aClipThatRunsToTheLimitIsStoppedAndRead() {
+        val limited = TagClip(scope, { startResult }, { reading.await() }, { cancels++ }, maxMs = 30)
+        limited.start()
+        assertEquals(Speaking.RECORDING, limited.speaking)
+        val until = System.currentTimeMillis() + 5_000
+        while (limited.speaking == Speaking.RECORDING && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(Speaking.READING, limited.speaking)
+        reading.complete(TagClipResult(listOf("work")))
+        while (limited.speaking != Speaking.IDLE && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(listOf("work"), limited.takeResult()?.words)
+        assertEquals(0, cancels)
+    }
+
+    @Test
+    fun stoppingBeforeTheLimitLeavesNoSecondStop() {
+        var finishes = 0
+        val limited = TagClip(scope, { startResult }, { finishes++; TagClipResult(emptyList()) }, { cancels++ }, maxMs = 100)
+        limited.start()
+        limited.stop()
+        Thread.sleep(300)
+        assertEquals(1, finishes)
+    }
+
+    @Test
     fun closingWhileRecordingCancelsTheClip() {
         clip.start()
         clip.close()
