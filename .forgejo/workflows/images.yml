@@ -1,0 +1,47 @@
+# The image check. Every repository gets this file from the template and never edits it.
+# It follows the Docker images that the repository's Dockerfiles and compose files name, apart from the nightly and from the
+# pull request checks. An image is known by its fingerprint (the digest of its linux/amd64 manifest), not by its tag, pinned
+# or not. A fingerprint with no saved package list is downloaded once, whatever its size, and its full package list is saved
+# in the shared store (generic packages of the organisation, in Forgejo's package storage) before the merge; a fingerprint
+# with a list is not downloaded again. Every run then looks the saved lists up against the OSV database.
+# Two ways in: once a night (the cron line below, in UTC, whether or not main changed), and on a pull request into main. On
+# the night a new hole, or a published fix for a known hole, ends the run red (the status forgejo-ci/images on the head of
+# main is failure); a known hole with no fix is listed and stays green. On a pull request holes only warn: the status is
+# success with a text starting "warning: ", and every line says action: note.
+# It runs on the trusted runner and nowhere else: it alone writes the store (the token IMAGE_STORE_TOKEN is in the runner's
+# env file, no workflow file names one), and the package lists must come from a download this job made itself. No file of the
+# repository is run: git reads the Dockerfiles and compose files, the registry gives the layers, osv-scanner reads them.
+# The job image is not named here: the runner label ci-trusted maps to it.
+name: images
+
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+# A new push to a pull request stops the run before it (nothing is half saved: a list is stored only when it is whole). The
+# runs of the night wait for each other, since each one brings the record of known holes up to date.
+concurrency:
+  group: images-${{ github.repository }}-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ENTRY_SERVER_URL: ${{ github.server_url }}
+  ENTRY_REPOSITORY: ${{ github.repository }}
+  ENTRY_PR: ${{ github.event.pull_request.number }}
+  ENTRY_BASE_REF: ${{ github.event.pull_request.base.ref }}
+  ENTRY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  ENTRY_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  ENTRY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
+  ENTRY_TOKEN: ${{ github.token }}
+  ENTRY_REF: ${{ github.ref }}
+
+jobs:
+  images:
+    runs-on: ci-trusted
+    timeout-minutes: 20
+    steps:
+      - run: ci-entry images
