@@ -50,9 +50,15 @@ class NoteScreenTest {
         rule.onNodeWithText("Call the plumber about the leak").assertIsDisplayed()
         rule.onNodeWithText("home").assertIsDisplayed()
         rule.onNodeWithText("urgent").assertIsDisplayed()
-        rule.onNodeWithText("Nederlands").assertIsDisplayed()
+        rule.onNodeWithText("Dutch").assertIsDisplayed()
         rule.onNodeWithText("Quick").assertIsDisplayed()
         rule.onNodeWithText("00:12").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "nl") fun theLanguageIsNamedInTheScreenLanguage() {
+        fake.setNotes(testNote("n1", "Call the plumber", language = "en"))
+        show()
+        rule.onNodeWithText("Engels").assertIsDisplayed()
     }
 
     @Test fun aNoteWithoutSpeechSaysSoInTheTitle() {

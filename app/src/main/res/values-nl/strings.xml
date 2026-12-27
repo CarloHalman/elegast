@@ -1,4 +1,6 @@
 <resources>
+    <!-- The language tag of these texts. Language names are shown in this language. -->
+    <string name="screen_language">nl</string>
     <string name="action_back">Terug</string>
     <string name="action_cancel">Annuleren</string>
     <string name="action_delete">Verwijderen</string>

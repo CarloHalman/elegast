@@ -22,6 +22,7 @@ import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.SettingRow
 import nl.elegast.core.Elegast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -37,7 +38,8 @@ fun LanguageRow(elegast: Elegast) {
     var open by remember { mutableStateOf(false) }
     val chosen = settings.speechLanguage?.takeIf { active == null || it in active.languages }
     val phone = stringResource(R.string.settings_language_phone)
-    val value = chosen?.let(::languageName) ?: phone
+    val context = LocalContext.current
+    val value = chosen?.let { languageName(context, it) } ?: phone
     Box {
         SettingRow(
             stringResource(R.string.settings_language),
@@ -48,10 +50,10 @@ fun LanguageRow(elegast: Elegast) {
             Icon(Icons.ChevronRight, null, tint = LocalPalette.current.muted, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(260.dp)) {
-            val options = listOf<String?>(null) + (active?.languages.orEmpty().sortedBy(::languageName))
+            val options = listOf<String?>(null) + (active?.languages.orEmpty().sortedBy { languageName(context, it) })
             options.forEach { code ->
                 DropdownMenuItem(
-                    text = { Text(code?.let(::languageName) ?: phone, fontWeight = FontWeight.SemiBold) },
+                    text = { Text(code?.let { languageName(context, it) } ?: phone, fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.heightIn(min = 56.dp),
                     trailingIcon = { if (code == chosen) Icon(Icons.Check, stringResource(R.string.state_selected), Modifier.size(20.dp)) },
                     onClick = {

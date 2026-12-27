@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class LibraryFilterTest {
@@ -57,9 +58,37 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun languageNamesAreNative() {
-        assertEquals("Nederlands", languageName("nl"))
-        assertEquals("English", languageName("en"))
+    fun languageNamesAreInTheScreenLanguage() {
+        assertEquals("Dutch", languageName(context, "nl"))
+        assertEquals("English", languageName(context, "en"))
+        assertEquals("Norwegian Nynorsk", languageName(context, "nn"))
+        assertEquals("Latin", languageName(context, "la"))
+    }
+
+    @Test
+    @Config(qualifiers = "nl")
+    fun aDutchScreenNamesEveryLanguageInDutch() {
+        assertEquals("Engels", languageName(context, "en"))
+        assertEquals("Latijn", languageName(context, "la"))
+        assertEquals("Nederlands", languageName(context, "nl"))
+    }
+
+    @Test
+    @Config(qualifiers = "es")
+    fun aSpanishScreenCapitalisesTheNames() {
+        assertEquals("Inglés", languageName(context, "en"))
+        assertEquals("Neerlandés", languageName(context, "nl"))
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun aPhoneLanguageWithoutTextsNamesLanguagesInEnglish() {
+        assertEquals("Dutch", languageName(context, "nl"))
+    }
+
+    @Test
+    fun anUnknownCodeIsShownAsItIs() {
+        assertEquals("XX", languageName(context, "xx"))
     }
 
     @Test

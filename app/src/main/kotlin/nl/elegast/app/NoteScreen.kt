@@ -190,7 +190,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                         Meta(dayTimeLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now))
                         Meta(clock(current.totalDurationMs))
                         // One place for the state and then the language, so the end of the transcription changes one word only.
-                        if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status)) else summary.language?.let { Meta(languageName(it)) }
+                        if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status)) else summary.language?.let { Meta(languageName(LocalContext.current, it)) }
                         if (summary.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
                     }
                     FlowRow(

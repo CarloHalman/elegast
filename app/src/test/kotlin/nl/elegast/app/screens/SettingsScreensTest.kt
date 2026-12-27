@@ -121,11 +121,11 @@ class SettingsHomeTest {
         rule.waitForIdle()
         rule.menuItem("Phone language").assertIsDisplayed()
         rule.menuItem("English").assertIsDisplayed()
-        rule.menuItem("Español").assertIsDisplayed()
-        rule.menuItem("Nederlands").assertIsDisplayed().performClick()
+        rule.menuItem("Spanish").assertIsDisplayed()
+        rule.menuItem("Dutch").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals(listOf<String?>("nl"), fake.speechLanguageCalls)
-        rule.onNodeWithText("Nederlands. Applies from the next note.").assertIsDisplayed()
+        rule.onNodeWithText("Dutch. Applies from the next note.").assertIsDisplayed()
         rule.onNodeWithText("Language").performClick()
         rule.waitForIdle()
         rule.menuItem("Phone language").performClick()
@@ -146,7 +146,7 @@ class SettingsHomeTest {
         rule.onNodeWithText("Not needed: Test model finds the language itself").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Language").performClick()
         rule.waitForIdle()
-        rule.onAllNodesWithText("Nederlands").assertCountEquals(0)
+        rule.onAllNodesWithText("Dutch").assertCountEquals(0)
         assertTrue(fake.speechLanguageCalls.isEmpty())
     }
 

@@ -1,4 +1,6 @@
 <resources>
+    <!-- The language tag of these texts. Language names are shown in this language. -->
+    <string name="screen_language">en</string>
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>

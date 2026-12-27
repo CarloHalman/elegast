@@ -255,7 +255,7 @@ class ActivityFlowTest {
         rule.waitForIdle()
         rule.menuItem("Language").performClick()
         rule.waitForIdle()
-        rule.menuItem("Nederlands").performClick()
+        rule.menuItem("Dutch").performClick()
         rule.waitForIdle()
         rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
         rotate()

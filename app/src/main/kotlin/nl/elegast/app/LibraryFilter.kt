@@ -51,12 +51,19 @@ data class LibraryFilter(
     }
 }
 
-/** The native name of a language code, for example `nl` becomes Nederlands. */
-fun languageName(code: String): String {
-    val locale = Locale.forLanguageTag(code)
-    val name = locale.getDisplayLanguage(locale)
-    return if (name.isBlank() || name == code) code.uppercase(Locale.ROOT) else name.replaceFirstChar { it.titlecase(locale) }
+/**
+ * The name of a language code in the language of the screen, capitalised for it: `nl` is Dutch on an English screen,
+ * Nederlands on a Dutch one and Neerlandés on a Spanish one. Every screen names languages this one way.
+ */
+fun languageName(context: Context, code: String): String = languageName(code, screenLocale(context))
+
+fun languageName(code: String, screen: Locale): String {
+    val name = Locale.forLanguageTag(code).getDisplayName(screen)
+    return if (name.isBlank() || name.equals(code, ignoreCase = true)) code.uppercase(Locale.ROOT) else name.replaceFirstChar { it.titlecase(screen) }
 }
+
+/** The language the screens are written in: the phone language when the app has its texts, else English. */
+fun screenLocale(context: Context): Locale = Locale.forLanguageTag(context.getString(R.string.screen_language))
 
 private fun weekdayDay() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 private fun dayOnly() = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())

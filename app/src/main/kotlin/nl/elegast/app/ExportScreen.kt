@@ -284,7 +284,7 @@ private fun MassScope(
         }
         ChipRow(stringResource(R.string.export_language), if (languages?.isEmpty() == true) stringResource(R.string.export_no_languages) else null) {
             languages.orEmpty().forEach { code ->
-                ElegastChip(languageName(code), code in filter.languages, { onChange(filter.copy(languages = filter.languages.toggled(code))) })
+                ElegastChip(languageName(LocalContext.current, code), code in filter.languages, { onChange(filter.copy(languages = filter.languages.toggled(code))) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

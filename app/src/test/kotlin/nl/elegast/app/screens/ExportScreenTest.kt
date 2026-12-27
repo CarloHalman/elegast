@@ -218,7 +218,7 @@ class ExportScreenTest {
             testNote("n3", "Third note", language = "de"),
         )
         show(null)
-        rule.onNodeWithText("Nederlands").performClick()
+        rule.onNodeWithText("Dutch").performClick()
         rule.onNodeWithText("English").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("2 notes match").assertIsDisplayed()

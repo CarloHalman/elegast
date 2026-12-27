@@ -1,4 +1,6 @@
 <resources>
+    <!-- The language tag of these texts. Language names are shown in this language. -->
+    <string name="screen_language">es</string>
     <string name="action_back">Atrás</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_delete">Eliminar</string>

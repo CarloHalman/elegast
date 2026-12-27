@@ -334,7 +334,7 @@ private fun FilterMenu(
                 FilterItem(stringResource(R.string.filter_date), dateSummary(filter), onDate)
                 FilterItem(stringResource(R.string.filter_mode), stringResource(filter.modes.singleOrNull()?.label() ?: R.string.filter_any), { onPage(FilterPage.MODE) })
                 FilterItem(stringResource(R.string.filter_tags), when (filter.tagIds.size) { 0 -> stringResource(R.string.filter_any); 1 -> tags.firstOrNull { it.id in filter.tagIds }?.label ?: pluralStringResource(R.plurals.tag_count, 1, 1); else -> pluralStringResource(R.plurals.tag_count, filter.tagIds.size, filter.tagIds.size) }, { onPage(FilterPage.TAGS) })
-                FilterItem(stringResource(R.string.filter_language), filter.languages.singleOrNull()?.let(::languageName) ?: stringResource(R.string.filter_any), { onPage(FilterPage.LANGUAGE) })
+                FilterItem(stringResource(R.string.filter_language), filter.languages.singleOrNull()?.let { languageName(LocalContext.current, it) } ?: stringResource(R.string.filter_any), { onPage(FilterPage.LANGUAGE) })
                 Divider(Modifier.padding(vertical = 4.dp))
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.filter_clear), fontWeight = FontWeight.SemiBold) },
@@ -365,7 +365,7 @@ private fun FilterMenu(
                 BackItem(onPage)
                 CheckItem(stringResource(R.string.filter_any), filter.languages.isEmpty()) { onChange(filter.copy(languages = emptySet())); onPage(FilterPage.MAIN) }
                 languages.forEach { code ->
-                    CheckItem(languageName(code), filter.languages == setOf(code)) { onChange(filter.copy(languages = setOf(code))); onPage(FilterPage.MAIN) }
+                    CheckItem(languageName(LocalContext.current, code), filter.languages == setOf(code)) { onChange(filter.copy(languages = setOf(code))); onPage(FilterPage.MAIN) }
                 }
             }
         }

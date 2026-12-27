@@ -201,7 +201,7 @@ class LibraryScreenTest {
         rule.waitForIdle()
         rule.menuItem("Language").performClick()
         rule.waitForIdle()
-        rule.menuItem("Nederlands").performClick()
+        rule.menuItem("Dutch").performClick()
         rule.waitForIdle()
         assertEquals(setOf("nl"), fake.noteQueries.last().second.languages)
         rule.onNodeWithText("2").assertIsDisplayed()
