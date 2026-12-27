@@ -32,6 +32,8 @@ internal class QueueRunner(
     private val live: LiveTranscript,
     private val speakerModels: SpeakerModels,
     private val diarizer: Diarizer,
+    /** Called when a note waits and the model cannot read: it may make a model that is on the phone active. */
+    private val pickModel: () -> Unit = {},
 ) {
     private val queueLock = Mutex()
     private val retentionLock = Mutex()
@@ -102,6 +104,7 @@ internal class QueueRunner(
             if (!recovered || stuckRows) recoverAfterRestart()
             queueLock.withLock {
                 try {
+                    if (!speech.ready() && pipeline.nextPending() != null) pickModel()
                     if (!paused.value && (pipeline.needsEncoding() || (speech.ready() && pipeline.nextPending() != null))) {
                         // Without the foreground the process may be killed while it reads, and two kills mark a healthy
                         // note failed. So the queue pauses as when the service is refused the foreground.

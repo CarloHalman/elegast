@@ -63,7 +63,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val tagDao = db.tags()
     private val tagService = TagService(RoomTagStore(db))
     private val store = SettingsStore(context.getSharedPreferences("voice_notes", Context.MODE_PRIVATE))
-    private val models = ModelManager(context, scope, store.value.activeModelId)
+    // When the active model is not on the phone, a model that is takes over after its download and when a note waits.
+    private val models = ModelManager(context, scope, store.value.activeModelId, onActivated = store::setActiveModel)
     private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
@@ -71,7 +72,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
-    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels))
+    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels), pickModel = { models.activatePresent() })
     private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
 
     /** For the bench build, which measures the reading on the phone. */

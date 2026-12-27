@@ -42,6 +42,8 @@ internal class ModelManager(
     private val limits: UnpackLimits = UnpackLimits(),
     /** The free space of the storage the models go to. */
     private val freeBytes: () -> Long = { context.noBackupFilesDir.usableSpace },
+    /** Hears the id of a model this manager made active by itself, see [activatePresent], so the setting can follow. */
+    private val onActivated: (String) -> Unit = {},
 ) {
     private val root = File(context.noBackupFilesDir, "models")
     private val partFile = File(root, "model-archive.part")
@@ -100,6 +102,27 @@ internal class ModelManager(
 
     /** The ids of the models that are on the phone, complete and ready to read. */
     fun installed(): List<String> = specs.map { it.id }.filter { mutableStates.value[it] is ModelState.Ready }
+
+    /**
+     * Makes a model that is on the phone active when the active one is not, and gives its id, or null when nothing
+     * changed. [preferred] goes first when it is on the phone, such as the model whose download just finished. A model
+     * that is on the phone is never switched away from. So notes are read as soon as any model is there.
+     */
+    fun activatePresent(preferred: String? = null): String? {
+        val picked = synchronized(lock) {
+            if (isPresent(active)) return null
+            val states = mutableStates.value
+            val id = preferred?.takeIf { states[it] is ModelState.Ready } ?: specs.firstOrNull { states[it.id] is ModelState.Ready }?.id ?: return null
+            active = id
+            mutableState.value = states.getValue(id)
+            id
+        }
+        onActivated(picked)
+        return picked
+    }
+
+    /** Called with [lock] held: the files of model [id] are complete and no delete of them waits. A download over them leaves them in place until it is done. */
+    private fun isPresent(id: String) = (deletesPending[id] ?: 0) == 0 && filesOf(id).isComplete()
 
     /** Makes [id] the active model. An id that is not in the registry is ignored. */
     fun activate(id: String): Unit = synchronized(lock) {
@@ -185,6 +208,7 @@ internal class ModelManager(
                     root.mkdirs()
                     block(report)
                     report(ModelState.Ready(filesOf(id).sizeBytes()))
+                    if (synchronized(lock) { generation == current }) activatePresent(preferred = id)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Throwable) {

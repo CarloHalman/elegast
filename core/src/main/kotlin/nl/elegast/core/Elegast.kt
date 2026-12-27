@@ -136,7 +136,9 @@ interface Elegast {
 
     /**
      * Makes this model the one that reads new notes. It also becomes the model of [modelState]. An unknown id does
-     * nothing. A model that is not on the phone can be made active: notes then wait until it is downloaded.
+     * nothing. A model that is not on the phone can be made active: notes then wait until it is downloaded, or until
+     * another model is on the phone. While the active model is not on the phone, a model that is takes over by itself
+     * after its download and when a note waits; a model that is on the phone is never switched away from.
      */
     fun setActiveModel(id: String)
 

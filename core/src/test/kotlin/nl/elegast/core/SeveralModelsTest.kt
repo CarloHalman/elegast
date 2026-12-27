@@ -68,12 +68,20 @@ class SeveralModelsTest {
         server.stop(0)
     }
 
-    private fun manager(active: String = "model-a"): ModelManager {
-        val dir = File(tmp.root, "no-backup").also { it.mkdirs() }
+    private val noBackup get() = File(tmp.root, "no-backup").also { it.mkdirs() }
+
+    private fun manager(active: String = "model-a", onActivated: (String) -> Unit = {}): ModelManager {
+        val dir = noBackup
         val context = object : ContextWrapper(null) {
             override fun getNoBackupFilesDir(): File = dir
         }
-        return ModelManager(context, scope, active, listOf(a, b))
+        return ModelManager(context, scope, active, listOf(a, b), onActivated = onActivated)
+    }
+
+    /** Puts the files of model [spec] on the storage, as an earlier download left them. */
+    private fun installed(spec: ModelSpec) {
+        val dir = File(noBackup, "models/${spec.id}").also { it.mkdirs() }
+        spec.files.forEach { File(dir, it).writeText("$it content") }
     }
 
     private fun until(what: String, condition: () -> Boolean) = runBlocking {
@@ -97,9 +105,8 @@ class SeveralModelsTest {
 
     @Test
     fun theStateFollowsTheActiveModel() {
+        installed(b)
         val models = manager()
-        models.download(url, "model-b")
-        until("b") { models.ready("model-b") }
         // The active model is a, which is not there.
         assertEquals(ModelState.Missing, models.state.value)
         assertEquals(listOf("model-b"), models.installed())
@@ -111,6 +118,52 @@ class SeveralModelsTest {
 
         models.activate("unknown")
         assertEquals("model-b", models.activeId)
+    }
+
+    @Test
+    fun aDownloadedModelTakesOverWhenTheActiveOneIsNotOnThePhone() {
+        val activated = mutableListOf<String>()
+        val models = manager(onActivated = { activated += it })
+        models.download(url, "model-b")
+        until("b active") { models.activeId == "model-b" }
+
+        assertTrue(models.state.value is ModelState.Ready)
+        assertEquals(listOf("model-b"), activated)
+    }
+
+    @Test
+    fun aWaitingNoteGetsAModelThatIsOnThePhone() {
+        installed(b)
+        val activated = mutableListOf<String>()
+        val models = manager(onActivated = { activated += it })
+
+        assertEquals("model-b", models.activatePresent())
+        assertEquals("model-b", models.activeId)
+        assertTrue(models.state.value is ModelState.Ready)
+        assertEquals(listOf("model-b"), activated)
+    }
+
+    @Test
+    fun aModelOnThePhoneIsNeverSwitchedAwayFrom() {
+        installed(a)
+        installed(b)
+        val activated = mutableListOf<String>()
+        val models = manager(onActivated = { activated += it })
+
+        assertEquals(null, models.activatePresent(preferred = "model-b"))
+        models.download(url, "model-b")
+        until("b") { models.ready("model-b") }
+        assertEquals(null, models.activatePresent())
+
+        assertEquals("model-a", models.activeId)
+        assertEquals(emptyList<String>(), activated)
+    }
+
+    @Test
+    fun withoutAnyModelOnThePhoneTheActiveOneStays() {
+        val models = manager()
+        assertEquals(null, models.activatePresent())
+        assertEquals("model-a", models.activeId)
     }
 
     @Test
