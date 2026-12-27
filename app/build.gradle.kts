@@ -27,6 +27,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // The app speaks English, Dutch and Spanish: the strings of the libraries in other languages are left out.
+    androidResources {
+        localeFilters += listOf("en", "nl", "es")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

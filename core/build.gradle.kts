@@ -44,6 +44,7 @@ abstract class PinnedFetch : DefaultTask() {
 
 // The sherpa-onnx Android archive holds the speech engine: Kotlin classes and native libraries. Only the phone type
 // (arm64-v8a) is taken. Add more in the Gradle property elegastAbis, for example "arm64-v8a,x86_64" for an emulator.
+// Only the JNI library and the ONNX runtime it links to are taken: the C and C++ interface libraries are never loaded.
 abstract class FetchSherpa : PinnedFetch() {
     @get:Input
     abstract val abis: ListProperty<String>
@@ -63,6 +64,7 @@ abstract class FetchSherpa : PinnedFetch() {
             "sherpa-onnx-$version.aar",
         )
 
+        val nativeLibs = setOf("libsherpa-onnx-jni.so", "libonnxruntime.so")
         val jarTarget = classesJar.get().asFile
         val jniTarget = jniDir.get().asFile
         jniTarget.deleteRecursively()
@@ -72,7 +74,7 @@ abstract class FetchSherpa : PinnedFetch() {
                 val name = entry.name
                 val target = when {
                     name == "classes.jar" -> jarTarget
-                    abis.get().any { name.startsWith("jni/$it/") } && name.endsWith(".so") -> jniTarget.resolve(name.removePrefix("jni/"))
+                    abis.get().any { name.startsWith("jni/$it/") } && name.substringAfterLast('/') in nativeLibs -> jniTarget.resolve(name.removePrefix("jni/"))
                     else -> null
                 } ?: return@forEach
                 target.parentFile.mkdirs()
