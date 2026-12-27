@@ -1,6 +1,8 @@
 package nl.elegast.app
 
 import nl.elegast.core.LiveText
+import nl.elegast.core.Note
+import nl.elegast.core.NoteStatus
 
 /**
  * How long the lines of recent notes stay on the record screen, in one place so it can be tuned. A line counts its age
@@ -27,15 +29,29 @@ internal object LineAge {
 
 /**
  * One line on the record screen: said at [saidAtMillis] on the wall clock, [startMs] into its note, with the words the
- * next reading may still change in [tentative].
+ * next reading may still change in [tentative]. [speaker] is the core's speaker of a meeting line, null when not known,
+ * and [speakerNumber] its number.
  */
 internal data class RecentLine(
     val saidAtMillis: Long,
     val startMs: Long,
     val text: String,
     val tentative: String = "",
+    val speaker: String? = null,
+    val speakerNumber: Int? = null,
 )
 
-/** The lines the record screen shows for the last recording, each with the time it was said. */
-internal fun recentLines(live: LiveText): List<RecentLine> =
-    live.lines.map { RecentLine(live.startedAtMillis + it.startMs, it.startMs, it.text, it.tentative) }
+/**
+ * The lines the record screen shows for the last recording: its live lines, or, for a meeting that is read and split by
+ * speaker, the lines of the saved [meeting], which know who said them.
+ */
+internal fun recentLines(live: LiveText, meeting: Note?): List<RecentLine> {
+    val saved = meeting?.takeIf { it.summary.id == live.noteId && it.summary.status == NoteStatus.DONE && it.segments.isNotEmpty() }
+    if (saved != null) {
+        val start = saved.summary.createdAtMillis
+        return saved.segments.flatMap { segment ->
+            segment.lines.map { RecentLine(start + it.startMs, it.startMs, it.text, speaker = segment.speaker, speakerNumber = segment.speakerNumber) }
+        }
+    }
+    return live.lines.map { RecentLine(live.startedAtMillis + it.startMs, it.startMs, it.text, it.tentative) }
+}

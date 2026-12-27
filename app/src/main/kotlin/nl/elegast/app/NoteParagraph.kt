@@ -104,5 +104,4 @@ internal fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onD
 
 /** The core gives a number for its speakers. The screen writes the name in the language of the phone. */
 @Composable
-private fun speakerLabel(segment: Segment): String =
-    segment.speakerNumber?.let { stringResource(R.string.speaker_label, it) } ?: segment.speaker.orEmpty()
+private fun speakerLabel(segment: Segment): String = speakerName(segment.speaker.orEmpty(), segment.speakerNumber)

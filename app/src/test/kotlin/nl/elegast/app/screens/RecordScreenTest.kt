@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.LiveText
 import nl.elegast.core.ModelState
+import nl.elegast.core.Note
+import nl.elegast.core.Segment
 import nl.elegast.core.TextLine
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
@@ -240,6 +242,35 @@ class RecordScreenTest {
         rule.settle()
         rule.onNodeWithText("0:00").assertIsDisplayed()
         rule.onNodeWithText("1:05").assertIsDisplayed()
+    }
+
+    @Test fun aReadMeetingShowsWhoSpeaksAboveEachRunOfLines() {
+        val start = AppClock.now()
+        val meeting = Note(
+            testNote("m1", "Standup", mode = NoteMode.MEETING, createdAtMillis = start).summary,
+            listOf(
+                Segment(0, 0, 5_000, "Speaker 1", "Shall we start? Yes.", listOf(TextLine(0, "Shall we start?"), TextLine(2_000, "Yes."))),
+                Segment(1, 6_000, 9_000, "Speaker 2", "Fine by me"),
+                Segment(2, 10_000, 12_000, "Speaker 1", "Good"),
+            ),
+        )
+        fake.setNotes(meeting)
+        fake.setLiveText(LiveText("m1", NoteMode.MEETING, start, listOf(TextLine(0, "Shall we start yes fine by me good"))))
+        show()
+        rule.onNodeWithText("Shall we start?").assertIsDisplayed()
+        rule.onNodeWithText("Fine by me").assertIsDisplayed()
+        rule.onAllNodesWithText("Speaker 1").assertCountEquals(2)
+        rule.onAllNodesWithText("Speaker 2").assertCountEquals(1)
+        rule.onAllNodesWithText("Shall we start yes fine by me good").assertCountEquals(0)
+    }
+
+    @Test fun aMeetingNotReadYetShowsItsLiveLinesWithoutSpeakers() {
+        show()
+        fake.start(NoteMode.MEETING)
+        fake.setLive("Shall we start")
+        rule.settle()
+        rule.onNodeWithText("Shall we start").assertIsDisplayed()
+        rule.onAllNodesWithText("Speaker 1").assertCountEquals(0)
     }
 
     @Test fun theLinesKeepFadingAfterTheNoteEnds() {
