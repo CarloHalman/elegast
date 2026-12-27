@@ -10,13 +10,12 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.FailureReason
@@ -70,8 +69,11 @@ internal class ModelManager(
     /** The state of the active model. */
     val state: StateFlow<ModelState> = mutableState
 
-    /** Runs the download, unpack and delete jobs one at a time, so no two of them use the model files together. */
-    private val work = Mutex()
+    /**
+     * Guarded by [lock]: the newest download, unpack or delete job. Each new job waits until it ended, so the jobs run one
+     * at a time and in the order they were asked for, and no two of them use the model files together.
+     */
+    private var lastWork: Job? = null
 
     /** Guarded by [lock]. */
     private var job: Job? = null
@@ -180,14 +182,14 @@ internal class ModelManager(
         }
         deletesPending.merge(id, 1, Int::plus)
         setState(id, ModelState.Missing)
-        scope.launch(Dispatchers.IO) {
+        val before = lastWork
+        lastWork = scope.launch(Dispatchers.IO) {
             try {
-                work.withLock {
-                    unloaded {
-                        dirOf(id).deleteRecursively()
-                        partFile.delete()
-                        partUrlFile.delete()
-                    }
+                waitFor(before)
+                unloaded {
+                    dirOf(id).deleteRecursively()
+                    partFile.delete()
+                    partUrlFile.delete()
                 }
             } finally {
                 synchronized(lock) { deletesPending.merge(id, -1, Int::plus) }
@@ -202,20 +204,27 @@ internal class ModelManager(
         val report = { state: ModelState -> publish(current, id, state) }
         busyId = id
         setState(id, initial)
+        val before = lastWork
         job = scope.launch(Dispatchers.IO) {
-            work.withLock {
-                try {
-                    root.mkdirs()
-                    block(report)
-                    report(ModelState.Ready(filesOf(id).sizeBytes()))
-                    if (synchronized(lock) { generation == current }) activatePresent(preferred = id)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    report(ModelState.Failed(Failures.rawOf(e), Failures.reasonOf(e)))
-                }
+            waitFor(before)
+            try {
+                root.mkdirs()
+                block(report)
+                report(ModelState.Ready(filesOf(id).sizeBytes()))
+                if (synchronized(lock) { generation == current }) activatePresent(preferred = id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                report(ModelState.Failed(Failures.rawOf(e), Failures.reasonOf(e)))
             }
         }
+        lastWork = job
+    }
+
+    /** Waits until [before] ended, also when this job is cancelled meanwhile, so two jobs never overlap. */
+    private suspend fun CoroutineScope.waitFor(before: Job?) {
+        withContext(NonCancellable) { before?.join() }
+        ensureActive()
     }
 
     private fun publish(jobGeneration: Int, id: String, state: ModelState) = synchronized(lock) {
