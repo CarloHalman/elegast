@@ -611,6 +611,29 @@ class ModelAddScreenTest {
         assertEquals(listOf("download:a"), fake.modelCalls)
     }
 
+    @Test fun aLinkThatIsNotHttpsIsRefusedWithAMessageAndNothingIsDownloaded() {
+        fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
+        show()
+        rule.onNode(hasSetTextAction()).performTextReplacement("http://example.org/mine.tar.bz2")
+        rule.waitForIdle()
+        rule.onNodeWithText("Download from this link").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Only links that start with https:// are accepted. Nothing was downloaded.").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).assertFieldText("http://example.org/mine.tar.bz2")
+        assertTrue(fake.modelCalls.isEmpty())
+        // The card of the active model uses the same address, so it does not download either.
+        rule.onNodeWithContentDescription("Download").performClick()
+        rule.waitForIdle()
+        assertTrue(fake.modelCalls.isEmpty())
+        // Typing again clears the message, and a good link downloads.
+        rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/mine.tar.bz2")
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Only links that start with https:// are accepted. Nothing was downloaded.").assertCountEquals(0)
+        rule.onNodeWithText("Download from this link").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("download:a"), fake.modelCalls)
+    }
+
     @Test fun anEmptyAddressFallsBackToTheDefault() {
         fake.setModels(info("a", "Alpha", ModelState.Missing, active = true))
         show()

@@ -185,6 +185,7 @@
     <string name="models_own">Your own link or file</string>
     <string name="models_own_hint">For the model that is marked active, which must not be on the phone yet. A different address replaces its own for the next download.</string>
     <string name="models_download_link">Download from this link</string>
+    <string name="models_link_refused">Only links that start with https:// are accepted. Nothing was downloaded.</string>
     <string name="models_import_file">Import a file</string>
     <string name="model_download">Download</string>
     <string name="action_stop">Stop</string>

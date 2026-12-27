@@ -185,6 +185,7 @@
     <string name="models_own">Je eigen link of bestand</string>
     <string name="models_own_hint">Voor het model dat als actief is gemarkeerd en nog niet op de telefoon mag staan. Een ander adres vervangt zijn eigen adres voor de volgende download.</string>
     <string name="models_download_link">Downloaden van deze link</string>
+    <string name="models_link_refused">Alleen links die met https:// beginnen worden geaccepteerd. Er is niets gedownload.</string>
     <string name="models_import_file">Een bestand importeren</string>
     <string name="model_download">Downloaden</string>
     <string name="action_stop">Stop</string>

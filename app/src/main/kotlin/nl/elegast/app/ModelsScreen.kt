@@ -214,11 +214,17 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
     val active = models.firstOrNull { it.active }
     var url by rememberSaveable { mutableStateOf(settings.modelUrl) }
 
+    // A link the core refuses (not https) stays in the field so it can be corrected, with a message under it.
+    var refused by rememberSaveable { mutableStateOf(false) }
+
     // The address is saved when the field is left, on done and before a download, so it can be cleared and typed in freely.
-    fun saveUrl() {
-        if (url == settings.modelUrl) return
-        elegast.setModelUrl(url)
-        url = elegast.settings.value.modelUrl
+    // False when the core refused it: nothing is downloaded then.
+    fun saveUrl(): Boolean {
+        if (url == settings.modelUrl) return true
+        val kept = elegast.setModelUrl(url)
+        refused = !kept
+        if (kept) url = elegast.settings.value.modelUrl
+        return kept
     }
     DisposableEffect(Unit) { onDispose { saveUrl() } }
     val importArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -236,7 +242,7 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (offered.isEmpty()) Text(stringResource(R.string.models_all_here), color = muted, style = MaterialTheme.typography.bodyMedium)
             offered.forEach { model ->
-                OfferCard(model, onGet = { if (model.active) saveUrl(); elegast.downloadModel(model.id) }, onCancel = { elegast.cancelModelDownload(model.id) })
+                OfferCard(model, onGet = { if (!model.active || saveUrl()) elegast.downloadModel(model.id) }, onCancel = { elegast.cancelModelDownload(model.id) })
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -246,10 +252,11 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
                 color = muted,
                 style = MaterialTheme.typography.bodySmall,
             )
-            Field(url, { url = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !activeBusy, onDone = { saveUrl() })
+            Field(url, { url = it; refused = false }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveUrl() }, enabled = !activeBusy, onDone = { saveUrl() })
+            if (refused) Text(stringResource(R.string.models_link_refused), color = LocalPalette.current.mark2, style = MaterialTheme.typography.bodySmall)
             ElegastButton(
                 stringResource(R.string.models_download_link),
-                { saveUrl(); active?.let { elegast.downloadModel(it.id) } },
+                { if (saveUrl()) active?.let { elegast.downloadModel(it.id) } },
                 Modifier.fillMaxWidth(),
                 enabled = active != null && !activeBusy && !activeReady && url.isNotBlank(),
             )

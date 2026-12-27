@@ -191,6 +191,7 @@
     <string name="models_own">Tu propio enlace o archivo</string>
     <string name="models_own_hint">Para el modelo marcado como activo, que aún no debe estar en el teléfono. Otra dirección reemplaza la suya para la próxima descarga.</string>
     <string name="models_download_link">Descargar desde este enlace</string>
+    <string name="models_link_refused">Solo se aceptan enlaces que empiezan por https://. No se descargó nada.</string>
     <string name="models_import_file">Importar un archivo</string>
     <string name="model_download">Descargar</string>
     <string name="action_stop">Detener</string>
