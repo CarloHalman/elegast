@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -330,7 +332,8 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
     Column(Modifier.recordWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.fillMaxWidth().height(36.dp).testTag("waveform"))
         Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-            Text(clock(elapsed), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // Tabular digits, so the time does not move sideways as it counts.
+            Text(clock(elapsed), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -434,8 +437,23 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp))
-                Text(stringResource(if (recording) R.string.action_stop else mode.buttonLabel()), color = on, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+                Icon(if (recording) Icons.Stop else Icons.Mic, null, tint = on, modifier = Modifier.size(26.dp).testTag("record button icon"))
+                // Both labels are laid out and the other one is hidden, so the icon stays where it is when the label changes.
+                Box {
+                    val labels = listOf(stringResource(mode.buttonLabel()), stringResource(R.string.action_stop))
+                    val shown = if (recording) labels[1] else labels[0]
+                    labels.forEach { label ->
+                        Text(
+                            label,
+                            if (label == shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                            color = on,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = ellipsis,
+                        )
+                    }
+                }
             }
             Box(
                 Modifier
