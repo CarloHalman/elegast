@@ -5,7 +5,7 @@
     android:height="24dp"
     android:viewportWidth="90"
     android:viewportHeight="90">
-    <group android:translateX="-9" android:translateY="-2">
+    <group android:translateX="-14.22" android:translateY="-4.48" android:scaleX="1.0966" android:scaleY="1.0966">
         <path android:pathData="@string/herb_d_line" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6.5" />
         <path android:pathData="@string/herb_d_mono_body" android:fillColor="#FFFFFFFF" />
         <path android:pathData="@string/herb_d_mono_stop" android:fillColor="#FFFFFFFF" />
