@@ -36,21 +36,13 @@ internal object SearchQuery {
             where.add("$LOCAL_TIME < ?")
             args.add(startOfDay(it.plusDays(1)))
         }
-        filter.mode?.let {
-            where.add("mode = ?")
-            args.add(it.id)
+        if (filter.modes.isNotEmpty()) {
+            where.add("mode IN (${filter.modes.joinToString(",") { "?" }})")
+            args.addAll(filter.modes.map { it.id })
         }
         if (filter.tagIds.isNotEmpty()) {
             where.add("id IN (SELECT note_id FROM note_tags WHERE tag_id IN (${filter.tagIds.joinToString(",") { "?" }}))")
             args.addAll(filter.tagIds)
-        }
-        filter.language?.let {
-            where.add("language = ?")
-            args.add(it)
-        }
-        if (filter.modes.isNotEmpty()) {
-            where.add("mode IN (${filter.modes.joinToString(",") { "?" }})")
-            args.addAll(filter.modes.map { it.id })
         }
         if (filter.languages.isNotEmpty()) {
             where.add("language IN (${filter.languages.joinToString(",") { "?" }})")

@@ -174,7 +174,7 @@ class LibraryScreenTest {
         rule.menuItem("Meeting").assertIsDisplayed()
         rule.menuItem("Meeting").performClick()
         rule.waitForIdle()
-        assertEquals(NoteMode.MEETING, fake.noteQueries.last().second.mode)
+        assertEquals(setOf(NoteMode.MEETING), fake.noteQueries.last().second.modes)
         rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
         rule.onNodeWithText("Budget review").assertIsDisplayed()
         rule.onNodeWithText("1").assertIsDisplayed()
@@ -200,7 +200,7 @@ class LibraryScreenTest {
         rule.waitForIdle()
         rule.menuItem("Nederlands").performClick()
         rule.waitForIdle()
-        assertEquals("nl", fake.noteQueries.last().second.language)
+        assertEquals(setOf("nl"), fake.noteQueries.last().second.languages)
         rule.onNodeWithText("2").assertIsDisplayed()
         rule.onNodeWithText("Budget review").assertIsDisplayed()
         rule.onAllNodesWithText("Call the plumber").assertCountEquals(0)
@@ -218,7 +218,7 @@ class LibraryScreenTest {
         openFilter()
         rule.menuItem("Clear filters").performClick()
         rule.waitForIdle()
-        assertEquals(null, fake.noteQueries.last().second.mode)
+        assertEquals(emptySet<NoteMode>(), fake.noteQueries.last().second.modes)
         rule.onNodeWithText("Budget review").assertIsDisplayed()
     }
 

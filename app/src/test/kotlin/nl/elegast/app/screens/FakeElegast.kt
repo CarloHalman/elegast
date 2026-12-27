@@ -159,8 +159,6 @@ class FakeElegast : Elegast {
         val day = java.time.Instant.ofEpochMilli(s.createdAtMillis).atOffset(java.time.ZoneOffset.ofTotalSeconds(s.utcOffsetSeconds)).toLocalDate()
         if (filter.fromDate != null && day < filter.fromDate) return false
         if (filter.toDate != null && day > filter.toDate) return false
-        if (filter.mode != null && s.mode != filter.mode) return false
-        if (filter.language != null && s.language != filter.language) return false
         if (filter.modes.isNotEmpty() && s.mode !in filter.modes) return false
         if (filter.languages.isNotEmpty() && s.language !in filter.languages) return false
         if (filter.tagIds.isNotEmpty()) {

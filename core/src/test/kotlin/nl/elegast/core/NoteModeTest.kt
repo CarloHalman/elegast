@@ -27,8 +27,8 @@ class NoteModeTest {
 
     @Test
     fun theFilterKnowsTheNoteMode() {
-        val built = SearchQuery.notes("", NoteFilter(mode = NoteMode.NOTE))
-        assertTrue(built.sql.contains("mode = ?"))
+        val built = SearchQuery.notes("", NoteFilter(modes = setOf(NoteMode.NOTE)))
+        assertTrue(built.sql.contains("mode IN (?)"))
         assertEquals(listOf<Any>("note"), built.args)
     }
 }

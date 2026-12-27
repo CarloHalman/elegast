@@ -316,19 +316,16 @@ data class ModelInfo(
 )
 
 /**
- * A range of days, both ends inclusive and optional, an optional mode, tags (a note matches when it has any of them) and
- * an optional language. The day of a note is its date in the time zone it was made in, the date the screens show.
+ * A range of days, both ends inclusive and optional, modes, tags and languages. A note matches when it has any of the
+ * tags, is of any of the modes and is in any of the languages; an empty set means no narrowing. The day of a note is its
+ * date in the time zone it was made in, the date the screens show.
  */
 data class NoteFilter(
     val fromDate: LocalDate? = null,
     val toDate: LocalDate? = null,
-    val mode: NoteMode? = null,
-    val tagIds: Set<String> = emptySet(),
-    /** A language code such as `en`. */
-    val language: String? = null,
-    /** A note matches when its mode is any of these. Empty means every mode. */
     val modes: Set<NoteMode> = emptySet(),
-    /** A note matches when its language is any of these codes. Empty means every language. */
+    val tagIds: Set<String> = emptySet(),
+    /** Language codes such as `en`. */
     val languages: Set<String> = emptySet(),
 )
 
