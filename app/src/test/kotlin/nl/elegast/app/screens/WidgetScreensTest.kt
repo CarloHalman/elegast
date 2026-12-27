@@ -332,19 +332,52 @@ class WidgetScreensTest {
         var now = 1_000_000L
         AppClock.source = { now }
         try {
-            tileLaunch(app, RecordingState.Idle)
+            val intent = tileLaunch(app, RecordingState.Idle)
             now += TileRequests.MAX_AGE_MS + 1
-            Robolectric.buildActivity(MainActivity::class.java).setup()
+            Robolectric.buildActivity(MainActivity::class.java, intent).setup()
             assertEquals(emptyList<NoteMode>(), fake.startCalls)
             // One that is still fresh is taken.
             tileLaunch(app, RecordingState.Idle)
             now += TileRequests.MAX_AGE_MS
-            Robolectric.buildActivity(MainActivity::class.java).setup()
+            Robolectric.buildActivity(MainActivity::class.java, intent).setup()
             assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
         } finally {
             AppClock.source = System::currentTimeMillis
             ElegastSource.override = null
         }
+    }
+
+    @Test fun aLauncherStartRightAfterAnUntakenTileTapStartsNoNote() {
+        ElegastSource.override = fake
+        try {
+            tileLaunch(app, RecordingState.Idle)
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(app, MainActivity::class.java)
+            Robolectric.buildActivity(MainActivity::class.java, launcher).setup()
+            assertEquals(emptyList<NoteMode>(), fake.startCalls)
+            // The request is gone, so the tile's own start that comes too late takes nothing either.
+            assertNull(TileRequests.take())
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun aScreenMadeAgainFromItsSavedStateTakesNoWaitingTileRequest() {
+        ElegastSource.override = fake
+        try {
+            val controller = Robolectric.buildActivity(MainActivity::class.java, tileLaunch(app, RecordingState.Idle)).setup()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            tileLaunch(app, RecordingState.Starting)
+            // The system makes the screen again, with the tile's intent, before the new start arrives.
+            controller.recreate()
+            assertEquals(listOf(NoteMode.QUICK), fake.startCalls)
+            assertNull(TileRequests.take())
+        } finally {
+            ElegastSource.override = null
+        }
+    }
+
+    @Test fun theTileRequestWaitsOnlyAFewSeconds() {
+        assertTrue(TileRequests.MAX_AGE_MS <= 3_000L)
     }
 
     @Test fun theNoteWidgetTapStartsANoteThroughTheTransparentScreen() {

@@ -61,6 +61,7 @@ class QuickNoteTileService : TileService() {
 internal fun tileLaunch(context: Context, state: RecordingState): Intent {
     TileRequests.post(TileRequest(shownRecording = state != RecordingState.Idle))
     return Intent(context, MainActivity::class.java)
+        .setAction(TileRequests.ACTION)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 }
 
@@ -69,11 +70,16 @@ internal data class TileRequest(val shownRecording: Boolean)
 
 /**
  * The request of the tile for the app screen. The launcher screen is exported, so an intent from any app could carry a
- * request: this hands it over inside the process instead, where no other app reaches it. A request nobody took within
- * [MAX_AGE_MS], as when the system did not open the screen, is dropped, so it never starts a note much later.
+ * request: this hands it over inside the process instead, where no other app reaches it. The screen takes it only from
+ * the start the tile asked for ([ACTION]); any other start, such as from the launcher, or a screen made again from its
+ * saved state, drops it ([drop]). A request nobody took within [MAX_AGE_MS], as when the system did not open the screen,
+ * is dropped too, so opening the app later never starts a note by surprise.
  */
 internal object TileRequests {
-    const val MAX_AGE_MS = 15_000L
+    const val MAX_AGE_MS = 3_000L
+
+    /** The action of the tile's own start of the screen. It carries nothing: the request itself waits here. */
+    const val ACTION = "nl.elegast.app.action.TILE"
 
     private var pending: Pair<TileRequest, Long>? = null
 
@@ -88,6 +94,12 @@ internal object TileRequests {
         val (request, postedAt) = pending ?: return null
         pending = null
         return request.takeIf { AppClock.now() - postedAt <= MAX_AGE_MS }
+    }
+
+    /** Forgets a request that waits. */
+    @Synchronized
+    fun drop() {
+        pending = null
     }
 }
 

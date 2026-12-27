@@ -287,7 +287,7 @@ class ActivityFlowTest {
     private fun tapTile() {
         rule.runOnUiThread {
             TileRequests.post(TileRequest(shownRecording = false))
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(rule.activity, Intent(rule.activity, MainActivity::class.java))
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(rule.activity, Intent(rule.activity, MainActivity::class.java).setAction(TileRequests.ACTION))
         }
         rule.waitForIdle()
     }

@@ -93,8 +93,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            handleTileRequest()
+            handleTileRequest(intent)
         } else {
+            // A screen made again is no new tap on the tile: a request that waits is not for it.
+            TileRequests.drop()
             askingMode = savedInstanceState.getString(KEY_ASKING_MODE)?.let(NoteMode::fromId)
             closeWhenDone = savedInstanceState.getBoolean(KEY_CLOSE_WHEN_DONE)
             sawBusy = savedInstanceState.getBoolean(KEY_SAW_BUSY)
@@ -111,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (handleTileRequest()) recordRequests++
+        if (handleTileRequest(intent)) recordRequests++
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -143,8 +145,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Does what the tile asked, once. False when it asked nothing. A stop leaves the tag step to the record screen. */
-    private fun handleTileRequest(): Boolean {
+    /**
+     * Does what the tile asked, once. False when it asked nothing. A stop leaves the tag step to the record screen. Only
+     * the tile's own start takes the request: any other start, such as from the launcher, drops it.
+     */
+    private fun handleTileRequest(intent: Intent?): Boolean {
+        if (intent?.action != TileRequests.ACTION) {
+            TileRequests.drop()
+            return false
+        }
         val request = TileRequests.take() ?: return false
         closeWhenDone = true
         sawBusy = false
