@@ -40,7 +40,7 @@ RUN set -eux \
  && dir="/m2/repository/org/robolectric/android-all-instrumented/${ANDROID_ALL}" \
  && jar="$dir/android-all-instrumented-${ANDROID_ALL}.jar" \
  && mkdir -p "$dir" \
- && curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/${ANDROID_ALL}/android-all-instrumented-${ANDROID_ALL}.jar" \
+ && curl -fsSL -o "$jar" "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/${ANDROID_ALL}/android-all-instrumented-${ANDROID_ALL}.jar" \
  && echo "${ANDROID_ALL_SHA256}  $jar" | sha256sum -c -
 
 FROM ${JDK_IMAGE}
