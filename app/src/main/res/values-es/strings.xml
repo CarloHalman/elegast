@@ -182,6 +182,7 @@
     <string name="model_failed_message">Falló: %1$s</string>
     <string name="model_missing">No está en este teléfono, %1$s por descargar</string>
     <string name="model_active">Activo</string>
+    <string name="model_on_phone">En este teléfono</string>
     <string name="model_try_again">Reintentar</string>
     <string name="model_get">Obtener</string>
     <string name="model_delete_named">Eliminar %1$s</string>

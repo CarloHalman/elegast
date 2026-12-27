@@ -176,6 +176,7 @@
     <string name="model_failed_message">Mislukt: %1$s</string>
     <string name="model_missing">Niet op deze telefoon, %1$s te downloaden</string>
     <string name="model_active">Actief</string>
+    <string name="model_on_phone">Op deze telefoon</string>
     <string name="model_try_again">Opnieuw proberen</string>
     <string name="model_get">Ophalen</string>
     <string name="model_delete_named">%1$s verwijderen</string>

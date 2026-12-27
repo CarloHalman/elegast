@@ -61,6 +61,7 @@ object Icons {
     )
     val ListChecks = line("list-checks", "m3 17 2 2 4-4", "m3 7 2 2 4-4", "M13 6h8", "M13 12h8", "M13 18h8")
     val ListX = line("list-x", "M11 12H3", "M16 6H3", "M16 18H3", "m19 10-4 4", "m15 10 4 4")
+    val Download = line("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3")
     val More = line("more", "M12 5h.01", "M12 12h.01", "M12 19h.01")
     val Edit = line("edit", "M12 20h9", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z")
     val Play = solid("play", "M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z")

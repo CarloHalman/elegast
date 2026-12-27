@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,13 +23,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -61,10 +66,12 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
     // The active model stays in the list even when it is not on the phone, so there is always one to see and get.
     val shown = models.filter { it.active || it.state !is ModelState.Missing }
     val ready = models.filter { it.state is ModelState.Ready }
-    SettingsPage(stringResource(R.string.models_title), onBack) {
-        if (ready.isEmpty()) {
-            Text(stringResource(R.string.models_none), color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
-        }
+    SettingsPage(
+        stringResource(R.string.models_title),
+        onBack,
+        // The button has a fixed place at the bottom, so the hints above it can come and go without moving it.
+        footer = { ElegastButton(stringResource(R.string.models_get_another), onAdd, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.d(16), vertical = 10.dp)) },
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shown.forEach { model ->
                 ModelCard(
@@ -76,6 +83,10 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
                 )
             }
         }
+        // The hints stand below the cards, so none of them moves a card.
+        if (ready.isEmpty()) {
+            Text(stringResource(R.string.models_none), color = LocalPalette.current.muted, style = MaterialTheme.typography.bodyMedium)
+        }
         if (ready.any { it.active } && ready.size > 1) {
             Text(stringResource(R.string.models_pick_other), color = LocalPalette.current.muted, style = MaterialTheme.typography.bodySmall)
         }
@@ -86,7 +97,6 @@ fun ModelScreen(elegast: Elegast, onBack: () -> Unit, onAdd: () -> Unit = {}) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        ElegastButton(stringResource(R.string.models_get_another), onAdd, Modifier.fillMaxWidth())
     }
     confirmDelete?.let { id ->
         val name = models.firstOrNull { it.id == id }?.name ?: stringResource(R.string.models_the_model)
@@ -136,6 +146,7 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
     Row(
         Modifier
             .fillMaxWidth()
+            .testTag("model card " + model.id)
             .clip(shape)
             .background(if (model.active) p.surface else p.bg)
             .border(BorderStroke(if (model.active) 2.dp else 1.dp, if (model.active) p.accent else p.border), shape)
@@ -148,23 +159,47 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(model.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
-                if (model.active) {
+                // The mark has its room in every state and is only shown on the active card, so a card never changes its shape.
+                Row(
+                    if (model.active) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(16.dp))
                     Text(stringResource(R.string.model_active), color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text(statusLine(model), color = if (state is ModelState.Failed) p.mark2 else p.muted, style = MaterialTheme.typography.bodySmall)
-            if (ready) Text(languageLine(model.languages), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            StatusText(model)
+            Text(languageLine(model.languages), color = p.muted, style = MaterialTheme.typography.bodySmall)
             ProgressBar(state)
         }
-        when (state) {
-            is ModelState.Downloading -> ElegastButton(stringResource(R.string.action_cancel), onCancel, ghost = true)
-            is ModelState.Unpacking -> Unit
-            is ModelState.Failed -> ElegastButton(stringResource(R.string.model_try_again), onGet)
-            ModelState.Missing -> ElegastButton(stringResource(R.string.model_get), onGet)
-            is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, stringResource(R.string.model_delete_named, model.name), onDelete)
+        TrailingSlot {
+            when (state) {
+                is ModelState.Downloading -> IconBtn(Icons.Close, stringResource(R.string.action_cancel), onCancel)
+                is ModelState.Unpacking -> Unit
+                is ModelState.Failed -> IconBtn(Icons.Retry, stringResource(R.string.model_try_again), onGet, tint = p.accentText)
+                ModelState.Missing -> IconBtn(Icons.Download, stringResource(R.string.model_get), onGet, tint = p.accentText)
+                is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, stringResource(R.string.model_delete_named, model.name), onDelete)
+            }
         }
     }
+}
+
+/** The line under a model's name, with digits of one width so a counting download does not shake. */
+@Composable
+private fun StatusText(model: ModelInfo, text: String = statusLine(model)) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        color = if (model.state is ModelState.Failed) p.mark2 else p.muted,
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+    )
+}
+
+/** The one place at the right of a card, as wide as an icon button, whatever the card holds. */
+@Composable
+private fun TrailingSlot(content: @Composable () -> Unit) {
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 /**
@@ -192,7 +227,10 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
     }
     val activeBusy = active?.state.let { it is ModelState.Downloading || it is ModelState.Unpacking }
     val activeReady = active?.state is ModelState.Ready
-    val offered = models.filter { it.state !is ModelState.Ready }
+    // A model that finishes while this page is open stays in the list as it was, so the section below does not jump up.
+    val seen = remember { mutableSetOf<String>() }
+    models.filter { it.state !is ModelState.Ready }.forEach { seen += it.id }
+    val offered = models.filter { it.state !is ModelState.Ready || it.id in seen }
     val muted = LocalPalette.current.muted
     SettingsPage(stringResource(R.string.models_add_title), onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,18 +275,20 @@ private fun OfferCard(model: ModelInfo, onGet: () -> Unit, onCancel: () -> Unit)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(model.name, fontWeight = FontWeight.SemiBold)
             if (model.description.isNotBlank()) Text(model.description, style = MaterialTheme.typography.bodySmall)
-            Text(
+            StatusText(
+                model,
                 if (state is ModelState.Missing) AudioLimits.formatSize(model.archiveBytes) + ", " + languageLine(model.languages) else statusLine(model),
-                color = if (state is ModelState.Failed) p.mark2 else p.muted,
-                style = MaterialTheme.typography.bodySmall,
             )
             ProgressBar(state)
         }
-        when (state) {
-            is ModelState.Downloading -> ElegastButton(stringResource(R.string.action_cancel), onCancel, ghost = true)
-            is ModelState.Unpacking -> Unit
-            is ModelState.Failed -> ElegastButton(stringResource(R.string.model_try_again), onGet)
-            else -> ElegastButton(stringResource(R.string.model_download), onGet)
+        TrailingSlot {
+            when (state) {
+                is ModelState.Downloading -> IconBtn(Icons.Close, stringResource(R.string.action_cancel), onCancel)
+                is ModelState.Unpacking -> Unit
+                is ModelState.Failed -> IconBtn(Icons.Retry, stringResource(R.string.model_try_again), onGet, tint = p.accentText)
+                is ModelState.Ready -> Icon(Icons.Check, stringResource(R.string.model_on_phone), tint = p.accentText, modifier = Modifier.size(22.dp))
+                else -> IconBtn(Icons.Download, stringResource(R.string.model_download), onGet, tint = p.accentText)
+            }
         }
     }
 }
@@ -261,9 +301,12 @@ private fun ProgressBar(state: ModelState) {
         is ModelState.Unpacking -> state.bytesTotal.takeIf { it > 0 }?.let { (state.bytesDone.toDouble() / it).toFloat() }
         else -> null
     }
-    if (state is ModelState.Downloading || state is ModelState.Unpacking) {
-        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.bg)) {
-            if (fraction != null) Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent))
+    // The place of the bar is there in every state, so the card does not grow when a download starts.
+    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp)) {
+        if (state is ModelState.Downloading || state is ModelState.Unpacking) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(p.bg)) {
+                if (fraction != null) Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent))
+            }
         }
     }
 }

@@ -176,6 +176,7 @@
     <string name="model_failed_message">Failed: %1$s</string>
     <string name="model_missing">Not on this phone, %1$s to download</string>
     <string name="model_active">Active</string>
+    <string name="model_on_phone">On this phone</string>
     <string name="model_try_again">Try again</string>
     <string name="model_get">Get</string>
     <string name="model_delete_named">Delete %1$s</string>

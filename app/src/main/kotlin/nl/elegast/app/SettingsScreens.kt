@@ -187,9 +187,9 @@ private fun modelSummary(state: ModelState): String = when (state) {
     is ModelState.Failed -> stringResource(R.string.model_summary_failed)
 }
 
-/** A page with a top bar and a scrolling column. */
+/** A page with a top bar and a scrolling column, and a [footer] that stays at the bottom. */
 @Composable
-fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+fun SettingsPage(title: String, onBack: () -> Unit, footer: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val m = LocalMetrics.current
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         TopBar(title, onBack)
@@ -197,6 +197,7 @@ fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable () -> U
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = m.d(16)).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(m.d(16)),
         ) { content() }
+        footer()
     }
 }
 

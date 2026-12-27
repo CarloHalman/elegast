@@ -397,7 +397,7 @@ class ModelScreenTest {
         rule.onNodeWithText("No model is on this phone. New notes wait until one is downloaded.").assertIsDisplayed()
         rule.onNodeWithText("Not on this phone, 466 MB to download").assertIsDisplayed()
         rule.onNodeWithText("Zeta").assertDoesNotExist()
-        rule.onNodeWithText("Get").performClick()
+        rule.onNodeWithContentDescription("Get").performClick()
         assertEquals(listOf("download:a"), fake.modelCalls)
     }
 
@@ -439,7 +439,7 @@ class ModelScreenTest {
         )
         show()
         rule.onNodeWithText("Downloading 100 MB of 466 MB").assertIsDisplayed()
-        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithContentDescription("Cancel").performClick()
         assertEquals(listOf("cancel:b"), fake.modelCalls)
     }
 
@@ -456,7 +456,7 @@ class ModelScreenTest {
         fake.setModels(info("b", "Beta", ModelState.Failed("no network")))
         show()
         rule.onNodeWithText("Failed: no network").assertIsDisplayed()
-        rule.onNodeWithText("Try again").performClick()
+        rule.onNodeWithContentDescription("Try again").performClick()
         assertEquals(listOf("download:b"), fake.modelCalls)
     }
 
@@ -517,7 +517,7 @@ class ModelAddScreenTest {
         rule.onNodeWithText("Beta").assertIsDisplayed()
         rule.onNodeWithText("About Beta.").assertIsDisplayed()
         rule.onNodeWithText("466 MB, EN NL").assertIsDisplayed()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithContentDescription("Download").performClick()
         assertEquals(listOf("download:b"), fake.modelCalls)
     }
 
@@ -525,7 +525,7 @@ class ModelAddScreenTest {
         fake.setModels(info("b", "Beta", ModelState.Downloading(100 * mb, 466 * mb)))
         show()
         rule.onNodeWithText("Downloading 100 MB of 466 MB").assertIsDisplayed()
-        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithContentDescription("Cancel").performClick()
         assertEquals(listOf("cancel:b"), fake.modelCalls)
     }
 
@@ -563,7 +563,7 @@ class ModelAddScreenTest {
         show()
         rule.onNode(hasSetTextAction()).performTextReplacement("https://example.org/model.tar.bz2")
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithContentDescription("Download").performClick()
         rule.waitForIdle()
         assertEquals(listOf("https://example.org/model.tar.bz2"), fake.modelUrls)
         assertEquals(listOf("download:a"), fake.modelCalls)
@@ -574,7 +574,7 @@ class ModelAddScreenTest {
         show()
         rule.onNode(hasSetTextAction()).performTextClearance()
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithContentDescription("Download").performClick()
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).assertFieldText(Elegast.DEFAULT_MODEL_URL)
     }
@@ -585,7 +585,7 @@ class ModelAddScreenTest {
         val url = "https://example.org/a b\"c'd\uD83D\uDE00?x=1&y=%20"
         rule.onNode(hasSetTextAction()).performTextReplacement(url)
         rule.waitForIdle()
-        rule.onNodeWithText("Download").performClick()
+        rule.onNodeWithContentDescription("Download").performClick()
         rule.waitForIdle()
         assertEquals(listOf(url), fake.modelUrls)
     }
