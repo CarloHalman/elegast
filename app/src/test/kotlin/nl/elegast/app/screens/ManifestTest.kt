@@ -34,6 +34,14 @@ class ManifestTest {
         assertEquals(emptyList<String>(), parts.filter { it.startsWith("androidx.work.") })
     }
 
+    @Test fun noEmojiFontIsSetUpAtStart() {
+        val startup = android.content.ComponentName(app, "androidx.startup.InitializationProvider")
+        val initializers = app.packageManager.getProviderInfo(startup, PackageManager.GET_META_DATA).metaData.keySet()
+        assertEquals(false, "androidx.emoji2.text.EmojiCompatInitializer" in initializers)
+        // Installs the start profiles that Compose and the other libraries ship, which a build that is not debuggable uses.
+        assertEquals(true, "androidx.profileinstaller.ProfileInstallerInitializer" in initializers)
+    }
+
     @Test fun onlyTheLauncherScreenIsOpenToOtherApps() {
         val activities = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
         // Every activity counts, also one a library adds, such as the empty test activity of the Compose test library.
