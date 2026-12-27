@@ -24,6 +24,14 @@ class LineRuleTest {
     @get:Rule
     internal val f = PipelineFixture()
 
+    /** Fixed values, so the tests of the rule itself do not move when the default tuning is changed. */
+    private val FIXED = LineTuning(pauseMs = 2_000, stopSilenceMs = 250, stopMinLineMs = 4_000, islandMaxMs = 600, islandSilenceMs = 450)
+
+    @Test
+    fun theDefaultTuningIsTheOwnersPick() {
+        assertEquals(LineTuning(pauseMs = 1_500, stopSilenceMs = 200, stopMinLineMs = 2_000, islandMaxMs = 800, islandSilenceMs = 450), LineTuning.DEFAULT)
+    }
+
     /**
      * Words from a script: each entry is a word of 300 ms, or a number for the silence in milliseconds before the next
      * word. Words without a silence between them follow each other 100 ms apart.
@@ -54,19 +62,19 @@ class LineRuleTest {
     @Test
     fun aPauseOfTwoSecondsAlwaysStartsALine() {
         val words = said("so", "then", 2_000, "next", "part", 1_999, "goes", "on")
-        assertEquals(setOf(1), LineRule.breaks(words))
-        assertEquals(listOf("so then", "next part goes on"), lines(words, LineRule.breaks(words)))
+        assertEquals(setOf(1), LineRule.breaks(words, tuning = FIXED))
+        assertEquals(listOf("so then", "next part goes on"), lines(words, LineRule.breaks(words, tuning = FIXED)))
     }
 
     @Test
     fun aFullStopWithAQuarterSecondOfSilenceStartsALineOnceTheLineIsFourSecondsLong() {
         // Ten words of 300 ms with 100 ms between them: 3.9 s. Eleven: 4.3 s.
         val short = said(*run(10, "done."), 250, "next")
-        assertEquals("a line under 4 s keeps going", emptySet<Int>(), LineRule.breaks(short))
+        assertEquals("a line under 4 s keeps going", emptySet<Int>(), LineRule.breaks(short, tuning = FIXED))
         val long = said(*run(11, "done."), 250, "next")
-        assertEquals(setOf(10), LineRule.breaks(long))
+        assertEquals(setOf(10), LineRule.breaks(long, tuning = FIXED))
         val tooQuick = said(*run(11, "done."), 249, "next")
-        assertEquals("a stop said straight through does not break", emptySet<Int>(), LineRule.breaks(tooQuick))
+        assertEquals("a stop said straight through does not break", emptySet<Int>(), LineRule.breaks(tooQuick, tuning = FIXED))
     }
 
     @Test
@@ -94,13 +102,13 @@ class LineRuleTest {
 
     @Test
     fun anIslandNeedsEnoughSilenceOnBothSidesAndMustBeShort() {
-        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 449, "um", 450, "and")))
-        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 450, "um", 449, "and")))
+        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 449, "um", 450, "and"), tuning = FIXED))
+        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 450, "um", 449, "and"), tuning = FIXED))
         // Two words of 300 ms with 100 ms between them last 700 ms: too long to be an island.
-        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 450, "uh", "um", 450, "and")))
+        assertEquals(emptySet<Int>(), LineRule.breaks(said("so", "we", 450, "uh", "um", 450, "and"), tuning = FIXED))
         // One that lasts 500 ms is short enough.
         val short = listOf(Word("so", 0, 300), Word("uh", 800, 1000), Word("um", 1050, 1300), Word("and", 1800, 2100))
-        assertEquals(setOf(0, 2), LineRule.breaks(short))
+        assertEquals(setOf(0, 2), LineRule.breaks(short, tuning = FIXED))
     }
 
     @Test
@@ -119,9 +127,9 @@ class LineRuleTest {
     @Test
     fun aForcedBreakEndsALineAndTheNextCountsFromThere() {
         val words = said(*run(6), *run(6, "stop."), 300, "next")
-        assertEquals(setOf(11), LineRule.breaks(words))
+        assertEquals(setOf(11), LineRule.breaks(words, tuning = FIXED))
         // From the forced break on, the line before the stop is too short.
-        assertEquals(setOf(5), LineRule.breaks(words, forced = setOf(5)))
+        assertEquals(setOf(5), LineRule.breaks(words, forced = setOf(5), tuning = FIXED))
     }
 
     @Test

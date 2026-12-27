@@ -12,10 +12,10 @@ import nl.elegast.core.TextLine
  *   a lone "um", becomes a line of its own.
  */
 internal data class LineTuning(
-    val pauseMs: Long = 2_000,
-    val stopSilenceMs: Long = 250,
-    val stopMinLineMs: Long = 4_000,
-    val islandMaxMs: Long = 600,
+    val pauseMs: Long = 1_500,
+    val stopSilenceMs: Long = 200,
+    val stopMinLineMs: Long = 2_000,
+    val islandMaxMs: Long = 800,
     val islandSilenceMs: Long = 450,
 ) {
     companion object {
