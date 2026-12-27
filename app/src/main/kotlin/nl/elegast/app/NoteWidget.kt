@@ -48,6 +48,8 @@ class NoteWidget : RecordWidget() {
             views.setViewVisibility(R.id.widget_pulse, if (recording) View.VISIBLE else View.GONE)
             // The time of a running note stays: a recording is never shown by the stop square alone.
             if (narrow && state !is RecordingState.Recording) views.setViewVisibility(R.id.widget_title, View.GONE)
+            // Narrow, the arrow part would leave the time less than 30 dp. It does nothing while a note runs, so it makes room for the time.
+            if (narrow && recording) views.setViewVisibility(R.id.widget_more, View.GONE)
             // Without the label the icon still says what it does to a screen reader.
             views.setContentDescription(R.id.widget_start, if (recording) context.getString(R.string.widget_stop) else context.getString(mode.buttonLabel()))
             views.setOnClickPendingIntent(R.id.widget_start, tapIntent(context, START_CODE, mode, recording))

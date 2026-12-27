@@ -42,7 +42,8 @@ class WidgetLookTest {
         val density = view.resources.displayMetrics.density
         val w = (widthDp * density).toInt()
         val h = (heightDp * density).toInt()
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        val exactly = View.MeasureSpec.EXACTLY
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, exactly), View.MeasureSpec.makeMeasureSpec(h, exactly))
         view.layout(0, 0, w, h)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
@@ -67,16 +68,47 @@ class WidgetLookTest {
         for (night in listOf(false, true)) {
             val theme = if (night) "dark" else "light"
             val context = themed(night)
-            for (width in listOf(176, 150)) {
-                save("widget-$theme-idle-$width", widget(context, RecordingState.Idle, width))
-                save("widget-$theme-recording-$width", widget(context, running, width))
+            for (width in listOf(176, 150, 110)) {
+                for ((name, state) in listOf("idle" to RecordingState.Idle, "recording" to running)) {
+                    val bitmap = widget(context, state, width)
+                    assertTrue("$theme $name at $width dp is drawn", bitmap.width > 0 && bitmap.height > 0)
+                    save("widget-$theme-$name-$width", bitmap)
+                }
+            }
+        }
+    }
+
+    @Test fun theTimerShowsAllItsDigitsAtEveryWidthTheWidgetAllows() {
+        for (night in listOf(false, true)) {
+            val theme = if (night) "dark" else "light"
+            val context = themed(night)
+            for ((seconds, name) in listOf(12L to "short", 3_600L to "hour", 21_600L to "six-hours")) {
+                val state = RecordingState.Recording("n", System.currentTimeMillis() - seconds * 1000, NoteMode.NOTE)
+                for (width in listOf(110, 130, 150, 169, 170, 176, 250)) {
+                    val view = NoteWidget.views(context, state, width).apply(context, FrameLayout(context))
+                    save("widget-$theme-recording-$name-$width", draw(view, width.toFloat(), 80f))
+                    val timer = view.findViewById<android.widget.TextView>(R.id.widget_timer)
+                    val layout = timer.layout!!
+                    val available = timer.width - timer.paddingLeft - timer.paddingRight
+                    assertEquals("one line at $width dp, $name", 1, layout.lineCount)
+                    assertEquals("not cut at $width dp, $name", 0, layout.getEllipsisCount(0))
+                    val used = layout.getLineWidth(0)
+                    assertTrue("'${timer.text}' is $used px wide at $width dp, room $available", used <= available)
+                    assertTrue("the time is shown at $width dp", timer.visibility == View.VISIBLE && timer.width > 0)
+                }
             }
         }
     }
 
     @Test fun theBigHerbIsOneShapeWithNoDarkerSpotsWhereItsPartsMeet() {
         for (night in listOf(false, true)) {
-            for (name in listOf(R.drawable.widget_note_bg, R.drawable.widget_note_bg_rec, R.drawable.widget_note_bg_narrow, R.drawable.widget_note_bg_narrow_rec)) {
+            val backgrounds = listOf(
+                R.drawable.widget_note_bg,
+                R.drawable.widget_note_bg_rec,
+                R.drawable.widget_note_bg_narrow,
+                R.drawable.widget_note_bg_narrow_rec,
+            )
+            for (name in backgrounds) {
                 val context = themed(night)
                 val drawable = context.getDrawable(name)!!
                 val density = context.density()
@@ -91,7 +123,8 @@ class WidgetLookTest {
                 for (x in (140 * density).toInt() until (160 * density).toInt()) {
                     for (y in (14 * density).toInt() until (56 * density).toInt()) {
                         val d = distance(bitmap.getPixel(x, y), paper)
-                        assertTrue("a spot stronger than the herb at $x,$y in ${context.resources.getResourceName(name)} night=$night", d <= limit)
+                        val where = "$x,$y in ${context.resources.getResourceName(name)} night=$night"
+                        assertTrue("a spot stronger than the herb at $where", d <= limit)
                         if (d >= limit - 2) herbPixels++
                     }
                 }

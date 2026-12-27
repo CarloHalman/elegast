@@ -40,7 +40,8 @@
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_herb" />
 
-            <!-- The label and the time take the room that is left and shrink to fit it. At the smallest widths the widget hides the label. -->
+            <!-- The label and the time take the room that is left and shrink to fit it, the time down to 8 sp so its digits are never cut. At
+                 the smallest widths the widget hides the label, and the arrow part while a note records. -->
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -66,8 +67,9 @@
                     android:id="@+id/widget_timer"
                     android:layout_width="match_parent"
                     android:layout_height="28dp"
+                    android:layout_marginEnd="8dp"
                     android:autoSizeMaxTextSize="20sp"
-                    android:autoSizeMinTextSize="12sp"
+                    android:autoSizeMinTextSize="8sp"
                     android:autoSizeStepGranularity="1sp"
                     android:autoSizeTextType="uniform"
                     android:fontFeatureSettings="tnum"
