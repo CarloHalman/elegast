@@ -300,4 +300,11 @@
     <string name="tile_label">Snelle notitie</string>
     <string name="tile_idle">Tik om op te nemen</string>
     <string name="tile_recording">Neemt op, tik om te stoppen</string>
+    <!-- Meer inspreken in een open notitie -->
+    <string name="note_record_more">Meer inspreken</string>
+    <string name="note_adding_now">Toevoegen aan deze notitie</string>
+    <string name="note_stop_adding">Stoppen en toevoegen aan de notitie</string>
+    <string name="note_adding_wait">De nieuwe opname wordt toegevoegd. Je ziet de woorden onderaan zodra ze gelezen zijn.</string>
+    <string name="note_adding_failed">De toegevoegde opname kon niet gelezen worden: %1$s</string>
+    <string name="note_retry_adding">Toegevoegde opname opnieuw proberen</string>
 </resources>

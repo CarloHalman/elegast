@@ -307,4 +307,11 @@
     <string name="tile_label">Nota rápida</string>
     <string name="tile_idle">Toca para grabar</string>
     <string name="tile_recording">Grabando, toca para parar</string>
+    <!-- Grabar más en una nota abierta -->
+    <string name="note_record_more">Grabar más</string>
+    <string name="note_adding_now">Añadiendo a esta nota</string>
+    <string name="note_stop_adding">Detener y añadir a la nota</string>
+    <string name="note_adding_wait">Añadiendo la nueva grabación. Verás sus palabras al final cuando se hayan leído.</string>
+    <string name="note_adding_failed">No se pudo leer la grabación añadida: %1$s</string>
+    <string name="note_retry_adding">Reintentar la grabación añadida</string>
 </resources>

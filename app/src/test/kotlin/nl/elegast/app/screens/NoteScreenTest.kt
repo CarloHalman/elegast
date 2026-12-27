@@ -3,6 +3,8 @@ package nl.elegast.app.screens
 import nl.elegast.app.*
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,7 +20,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.Note
 import nl.elegast.core.NoteMode
+import nl.elegast.core.NotePart
 import nl.elegast.core.NoteStatus
+import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -355,4 +359,94 @@ class NoteScreenTest {
     @Test fun aFailedNoteCannotBeEdited() = noEditFor(testNote("fail", "Broken", NoteStatus.FAILED, text = ""))
 
     @Test fun aNoteWithoutTextCannotBeEdited() = noEditFor(testNote("empty", "Silent", NoteStatus.DONE, text = ""))
+
+    // Recording more into a note
+
+    @Test fun aDoneNoteCanTakeMoreAndShowsTheRecordingUnderTheText() {
+        grantRecordPermissions()
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Record more").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("n1"), fake.appendCalls)
+        rule.onNodeWithText("Adding to this note").assertIsDisplayed()
+        // While it records, no second recording can start from here.
+        rule.onNodeWithContentDescription("Record more").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Stop and add to the note").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(false), fake.stopCalls)
+        rule.onAllNodesWithText("Adding to this note").assertCountEquals(0)
+        rule.onNodeWithText("Adding the new recording", substring = true).assertExists()
+    }
+
+    @Test fun withoutTheMicrophoneTheNoteAsksAndStartsNothing() {
+        fake.setNotes(twoParagraphs())
+        show()
+        rule.onNodeWithContentDescription("Record more").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), fake.appendCalls)
+    }
+
+    @Test fun aNoteThatIsNotDoneHasNoRecordMore() {
+        fake.setNotes(testNote("wait", "Waiting", NoteStatus.TRANSCRIBING, text = ""))
+        show("wait")
+        rule.onAllNodesWithContentDescription("Record more").assertCountEquals(0)
+    }
+
+    @Test fun aRecordingOfAnotherNoteLeavesRecordMoreOff() {
+        fake.setNotes(twoParagraphs())
+        fake.setRecording(RecordingState.Recording("other", 0, NoteMode.NOTE))
+        show()
+        rule.onNodeWithContentDescription("Record more").assertIsNotEnabled()
+        rule.onAllNodesWithText("Adding to this note").assertCountEquals(0)
+    }
+
+    @Test fun aFailedAddedRecordingSaysWhyAndCanBeTriedAgain() {
+        fake.setNotes(twoParagraphs().copy(parts = listOf(NotePart("p1", NoteStatus.FAILED, "The model broke", 2_000, "/data/none/p1.ogg"))))
+        show()
+        rule.onNodeWithText("The added recording could not be read: The model broke").assertIsDisplayed()
+        rule.onNodeWithText("Try the added recording again").performClick()
+        assertEquals(listOf("p1"), fake.retried)
+        rule.onNodeWithText("First part").assertIsDisplayed()
+    }
+
+    @Test fun theLengthAndAudioCountEveryAddedRecording() {
+        fake.setNotes(twoParagraphs().copy(parts = listOf(NotePart("p1", NoteStatus.DONE, null, 8_000, "/data/none/p1.ogg"))))
+        show()
+        // 12 seconds of the note and 8 of the part.
+        rule.onNodeWithText("00:20").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play audio").assertIsDisplayed()
+    }
+
+    // The note screen does not jump into edit mode (#68)
+
+    @Test fun aParagraphKeepsItsPlaceAndWidthWhenEditingStarts() {
+        fake.setNotes(twoParagraphs())
+        show()
+        val before = rule.onNodeWithText("Second part").getBoundsInRoot()
+        rule.onNodeWithContentDescription("Edit text").performClick()
+        rule.waitForIdle()
+        val field = rule.onNode(hasSetTextAction() and hasText("Second part"))
+        assertSameBounds("paragraph", before, field.getBoundsInRoot(), checkSize = false)
+        val after = field.getBoundsInRoot()
+        assertEquals((before.right - before.left).value, (after.right - after.left).value, 0.1f)
+    }
+
+    @Test fun theFactsScrollWithTheText() {
+        fake.setNotes(twoParagraphs())
+        show()
+        val facts = rule.onNodeWithText("Quick").getBoundsInRoot()
+        val text = rule.onNodeWithText("First part").getBoundsInRoot()
+        // Both are in the one scrolling list: the facts sit right above the first paragraph.
+        assertEquals(true, facts.bottom < text.top)
+    }
+
+    @Test fun theEndOfTheTranscriptionChangesOnlyTheStateWord() {
+        fake.setNotes(testNote("n1", "Later", NoteStatus.TRANSCRIBING, text = "", language = null))
+        show()
+        val add = rule.onNodeWithText("Add tags").getBoundsInRoot()
+        fake.setNotes(testNote("n1", "Later", NoteStatus.DONE, text = "", language = "en"))
+        rule.waitForIdle()
+        assertSameBounds("add tags", add, rule.onNodeWithText("Add tags").getBoundsInRoot(), checkSize = false)
+    }
 }

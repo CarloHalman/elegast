@@ -18,6 +18,7 @@ import nl.elegast.core.ModelState
 import nl.elegast.core.Note
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
+import nl.elegast.core.NotePart
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.NoteSummary
 import nl.elegast.core.RecordingState
@@ -132,6 +133,7 @@ class FakeElegast : Elegast {
     override fun stop(withTagStep: Boolean) {
         stopCalls += withTagStep
         val state = _recording.value as? RecordingState.Recording ?: return
+        state.appendTo?.let { partStopped(it, state.noteId) }
         if (withTagStep && heardSound && state.mode.asksForTags) {
             _notes.value = listOf(testNote(state.noteId, "", NoteStatus.PENDING)) + _notes.value
             _prompt.value = state.noteId
@@ -353,6 +355,40 @@ class FakeElegast : Elegast {
         tagCalls += "delete:$id"
         _tags.value = _tags.value.filter { it.id != id }
         return TagResult.Ok
+    }
+
+    // Recording more into a note: like the core, only a done note takes more, and the part shows in Note.parts.
+
+    val appendCalls = mutableListOf<String>()
+
+    override fun startAppend(noteId: String): StartResult {
+        appendCalls += noteId
+        val note = _notes.value.firstOrNull { it.summary.id == noteId }
+        val result = when {
+            _recording.value != RecordingState.Idle -> StartResult.ALREADY_RECORDING
+            nextStartResult != StartResult.STARTED -> nextStartResult
+            note == null || note.summary.status != NoteStatus.DONE -> StartResult.NOT_ALLOWED
+            else -> StartResult.STARTED
+        }
+        startResults += result
+        if (result == StartResult.STARTED) {
+            counter++
+            val partId = "part-$counter"
+            _recording.value = RecordingState.Recording(partId, clockMillis(), NoteMode.QUICK, appendTo = noteId)
+            setParts(noteId, note!!.parts + NotePart(partId, NoteStatus.RECORDING, null, 0, null))
+        }
+        return result
+    }
+
+    /** A stopped part waits for its text. */
+    private fun partStopped(noteId: String, partId: String) {
+        val note = _notes.value.firstOrNull { it.summary.id == noteId } ?: return
+        setParts(noteId, note.parts.map { if (it.id == partId) it.copy(status = NoteStatus.PENDING) else it })
+    }
+
+    /** Sets the added recordings of note [noteId]. */
+    fun setParts(noteId: String, parts: List<NotePart>) {
+        _notes.value = _notes.value.map { if (it.summary.id == noteId) it.copy(parts = parts) else it }
     }
 }
 

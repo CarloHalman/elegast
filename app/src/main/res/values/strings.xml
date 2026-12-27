@@ -300,4 +300,11 @@
     <string name="tile_label">Quick note</string>
     <string name="tile_idle">Tap to record</string>
     <string name="tile_recording">Recording, tap to stop</string>
+    <!-- Recording more into an open note -->
+    <string name="note_record_more">Record more</string>
+    <string name="note_adding_now">Adding to this note</string>
+    <string name="note_stop_adding">Stop and add to the note</string>
+    <string name="note_adding_wait">Adding the new recording. Its words appear at the end when they are read.</string>
+    <string name="note_adding_failed">The added recording could not be read: %1$s</string>
+    <string name="note_retry_adding">Try the added recording again</string>
 </resources>

@@ -1,6 +1,22 @@
 package nl.elegast.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,7 +76,9 @@ import nl.elegast.app.ui.clock
 import nl.elegast.core.Elegast
 import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
+import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
+import nl.elegast.core.StartResult
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 
@@ -118,6 +137,24 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     }
     BackHandler(enabled = editing) { cancelEdit() }
 
+    // Recording more into this note: its own recording, whose words come at the end once read.
+    val context = LocalContext.current
+    val recording by elegast.recordingState.collectAsStateWithLifecycle()
+    val addingNow = (recording as? RecordingState.Recording)?.takeIf { it.appendTo == id }
+    fun startMore() {
+        appendProblem(elegast.startAppend(id))?.let { Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show() }
+    }
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startMore() }
+    fun recordMore() {
+        val missing = microphoneMissing { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        if (missing) askMicrophone.launch(Manifest.permission.RECORD_AUDIO) else startMore()
+    }
+
+    // The player lives as long as the screen, so it plays on while its bar is scrolled away.
+    val audioPaths = current?.audioPaths.orEmpty()
+    val audioComing = summary != null && audioPaths.isEmpty() && !summary.audioRemoved && summary.status in WAITING
+    val player = if (audioPaths.isNotEmpty() || audioComing) rememberNoteAudioPlayer(audioPaths) else null
+
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         TopBar(summary?.title?.ifEmpty { null } ?: stringResource(R.string.note_title), if (editing) ({ cancelEdit() }) else onBack) {
             if (editing) {
@@ -125,6 +162,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
                 IconBtn(Icons.Check, stringResource(R.string.note_save_text), { saveEdit() }, enabled = !saving)
             } else {
                 if (summary?.status == NoteStatus.FAILED) IconBtn(Icons.Retry, stringResource(R.string.note_retry_transcription), { elegast.retry(id) })
+                if (summary?.status == NoteStatus.DONE) IconBtn(Icons.Mic, stringResource(R.string.note_record_more), { recordMore() }, enabled = recording == RecordingState.Idle)
                 if (canEdit) IconBtn(Icons.Edit, stringResource(R.string.note_edit_text), { editing = true })
                 Box {
                     IconBtn(Icons.More, stringResource(R.string.note_more_actions), { menu = true }, enabled = summary != null)
@@ -151,65 +189,92 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
         }
         if (current == null || summary == null) return@Column
         val now = remember { System.currentTimeMillis() }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        // The facts scroll with the text, so the keyboard leaves the paragraphs the room. Each paragraph has the same
+        // frame inset whether it is read or edited: the frame only shows while editing, and the text never moves.
+        val inset = PARAGRAPH_INSET
+        val edge = (m.d(16) - inset).coerceAtLeast(0.dp)
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = edge, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy((m.d(16) - PARAGRAPH_PAD).coerceAtLeast(4.dp)),
         ) {
-            ModeMark(summary.mode)
-            Meta(dayLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
-            Meta(clock(summary.durationMs))
-            summary.language?.let { Meta(languageName(it)) }
-            if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status))
-            if (summary.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
-        }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            summary.tags.forEach { tag ->
-                Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            item(key = "facts") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = inset)) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        ModeMark(summary.mode)
+                        Meta(dayLabel(LocalContext.current, summary.createdAtMillis, summary.utcOffsetSeconds, now, ZoneId.systemDefault()) + " " + timeLabel(summary.createdAtMillis, summary.utcOffsetSeconds))
+                        Meta(clock(current.totalDurationMs))
+                        // One place for the state and then the language, so the end of the transcription changes one word only.
+                        if (summary.status != NoteStatus.DONE) Meta(statusLabel(summary.status)) else summary.language?.let { Meta(languageName(it)) }
+                        if (summary.audioRemoved) Meta(stringResource(R.string.note_audio_deleted))
+                    }
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(bottom = m.d(10)),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        summary.tags.forEach { tag ->
+                            Text(tag, Modifier.clip(CircleShape).background(p.surface).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            stringResource(R.string.note_add_tags),
+                            Modifier
+                                .clip(CircleShape)
+                                .border(BorderStroke(1.dp, p.border), CircleShape)
+                                .clickable(role = Role.Button) { addTags = !addTags }
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                            color = p.accentText,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (addTags) AddTags(elegast, id, onDone = { addTags = false })
+                    // The bar holds its place while the audio of a waiting note is written, so nothing jumps when it can play.
+                    player?.let { NoteAudioBar(it, Modifier.padding(bottom = m.d(10))) }
+                    if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(vertical = 4.dp), color = p.mark2)
+                    summary.error?.let { Text(it, Modifier.padding(vertical = 4.dp), color = p.mark2) }
+                    if (current.segments.isEmpty()) {
+                        Text(
+                            stringResource(
+                                when (summary.status) {
+                                    NoteStatus.DONE -> R.string.note_empty_done
+                                    NoteStatus.FAILED -> R.string.note_empty_failed
+                                    else -> R.string.note_empty_pending
+                                },
+                            ),
+                            Modifier.padding(vertical = 8.dp),
+                            color = p.muted,
+                        )
+                    }
+                }
             }
-            Text(
-                stringResource(R.string.note_add_tags),
-                Modifier
-                    .clip(CircleShape)
-                    .border(BorderStroke(1.dp, p.border), CircleShape)
-                    .clickable(role = Role.Button) { addTags = !addTags }
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-                color = p.accentText,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        if (addTags) AddTags(elegast, id, onDone = { addTags = false })
-        summary.audioPath?.takeIf { !summary.audioRemoved }?.let { NoteAudioBar(it, Modifier.padding(horizontal = m.d(16)).padding(bottom = m.d(10))) }
-        if (saveFailed) Text(stringResource(R.string.note_save_failed), Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2)
-        summary.error?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2) }
-        if (current.segments.isEmpty()) {
-            Text(
-                stringResource(
-                    when (summary.status) {
-                        NoteStatus.DONE -> R.string.note_empty_done
-                        NoteStatus.FAILED -> R.string.note_empty_failed
-                        else -> R.string.note_empty_pending
-                    },
-                ),
-                Modifier.padding(horizontal = m.d(16), vertical = 8.dp),
-                color = p.muted,
-            )
-        }
-        LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = m.d(16), vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(m.d(16))) {
             items(current.segments, key = { it.index }) { segment ->
                 Paragraph(
                     segment,
-                    summary.durationMs >= 3_600_000L,
+                    current.totalDurationMs >= 3_600_000L,
                     draft = drafts[segment.index].takeIf { editing } ?: segment.text.takeIf { editing },
                     onDraft = { drafts = drafts + (segment.index to it) },
                 )
             }
+            if (current.adding && addingNow == null) {
+                item(key = "adding") {
+                    Text(stringResource(R.string.note_adding_wait), Modifier.padding(horizontal = inset), color = p.muted)
+                }
+            }
+            current.parts.filter { it.status == NoteStatus.FAILED }.forEach { part ->
+                item(key = "failed-${part.id}") {
+                    Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.note_adding_failed, part.error.orEmpty()), color = p.mark2)
+                        ElegastButton(stringResource(R.string.note_retry_adding), { elegast.retry(part.id) }, ghost = true, icon = Icons.Retry)
+                    }
+                }
+            }
         }
+        addingNow?.let { AddingBar(it.startedAtMillis, onStop = { elegast.stop(withTagStep = false) }) }
     }
 
     if (confirmDiscard) {
@@ -271,15 +336,25 @@ private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
     }
 }
 
+/** How far the frame of a paragraph lies around its text, the same whether it is read or edited. */
+private val PARAGRAPH_INSET = 10.dp
+private val PARAGRAPH_PAD = 6.dp
+
+/** The states in which a note still waits for its words. */
+private val WAITING = setOf(NoteStatus.RECORDING, NoteStatus.PENDING, NoteStatus.TRANSCRIBING)
+
 /**
  * A thin header with the time and, when known, the speaker, then the text over the full width. With a [draft] the text
- * is a field instead, and an empty field removes the paragraph when the edit is saved.
+ * is a field instead, and an empty field removes the paragraph when the edit is saved. The field has the font, line
+ * height, width and inset of the text it replaces, so the words stay where they were and only a frame appears.
  */
 @Composable
 private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDraft: (String) -> Unit) {
     val p = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val m = LocalMetrics.current
+    val style = LocalTextStyle.current.copy(lineHeight = 22.sp)
+    Column {
+        Row(Modifier.padding(horizontal = PARAGRAPH_INSET), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 clock(segment.startMs).let { if (withHours && it.length == 5) "0:$it" else it },
                 color = p.muted,
@@ -301,12 +376,76 @@ private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDr
             }
             Box(Modifier.weight(1f).height(1.dp).background(p.border))
         }
-        if (draft != null) {
-            Field(draft, onDraft, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.note_empty_paragraph), singleLine = false)
-        } else {
-            Text(segment.text, Modifier.fillMaxWidth(), lineHeight = 22.sp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .border(BorderStroke(1.5.dp, if (draft != null) p.border else Color.Transparent), m.partShape)
+                .padding(horizontal = PARAGRAPH_INSET, vertical = PARAGRAPH_PAD),
+        ) {
+            if (draft != null) {
+                val placeholder = stringResource(R.string.note_empty_paragraph)
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraft,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = style.copy(color = p.text),
+                    cursorBrush = SolidColor(p.accentText),
+                    decorationBox = { inner ->
+                        Box {
+                            if (draft.isEmpty()) Text(placeholder, color = p.muted, style = style)
+                            inner()
+                        }
+                    },
+                )
+            } else {
+                Text(segment.text, Modifier.fillMaxWidth(), style = style)
+            }
         }
     }
+}
+
+/**
+ * The bar under the note while more is recorded into it: orange, with a stop square, the words and the time, so it never
+ * leans on the colour alone. A tap stops the recording, and its words are added once read.
+ */
+@Composable
+private fun AddingBar(startedAtMillis: Long, onStop: () -> Unit) {
+    val p = LocalPalette.current
+    val m = LocalMetrics.current
+    var now by remember { mutableLongStateOf(AppClock.now()) }
+    LaunchedEffect(startedAtMillis) {
+        while (true) {
+            now = AppClock.now()
+            delay(500)
+        }
+    }
+    val stopLabel = stringResource(R.string.note_stop_adding)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = m.d(16), vertical = 8.dp)
+            .clip(m.partShape)
+            .background(p.rec)
+            .clickable(role = Role.Button, onClickLabel = stopLabel, onClick = onStop)
+            .semantics { contentDescription = stopLabel }
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Stop, null, tint = p.onRec, modifier = Modifier.size(22.dp))
+        Text(stringResource(R.string.note_adding_now), Modifier.weight(1f), color = p.onRec, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(clock((now - startedAtMillis).coerceAtLeast(0)), color = p.onRec, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+    }
+}
+
+/** What to tell the user when the recording into a note did not start, or null when there is nothing to say. */
+@StringRes
+private fun appendProblem(result: StartResult): Int? = when (result) {
+    StartResult.NOT_ALLOWED -> R.string.record_start_failed
+    StartResult.STORAGE_FULL -> R.string.record_storage_full
+    StartResult.NOT_SUPPORTED -> R.string.record_not_built
+    else -> null
 }
 
 /** The core names its speakers "Speaker 1", "Speaker 2". The screen shows them in the language of the phone. */
