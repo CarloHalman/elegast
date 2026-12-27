@@ -56,6 +56,35 @@ class ExportScreenTest {
         assertEquals(listOf("There are no notes to export"), messages)
     }
 
+    @Test fun theButtonWaitsWhileTheExportRunsAndThenWorksAgain() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fake.exportGate = gate
+        fake.setNotes(testNote("n1", "Call the plumber"))
+        show(listOf("n1"))
+        rule.onNodeWithText("Export this note").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Preparing the export").assertIsDisplayed()
+        rule.onNodeWithText("Export this note").assertIsNotEnabled()
+        // A second tap while it runs does not start a second export.
+        rule.onNodeWithText("Export this note").performClick()
+        rule.waitForIdle()
+        assertEquals(1, fake.exportCalls.size)
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithText("Export this note").assertIsEnabled()
+        rule.onAllNodesWithText("Preparing the export").assertCountEquals(0)
+    }
+
+    @Test fun anExportThatCrashesShowsAMessageInsteadOfClosingTheApp() {
+        fake.exportThrows = IllegalStateException("boom")
+        fake.setNotes(testNote("n1", "Call the plumber"))
+        show(listOf("n1"))
+        rule.onNodeWithText("Export this note").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("Something went wrong"), messages)
+        rule.onNodeWithText("Export this note").assertIsEnabled()
+    }
+
     @Test fun audioCanBeLeftOut() {
         fake.setNotes(testNote("n1", "Call the plumber"))
         show(listOf("n1"))

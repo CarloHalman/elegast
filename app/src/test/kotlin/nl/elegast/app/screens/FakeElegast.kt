@@ -200,8 +200,16 @@ class FakeElegast : Elegast {
         _notes.value = _notes.value.filter { it.summary.id !in ids }
     }
 
+    /** While set, [export] waits for it, so a test sees the screen while the export runs. */
+    var exportGate: CompletableDeferred<Unit>? = null
+
+    /** When set, [export] throws it, as the core does for a failure it could not turn into a problem. */
+    var exportThrows: Throwable? = null
+
     override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport {
         exportCalls += selection to options
+        exportGate?.await()
+        exportThrows?.let { throw it }
         exports += (selection as? ExportSelection.Notes)?.ids
         return exportResult
     }

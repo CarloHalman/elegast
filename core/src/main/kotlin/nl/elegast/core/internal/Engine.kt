@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ import nl.elegast.core.NoteSummary
 import nl.elegast.core.RecordingState
 import nl.elegast.core.Settings
 import nl.elegast.core.ShareExport
+import nl.elegast.core.ShareProblem
 import nl.elegast.core.StartResult
 import nl.elegast.core.Tag
 import nl.elegast.core.TagClipResult
@@ -208,7 +210,17 @@ internal class Engine private constructor(private val context: Context) : Elegas
         }
     }
 
-    override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport {
+    override suspend fun export(selection: ExportSelection, options: ExportOptions): ShareExport = try {
+        exportNotes(selection, options)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // A failure before the file is written, such as a failing query, is an answer for the screen, never an uncaught error.
+        Log.w(LOG_TAG, "The export could not start", e)
+        ShareExport(null, "text/markdown", "", listOf(Failures.rawOf(e)), listOf(ShareProblem(Failures.reasonOf(e), 0, Failures.rawOf(e))))
+    }
+
+    private suspend fun exportNotes(selection: ExportSelection, options: ExportOptions): ShareExport {
         val entities = when (selection) {
             ExportSelection.Everything -> dao.getMainNotes()
             is ExportSelection.Notes -> dao.getNotes(selection.ids)

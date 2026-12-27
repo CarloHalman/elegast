@@ -79,6 +79,7 @@
         <item quantity="other">%1$d notas aún no están transcritas. Están marcadas en el archivo.</item>
     </plurals>
     <string name="export_counting">Contando notas</string>
+    <string name="export_preparing">Preparando la exportación</string>
     <string name="export_none">No hay notas para exportar</string>
     <string name="export_this_note">Exportar esta nota</string>
     <string name="export_n">Exportar %1$s</string>

@@ -76,6 +76,7 @@
         <item quantity="other">%1$d notities zijn nog niet uitgeschreven. Die zijn in het bestand gemarkeerd.</item>
     </plurals>
     <string name="export_counting">Notities tellen</string>
+    <string name="export_preparing">De export wordt klaargemaakt</string>
     <string name="export_none">Geen notities om te exporteren</string>
     <string name="export_this_note">Deze notitie exporteren</string>
     <string name="export_n">%1$s exporteren</string>

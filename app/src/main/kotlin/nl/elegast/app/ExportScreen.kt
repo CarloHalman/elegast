@@ -174,6 +174,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
             Column(Modifier.padding(horizontal = m.d(16)).padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when {
+                        export.working -> stringResource(R.string.export_preparing)
                         loaded == null -> stringResource(R.string.export_counting)
                         count == 0 -> stringResource(R.string.export_none)
                         else -> noteCount(LocalContext.current, count)
@@ -196,7 +197,7 @@ fun ExportScreen(elegast: Elegast, noteIds: List<String>?, onBack: () -> Unit, o
                         export(selection, ExportOptions(markdown = markdownEffective, audio = audioEffective))
                     },
                     Modifier.fillMaxWidth(),
-                    enabled = ready,
+                    enabled = ready && !export.working,
                     icon = Icons.Share,
                 )
             }

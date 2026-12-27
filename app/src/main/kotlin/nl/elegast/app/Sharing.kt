@@ -7,13 +7,20 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
+import nl.elegast.core.FailureReason
 import nl.elegast.core.ShareExport
 
 /** The intent for the system share and save sheet. The file is readable by the app the user picks. */
@@ -35,34 +42,49 @@ private fun open(context: Context, export: ShareExport, uri: String) {
 }
 
 /**
- * Gives a function that exports notes through the standard share and save sheet. [onMessage] gets a sentence when
- * nothing could be exported. A tap while an export runs, or right after one, does nothing.
+ * Exports notes through the standard share and save sheet. [working] is true from the tap until the file is handed to
+ * the sheet, so the screen can show the work and disable its button. A tap while it works, or right after one, does nothing.
  */
+@Stable
+class Exporter internal constructor(private val start: (ExportSelection, ExportOptions) -> Unit) {
+    var working by mutableStateOf(false)
+        internal set
+
+    operator fun invoke(selection: ExportSelection, options: ExportOptions) = start(selection, options)
+}
+
+/** Gives an [Exporter]. [onMessage] gets a sentence when nothing could be exported or the file has a problem. */
 @Composable
-fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): (ExportSelection, ExportOptions) -> Unit {
+fun rememberExporter(elegast: Elegast, onMessage: (String) -> Unit): Exporter {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val message by rememberUpdatedState(onMessage)
     return remember(elegast, context) {
         val guard = TapGuard()
-        var exporting = false
-        export@{ selection, options ->
-            if (exporting || !guard.accept(SystemClock.uptimeMillis())) return@export
-            exporting = true
+        lateinit var exporter: Exporter
+        exporter = Exporter export@{ selection, options ->
+            if (exporter.working || !guard.accept(SystemClock.uptimeMillis())) return@export
+            exporter.working = true
             scope.launch {
                 try {
                     val export = elegast.export(selection, options)
                     val uri = export.uri
                     val problems = export.problems.joinToString("; ") { failureText(context, it) }
                     if (uri == null) {
-                        onMessage(problems.ifEmpty { context.getString(R.string.export_nothing) })
+                        message(problems.ifEmpty { context.getString(R.string.export_nothing) })
                     } else {
-                        if (problems.isNotEmpty()) onMessage(context.getString(R.string.export_problems, problems))
+                        if (problems.isNotEmpty()) message(context.getString(R.string.export_problems, problems))
                         open(context, export, uri)
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message(failureText(context, FailureReason.UNKNOWN))
                 } finally {
-                    exporting = false
+                    exporter.working = false
                 }
             }
         }
+        exporter
     }
 }
