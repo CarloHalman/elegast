@@ -1,37 +1,31 @@
 package nl.elegast.app
 
+import nl.elegast.core.LiveText
+import nl.elegast.core.NoteMode
 import nl.elegast.core.TextLine
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveLinesTest {
-    @Test fun aLineIsFullForAWhileThenFadesToNothing() {
-        assertEquals(1f, LineFade.alpha(0), 0f)
-        assertEquals(1f, LineFade.alpha(LineFade.HOLD_MS), 0f)
-        assertEquals(0.5f, LineFade.alpha(LineFade.HOLD_MS + LineFade.FADE_MS / 2), 0.001f)
-        assertEquals(0f, LineFade.alpha(LineFade.HOLD_MS + LineFade.FADE_MS), 0f)
-        assertEquals(0f, LineFade.alpha(10 * (LineFade.HOLD_MS + LineFade.FADE_MS)), 0f)
+    @Test fun aLineIsFullForAWhileThenFadesOldestFaintestUntilItIsGone() {
+        assertEquals(1f, LineAge.alpha(0), 0f)
+        assertEquals(1f, LineAge.alpha(LineAge.FULL_MS), 0f)
+        assertEquals(0.5f, LineAge.alpha((LineAge.FULL_MS + LineAge.SHOWN_MS) / 2), 0.001f)
+        assertTrue(LineAge.alpha(LineAge.SHOWN_MS - 10_000) < LineAge.alpha(LineAge.SHOWN_MS - 20_000))
+        assertEquals(0f, LineAge.alpha(LineAge.SHOWN_MS), 0f)
+        assertEquals(0f, LineAge.alpha(10 * LineAge.SHOWN_MS), 0f)
     }
 
-    @Test fun aTimeBeforeTheChangeCountsAsNew() {
-        assertEquals(1f, LineFade.alpha(-500), 0f)
+    @Test fun aTimeBeforeTheLineCountsAsNew() {
+        assertEquals(1f, LineAge.alpha(-500), 0f)
     }
 
-    @Test fun aLineKeepsItsTimeWhileItsTextIsTheSame() {
-        val lines = LiveLines()
-        val first = lines.update(listOf(TextLine(0, "one")), 100)
-        val second = lines.update(listOf(TextLine(0, "one"), TextLine(3_000, "two")), 5_000)
-        assertEquals(100L, second[0].changedAtMillis)
-        assertEquals(5_000L, second[1].changedAtMillis)
-        assertSame(first[0], second[0])
-    }
-
-    @Test fun aLineThatGrowsStartsAgain() {
-        val lines = LiveLines()
-        lines.update(listOf(TextLine(0, "one")), 100)
-        val grown = lines.update(listOf(TextLine(0, "one two")), 4_000)
-        assertEquals(4_000L, grown.single().changedAtMillis)
+    @Test fun aLiveLineIsSaidAtTheRecordingStartPlusItsTime() {
+        val live = LiveText("n1", NoteMode.NOTE, 1_000_000, listOf(TextLine(0, "One."), TextLine(4_500, "Two", "and")))
+        val lines = recentLines(live)
+        assertEquals(listOf(1_000_000L, 1_004_500L), lines.map { it.saidAtMillis })
+        assertEquals("and", lines[1].tentative)
     }
 
     @Test fun aStampIsMinutesAndSecondsOrHoursInALongNote() {
@@ -40,12 +34,5 @@ class LiveLinesTest {
         assertEquals("12:34", lineStamp(754_000))
         assertEquals("1:00:00", lineStamp(3_600_000))
         assertEquals("0:01:05", lineStamp(65_000, withHours = true))
-    }
-
-    @Test fun clearForgetsEveryLine() {
-        val lines = LiveLines()
-        lines.update(listOf(TextLine(0, "one")), 100)
-        lines.clear()
-        assertEquals(7L, lines.update(listOf(TextLine(0, "one")), 7).single().changedAtMillis)
     }
 }

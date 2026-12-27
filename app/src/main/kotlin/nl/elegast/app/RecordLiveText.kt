@@ -65,21 +65,21 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val size = LocalAppearance.current.liveTextSize.sp.sp
-    // Each line fades by the time since it last changed, also after the note has ended.
-    val lines = remember(live) { LiveLines.shared.update(live.lines, AppClock.now()) }
-    // The fade clock is read when the lines are drawn: a tick only redraws them, and the screen is built again only when
-    // a line has faded out.
+    val lines = remember(live) { recentLines(live) }
+    // Each line fades by its own age on the wall clock, also after the note has ended and while another screen was open.
+    // The clock is read when the lines are drawn: a tick only redraws them, and the list is built again only when a
+    // line has faded out. Nothing ticks once every line is gone.
     val now = remember { mutableLongStateOf(AppClock.now()) }
-    val shown by remember(lines) { derivedStateOf { lines.filter { LineFade.alpha(now.longValue - it.changedAtMillis) > 0f } } }
+    val shown by remember(lines) { derivedStateOf { lines.filter { LineAge.alpha(now.longValue - it.saidAtMillis) > 0f } } }
     val fading = shown.isNotEmpty()
     LaunchedEffect(lines, fading) {
         while (fading) {
             now.longValue = AppClock.now()
-            delay(LineFade.TICK_MS)
+            delay(LineAge.TICK_MS)
         }
     }
     val stamp = stampStyle((size.value * STAMP_SCALE).sp)
-    val stampWidth = stampWidth(lineStamp(lines.lastOrNull()?.line?.startMs ?: 0), stamp)
+    val stampWidth = stampWidth(lineStamp(lines.lastOrNull()?.startMs ?: 0), stamp)
     val text = TextStyle(color = p.text, fontSize = size, lineHeight = size * 1.5f)
     val tentativeStyle = SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)
     Box(
@@ -108,7 +108,7 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    shown.forEach { (line, changedAt) ->
+                    shown.forEach { line ->
                         StampedLine(
                             lineStamp(line.startMs),
                             // Words the next reading may still change are lighter and slanted: not by colour alone.
@@ -116,7 +116,7 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
                             stamp,
                             stampWidth,
                             text,
-                            Modifier.graphicsLayer { alpha = LineFade.alpha(now.longValue - changedAt) },
+                            Modifier.graphicsLayer { alpha = LineAge.alpha(now.longValue - line.saidAtMillis) },
                         )
                     }
                 }

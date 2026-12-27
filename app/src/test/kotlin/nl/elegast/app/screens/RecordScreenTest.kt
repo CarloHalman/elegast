@@ -49,7 +49,6 @@ class RecordScreenTest {
 
     @Before fun setUp() {
         grantRecordPermissions()
-        LiveLines.shared.clear()
     }
 
     private var models = 0
@@ -105,7 +104,7 @@ class RecordScreenTest {
         show()
         fake.setLive("Remind me")
         rule.waitForIdle()
-        rule.passTime(LineFade.HOLD_MS + LineFade.FADE_MS + 500)
+        rule.passTime(LineAge.SHOWN_MS + 500)
         rule.settle()
         rule.onAllNodesWithText("Remind me").assertCountEquals(0)
         rule.onNodeWithText("Last note: Call the plumber").assertIsDisplayed()
@@ -211,22 +210,27 @@ class RecordScreenTest {
     @Test fun everyLineFadesByItsOwnAge() {
         show()
         record()
-        fake.setLive("Old line")
-        rule.waitForIdle()
-        rule.passTime(5_000)
-        rule.settle()
-        fake.setLive("Old line\n\nNew line")
+        val start = AppClock.now()
+        fake.setLiveText(LiveText("note-1", NoteMode.NOTE, start, listOf(TextLine(0, "Old line"), TextLine(60_000, "New line"))))
         rule.settle()
         rule.onNodeWithText("Old line").assertIsDisplayed()
         rule.onNodeWithText("New line").assertIsDisplayed()
-        // The old line is 13 s old and gone, the new one is 8 s old and still there.
-        rule.passTime(8_000)
+        // Each line counts from its own time stamp: the old one is past its time and gone, the new one is 65 s old.
+        rule.passTime(LineAge.SHOWN_MS + 5_000)
         rule.settle()
         rule.onAllNodesWithText("Old line").assertCountEquals(0)
         rule.onNodeWithText("New line").assertIsDisplayed()
-        rule.passTime(5_000)
+        rule.passTime(60_000)
         rule.settle()
         rule.onAllNodesWithText("New line").assertCountEquals(0)
+    }
+
+    @Test fun linesAgedOnAnotherScreenAreGoneWhenTheScreenOpens() {
+        val start = AppClock.now() - LineAge.SHOWN_MS
+        fake.setLiveText(LiveText("note-1", NoteMode.NOTE, start, listOf(TextLine(0, "Said long ago"), TextLine(30_000, "Said a while ago"))))
+        show()
+        rule.onAllNodesWithText("Said long ago").assertCountEquals(0)
+        rule.onNodeWithText("Said a while ago").assertIsDisplayed()
     }
 
     @Test fun eachLineShowsItsOwnTime() {
@@ -248,7 +252,7 @@ class RecordScreenTest {
         rule.waitForIdle()
         assertEquals(RecordingState.Idle, fake.recordingState.value)
         rule.onNodeWithText("Remind me to call").assertIsDisplayed()
-        rule.passTime(LineFade.HOLD_MS + LineFade.FADE_MS + 500)
+        rule.passTime(LineAge.SHOWN_MS + 500)
         rule.settle()
         rule.onAllNodesWithText("Remind me to call").assertCountEquals(0)
     }
