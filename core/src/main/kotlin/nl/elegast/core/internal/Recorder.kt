@@ -128,7 +128,7 @@ internal class Recorder(
                     releaseAfterFailedStart()
                     return@holding
                 }
-                val preview = live.start()
+                val preview = live.start(id, mode, now)
                 val newRecorder = PcmRecorder(
                     pcm,
                     onFailure = { scope.launch { finish(onlyId = id) } },

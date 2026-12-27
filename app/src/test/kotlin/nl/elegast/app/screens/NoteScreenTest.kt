@@ -24,6 +24,7 @@ import nl.elegast.core.NotePart
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
+import nl.elegast.core.TextLine
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +109,19 @@ class NoteScreenTest {
         rule.onNodeWithText("Anna").assertIsDisplayed()
         // The note is over an hour long, so the times carry an hour.
         rule.onNodeWithText("0:00:00").assertIsDisplayed()
+    }
+
+    @Test fun eachLineOfAParagraphShowsItsOwnTime() {
+        val note = Note(
+            testNote("n1", "Lines").summary,
+            listOf(Segment(0, 0, 9_000, null, "First thing. Second thing.", listOf(TextLine(0, "First thing."), TextLine(4_000, "Second thing.")))),
+        )
+        fake.setNotes(note)
+        show()
+        rule.onNodeWithText("First thing.").assertIsDisplayed()
+        rule.onNodeWithText("Second thing.").assertIsDisplayed()
+        rule.onNodeWithText("0:00").assertIsDisplayed()
+        rule.onNodeWithText("0:04").assertIsDisplayed()
     }
 
     @Test fun meetingParagraphsShowTheirSpeakerLabelNextToTheTime() {

@@ -25,7 +25,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import nl.elegast.core.LiveText
 import nl.elegast.core.ModelState
+import nl.elegast.core.TextLine
 import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 import org.junit.Assert.assertEquals
@@ -227,6 +229,15 @@ class RecordScreenTest {
         rule.onAllNodesWithText("New line").assertCountEquals(0)
     }
 
+    @Test fun eachLineShowsItsOwnTime() {
+        show()
+        record()
+        fake.setLiveText(LiveText("note-1", NoteMode.NOTE, AppClock.now(), listOf(TextLine(0, "First thing."), TextLine(65_000, "Second thing."))))
+        rule.settle()
+        rule.onNodeWithText("0:00").assertIsDisplayed()
+        rule.onNodeWithText("1:05").assertIsDisplayed()
+    }
+
     @Test fun theLinesKeepFadingAfterTheNoteEnds() {
         show()
         record()
@@ -263,12 +274,13 @@ class RecordScreenTest {
         fake.setLive("Buy milk and bread", tentative = "and bread")
         rule.waitForIdle()
         rule.onNodeWithText("Buy milk and bread").assertIsDisplayed()
-        val styled = withTentative("Buy milk and bread", "and bread", SpanStyle(fontStyle = FontStyle.Italic))
+        val styled = withTentative("Buy milk", "and bread", SpanStyle(fontStyle = FontStyle.Italic))
         assertEquals(1, styled.spanStyles.size)
         assertEquals("Buy milk ", styled.text.substring(0, styled.spanStyles.single().start))
         assertEquals("and bread", styled.text.substring(styled.spanStyles.single().start))
-        // A tentative text that is not the end of the paragraph is left plain.
-        assertTrue(withTentative("Buy milk", "and bread", SpanStyle(fontStyle = FontStyle.Italic)).spanStyles.isEmpty())
+        // A line without open words is plain, and one of only open words is all slanted.
+        assertTrue(withTentative("Buy milk", "", SpanStyle(fontStyle = FontStyle.Italic)).spanStyles.isEmpty())
+        assertEquals("and bread", withTentative("", "and bread", SpanStyle(fontStyle = FontStyle.Italic)).text)
     }
 
     @Test fun liveWordsInParagraphsAreSplitOnLineBreaks() {

@@ -10,6 +10,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import nl.elegast.core.LiveText
+import nl.elegast.core.NoteMode
+import nl.elegast.core.TextLine
 
 /** A piece of speech the voice detector closed: where it starts in the recording, in samples, and its samples. */
 internal class Speech(val startSample: Long, val samples: FloatArray) {
@@ -80,17 +83,26 @@ internal class LiveTranscript(
     /** The words at the end of [text] that the next reading may still change, or empty. */
     val tentative: StateFlow<String> = mutableTentative
 
+    private val mutableLines = MutableStateFlow(LiveText())
+
+    /** The same words as lines with their times, see [LineRule]. */
+    val lines: StateFlow<LiveText> = mutableLines
+
     /** Guarded by this. */
     private var current: Session? = null
 
     /** True from [start] until the session ended after [stop], or until [cancel]. */
     val running: Boolean get() = synchronized(this) { current != null }
 
-    /** Clears the text and starts the preview of a new recording. The recorder hands its blocks to the session. */
-    fun start(): Session = synchronized(this) {
+    /**
+     * Clears the text and starts the preview of a new recording, note [noteId] of [mode] started at [startedAtMillis] on
+     * the wall clock. The recorder hands its blocks to the session.
+     */
+    fun start(noteId: String? = null, mode: NoteMode = NoteMode.NOTE, startedAtMillis: Long = 0): Session = synchronized(this) {
         current?.close()
         mutableTentative.value = ""
         mutableText.value = ""
+        mutableLines.value = LiveText(noteId, mode, startedAtMillis)
         Session().also {
             current = it
             it.launch()
@@ -153,7 +165,7 @@ internal class LiveTranscript(
             var cutter: SpeechCutter? = null
             try {
                 val detector = newCutter().also { cutter = it }
-                val reader = LiveReader(tuning, read, readTail, liveWords, clock, ::show)
+                val reader = LiveReader(tuning, read, readTail, liveWords, clock, ::show, ::showWords)
                 val window = FloatArray(SpeechCutter.WINDOW)
                 var filled = 0
                 for (block in blocks) {
@@ -206,6 +218,7 @@ internal class LiveTranscript(
                 close()
                 current = null
                 mutableTentative.value = ""
+                mutableLines.value = mutableLines.value.let { live -> live.copy(lines = live.lines.map(TextLine::settled)) }
             }
             onIdle()
         }
@@ -224,6 +237,14 @@ internal class LiveTranscript(
                 if (!open) return
                 mutableTentative.value = tentativeWords
                 mutableText.value = words
+            }
+        }
+
+        private fun showWords(locked: List<Word>, tentativeWords: List<Word>) {
+            val lines = LineRule.liveLines(locked, tentativeWords)
+            synchronized(this@LiveTranscript) {
+                if (!open) return
+                mutableLines.value = mutableLines.value.copy(lines = lines)
             }
         }
 

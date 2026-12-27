@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
+import nl.elegast.core.LiveText
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
@@ -83,6 +84,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override val liveTranscript: StateFlow<String> = live.text
     override val liveTentative: StateFlow<String> = live.tentative
+    override val liveText: StateFlow<LiveText> = live.lines
     override val inputLevel: StateFlow<Float> = recorder.level
     override val recordingState: StateFlow<RecordingState> = recorder.state
     override val modelState: StateFlow<ModelState> = models.state

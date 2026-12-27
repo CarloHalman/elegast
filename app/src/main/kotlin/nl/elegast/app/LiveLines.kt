@@ -1,5 +1,7 @@
 package nl.elegast.app
 
+import nl.elegast.core.TextLine
+
 /** How long a line of the live transcript stays, in one place so it can be tuned. */
 internal object LineFade {
     /** A line is fully visible this long after it last changed. */
@@ -19,20 +21,20 @@ internal object LineFade {
     }
 }
 
-/** A paragraph of the live transcript and the time it last changed. */
-internal data class LiveLine(val text: String, val changedAtMillis: Long)
+/** A line of the live transcript and the time it last changed. */
+internal data class LiveLine(val line: TextLine, val changedAtMillis: Long)
 
 /**
- * Remembers when each paragraph of the live transcript last changed, so a paragraph fades by its own age and not by its
- * place in the list. It lives as long as the app, so leaving the screen and coming back does not bring faded lines back.
+ * Remembers when each line of the live transcript last changed, so a line fades by its own age and not by its place in
+ * the list. It lives as long as the app, so leaving the screen and coming back does not bring faded lines back.
  */
 internal class LiveLines {
     private var lines: List<LiveLine> = emptyList()
 
-    /** The paragraphs as they are now: one that is the same as before keeps its time, a new or changed one gets [now]. */
+    /** The lines as they are now: one that is the same as before keeps its time, a new or changed one gets [now]. */
     @Synchronized
-    fun update(paragraphs: List<String>, now: Long): List<LiveLine> {
-        lines = paragraphs.mapIndexed { i, text -> lines.getOrNull(i)?.takeIf { it.text == text } ?: LiveLine(text, now) }
+    fun update(current: List<TextLine>, now: Long): List<LiveLine> {
+        lines = current.mapIndexed { i, line -> lines.getOrNull(i)?.takeIf { it.line == line } ?: LiveLine(line, now) }
         return lines
     }
 

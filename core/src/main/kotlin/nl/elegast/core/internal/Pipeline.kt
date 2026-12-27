@@ -425,7 +425,8 @@ internal class NotePipeline(
             val spoken = SpeakerMerge.paragraphs(result.words, labelled.turns)
             val paragraphs = spoken.map { it.paragraph }
             val segments = spoken.mapIndexed { i, (paragraph, speaker) ->
-                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = speaker, paragraphBreak = true, text = paragraph.text)
+                SegmentEntity(noteId = note.id, index = i, startMs = paragraph.startMs, endMs = paragraph.endMs, speaker = speaker, paragraphBreak = true, text = paragraph.text,
+                    wordTimes = WordTimes.encode(paragraph))
             }
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             if (note.appendTo != null) {

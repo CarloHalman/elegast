@@ -25,6 +25,13 @@ interface Elegast {
      */
     val liveTentative: StateFlow<String> get() = NO_WORDS
 
+    /**
+     * The words of the running or last recording as lines, about one sentence each, each with its own time. A line is
+     * there only once its words are settled, so a line break once shown never goes away; the words still open grow the
+     * last line, see [TextLine.tentative]. Empty until the first recording; it stays after the stop until the next one.
+     */
+    val liveText: StateFlow<LiveText> get() = NO_LIVE_TEXT
+
     /** How loud the microphone is, from 0 for silence to 1 for full scale. About 20 updates a second while recording, 0 when idle. */
     val inputLevel: StateFlow<Float>
 
@@ -170,6 +177,9 @@ interface Elegast {
         /** The [liveTentative] of an implementation without live words. */
         val NO_WORDS: StateFlow<String> = MutableStateFlow("")
 
+        /** The [liveText] of an implementation without live lines. */
+        val NO_LIVE_TEXT: StateFlow<LiveText> = MutableStateFlow(LiveText())
+
         /** The [speakerModelState] of an implementation without meeting mode. */
         val NO_SPEAKER_MODELS: StateFlow<ModelState> = MutableStateFlow(ModelState.Missing)
 
@@ -310,10 +320,33 @@ data class Segment(
     val endMs: Long,
     val speaker: String?,
     val text: String,
+    /**
+     * The paragraph as lines, each with its own time. One line with the whole text when the word times are not known,
+     * such as after a hand edit that changed the number of words.
+     */
+    val lines: List<TextLine> = listOf(TextLine(startMs, text)),
 ) {
     /** The number of a speaker the core named "Speaker N", so the screen can write the name in its own language. Null for another name. */
     val speakerNumber: Int? get() = speaker?.removePrefix("Speaker ")?.takeIf { it != speaker }?.toIntOrNull()
 }
+
+/**
+ * One line of text: a sentence or a short group of words, cut by the pauses and by . ? ! only, so it works the same for
+ * every speech model. [startMs] is when its first word starts, counted from the start of the note. In the live text the
+ * last line may end in [tentative] words that the next reading can still change; they are not part of [text].
+ */
+data class TextLine(val startMs: Long, val text: String, val tentative: String = "")
+
+/**
+ * The live lines of one recording: note [noteId] of [mode], started at [startedAtMillis] on the wall clock, so a screen
+ * can tell how old each line is from its [TextLine.startMs]. Empty before the first recording.
+ */
+data class LiveText(
+    val noteId: String? = null,
+    val mode: NoteMode = NoteMode.NOTE,
+    val startedAtMillis: Long = 0,
+    val lines: List<TextLine> = emptyList(),
+)
 
 data class Note(
     val summary: NoteSummary,

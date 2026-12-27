@@ -24,12 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
-import nl.elegast.app.ui.clock
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.Segment
 import androidx.compose.ui.res.stringResource
@@ -42,24 +42,20 @@ internal val PARAGRAPH_PAD = 6.dp
 internal val WAITING = setOf(NoteStatus.RECORDING, NoteStatus.PENDING, NoteStatus.TRANSCRIBING)
 
 /**
- * A thin header with the time and, when known, the speaker, then the text over the full width. With a [draft] the text
- * is a field instead, and an empty field removes the paragraph when the edit is saved. The field has the font, line
- * height, width and inset of the text it replaces, so the words stay where they were and only a frame appears.
+ * A thin header with the speaker when known, then the text as lines, each with its own time stamp (see
+ * [Segment.lines]). With a [draft] the text is a field instead, and an empty field removes the paragraph when the edit
+ * is saved. The field has the font, line height and inset of the text it replaces and starts where the words start, so
+ * the first words stay where they were and only a frame appears.
  */
 @Composable
 internal fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDraft: (String) -> Unit) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val style = LocalTextStyle.current.copy(lineHeight = 22.sp)
+    val stamp = stampStyle()
+    val stampWidth = stampWidth(if (withHours) "0:00:00" else "00:00", stamp)
     Column {
         Row(Modifier.padding(horizontal = PARAGRAPH_INSET), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                clock(segment.startMs).let { if (withHours && it.length == 5) "0:$it" else it },
-                color = p.muted,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-            )
             segment.speaker?.let { speaker ->
                 Row(
                     Modifier.clip(RoundedCornerShape(6.dp)).background(p.surface).padding(horizontal = 8.dp, vertical = 1.dp),
@@ -85,7 +81,7 @@ internal fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onD
                 BasicTextField(
                     value = draft,
                     onValueChange = onDraft,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(start = stampWidth + STAMP_GAP),
                     textStyle = style.copy(color = p.text),
                     cursorBrush = SolidColor(p.accentText),
                     decorationBox = { inner ->
@@ -96,7 +92,11 @@ internal fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onD
                     },
                 )
             } else {
-                Text(segment.text, Modifier.fillMaxWidth(), style = style)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    segment.lines.forEach { line ->
+                        StampedLine(lineStamp(line.startMs, withHours), AnnotatedString(line.text), stamp, stampWidth, style)
+                    }
+                }
             }
         }
     }

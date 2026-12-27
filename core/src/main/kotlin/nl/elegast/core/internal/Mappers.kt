@@ -31,6 +31,6 @@ internal fun NoteEntity.toSummary() = NoteSummary(
 
 internal fun NoteEntity.toNote(segments: List<SegmentEntity>, parts: List<NoteEntity> = emptyList()) = Note(
     summary = toSummary(),
-    segments = segments.map { Segment(it.index, it.startMs, it.endMs, it.speaker, it.text) },
+    segments = segments.zip(WordTimes.lines(segments)) { it, lines -> Segment(it.index, it.startMs, it.endMs, it.speaker, it.text, lines) },
     parts = parts.map { NotePart(it.id, it.toSummary().status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error), Failures.countOfStored(it.error)) },
 )

@@ -50,6 +50,12 @@ internal class WordLocker(private val tuning: LiveTuning = LiveTuning.DEFAULT) {
     val lockedText: String get() = locked.joinToString(" ") { it.text }
     val tentativeText: String get() = tentativeWords.joinToString(" ") { it.text }
 
+    /** The locked words of the piece, with their times. */
+    val lockedWords: List<Word> get() = locked.toList()
+
+    /** The words after the locked ones that the next read may still change. */
+    val tentative: List<Word> get() = tentativeWords
+
     /** Starts a new piece. Everything of the one before is dropped. */
     fun begin(pieceStartMs: Long) {
         locked.clear()
@@ -133,11 +139,15 @@ internal class LiveReader(
     private val enabled: () -> Boolean,
     private val clock: () -> Long,
     private val onText: (text: String, tentative: String) -> Unit,
+    private val onWords: (locked: List<Word>, tentative: List<Word>) -> Unit = { _, _ -> },
 ) {
     private val locker = WordLocker(tuning)
 
     /** The text of the pieces that are closed. */
     private var committed = ""
+
+    /** The words of the pieces that are closed, with their times. */
+    private val committedWords = ArrayList<Word>()
     private var lastEndMs = 0L
     private var nextRereadAt = 0L
     private var slowReads = 0
@@ -214,14 +224,17 @@ internal class LiveReader(
             committed = LiveTranscript.join(committed, lastEndMs, speech.startMs, piece)
             lastEndMs = speech.endMs
         }
+        committedWords.addAll(locker.lockedWords)
         locker.begin(-1)
         onText(committed, "")
+        onWords(committedWords.toList(), emptyList())
     }
 
     private fun publish() {
         val piece = joinWords(locker.lockedText, locker.tentativeText)
         val text = if (piece.isEmpty()) committed else LiveTranscript.join(committed, lastEndMs, locker.pieceStartMs, piece)
         onText(text, locker.tentativeText)
+        onWords(committedWords + locker.lockedWords, locker.tentative)
     }
 
     private fun joinWords(locked: String, tentative: String) = listOf(locked, tentative).filter { it.isNotBlank() }.joinToString(" ").trim()

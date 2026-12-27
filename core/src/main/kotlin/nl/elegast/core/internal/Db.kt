@@ -65,6 +65,8 @@ internal data class SegmentEntity(
     val speaker: String?,
     @ColumnInfo(name = "paragraph_break") val paragraphBreak: Boolean,
     val text: String,
+    /** The time of each word of [text], for the lines (see [WordTimes]), or null when not known. Database version 8. */
+    @ColumnInfo(name = "word_times", defaultValue = "NULL") val wordTimes: String? = null,
 )
 
 /**
@@ -392,7 +394,7 @@ internal class DropTags : AutoMigrationSpec {
     entities = [
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
@@ -400,6 +402,7 @@ internal class DropTags : AutoMigrationSpec {
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7, spec = DropTags::class),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {

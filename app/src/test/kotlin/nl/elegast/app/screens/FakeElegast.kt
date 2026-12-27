@@ -14,6 +14,7 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
 import nl.elegast.core.FailureReason
+import nl.elegast.core.LiveText
 import nl.elegast.core.ModelInfo
 import nl.elegast.core.ModelState
 import nl.elegast.core.Note
@@ -28,6 +29,7 @@ import nl.elegast.core.Settings
 import nl.elegast.core.ShareExport
 import nl.elegast.core.ShareProblem
 import nl.elegast.core.StartResult
+import nl.elegast.core.TextLine
 
 /**
  * An in memory [Elegast] for the screen tests. It follows the rules of the interface that the screens lean on: one
@@ -55,6 +57,8 @@ class FakeElegast : Elegast {
     override val liveTranscript: StateFlow<String> = _live
     override val liveTentative: StateFlow<String> = _liveTentative
     override val inputLevel: StateFlow<Float> = _level
+    private val _liveText = MutableStateFlow(LiveText())
+    override val liveText: StateFlow<LiveText> = _liveText
 
     /** What the next [start] answers when nothing is recording. */
     var nextStartResult: StartResult = StartResult.STARTED
@@ -82,10 +86,25 @@ class FakeElegast : Elegast {
 
     fun setModel(state: ModelState) { _model.value = state }
     fun setSettings(settings: Settings) { _settings.value = settings }
+    /**
+     * The live words as lines, one per line of [text], the last one ending in [tentative]. A line that is new or grew
+     * since the last call is said now, so it fades from now on.
+     */
     fun setLive(text: String, tentative: String = "") {
         _liveTentative.value = tentative
         _live.value = text
+        val live = _liveText.value
+        val texts = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+        val sinceStart = AppClock.now() - live.startedAtMillis
+        val lines = texts.mapIndexed { i, line ->
+            val open = if (i == texts.lastIndex && tentative.isNotBlank() && line.endsWith(tentative.trim())) tentative.trim() else ""
+            val settled = line.dropLast(open.length).trim()
+            val startMs = live.lines.getOrNull(i)?.takeIf { line.startsWith(it.text) }?.startMs ?: sinceStart
+            TextLine(startMs, settled, open)
+        }
+        _liveText.value = live.copy(lines = lines)
     }
+    fun setLiveText(live: LiveText) { _liveText.value = live }
     fun setLevel(level: Float) { _level.value = level }
     fun setKeptBytes(bytes: Long) { _kept.value = bytes }
     fun setNotes(vararg notes: Note) { _notes.value = notes.toList() }
@@ -105,6 +124,7 @@ class FakeElegast : Elegast {
         if (result == StartResult.STARTED) {
             counter++
             _recording.value = RecordingState.Recording("note-$counter", clockMillis(), mode)
+            _liveText.value = LiveText("note-$counter", mode, clockMillis())
         }
         return result
     }
@@ -160,7 +180,7 @@ class FakeElegast : Elegast {
         if (editThrows) throw java.io.IOException("No space left on device")
         if (!editResult) return false
         _notes.value = _notes.value.map { n ->
-            if (n.summary.id != noteId) n else n.copy(segments = n.segments.mapNotNull { seg -> if (seg.index !in paragraphs) seg else paragraphs.getValue(seg.index).trim().takeIf { it.isNotEmpty() }?.let { seg.copy(text = it) } })
+            if (n.summary.id != noteId) n else n.copy(segments = n.segments.mapNotNull { seg -> if (seg.index !in paragraphs) seg else paragraphs.getValue(seg.index).trim().takeIf { it.isNotEmpty() }?.let { seg.copy(text = it, lines = listOf(TextLine(seg.startMs, it))) } })
         }
         return true
     }

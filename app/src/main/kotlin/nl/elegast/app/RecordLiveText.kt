@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -59,14 +60,13 @@ internal fun modelHint(model: ModelState): Int? = when (model) {
 
 @Composable
 internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifier: Modifier, onModels: () -> Unit) {
-    val live by elegast.liveTranscript.collectAsStateWithLifecycle()
-    val tentative by elegast.liveTentative.collectAsStateWithLifecycle()
+    val live by elegast.liveText.collectAsStateWithLifecycle()
     val model by elegast.modelState.collectAsStateWithLifecycle()
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val size = LocalAppearance.current.liveTextSize.sp.sp
-    // Each paragraph fades by the time since it last changed, also after the note has ended.
-    val lines = remember(live) { LiveLines.shared.update(live.split(PARAGRAPH_BREAK).map { it.trim() }.filter { it.isNotEmpty() }, AppClock.now()) }
+    // Each line fades by the time since it last changed, also after the note has ended.
+    val lines = remember(live) { LiveLines.shared.update(live.lines, AppClock.now()) }
     // The fade clock is read when the lines are drawn: a tick only redraws them, and the screen is built again only when
     // a line has faded out.
     val now = remember { mutableLongStateOf(AppClock.now()) }
@@ -78,6 +78,10 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
             delay(LineFade.TICK_MS)
         }
     }
+    val stamp = stampStyle((size.value * STAMP_SCALE).sp)
+    val stampWidth = stampWidth(lineStamp(lines.lastOrNull()?.line?.startMs ?: 0), stamp)
+    val text = TextStyle(color = p.text, fontSize = size, lineHeight = size * 1.5f)
+    val tentativeStyle = SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)
     Box(
         modifier
             .fillMaxWidth()
@@ -92,7 +96,7 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
     ) {
         LazyColumn(Modifier.fillMaxSize(), reverseLayout = true) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
+                Column(verticalArrangement = Arrangement.spacedBy(m.d(6))) {
                     val hint = modelHint(model)
                     if (shown.isEmpty() && recording == RecordingState.Idle && hint != null) {
                         // A tap on the hint opens the models page, where the model is downloaded or tried again.
@@ -104,13 +108,15 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    shown.forEach { line ->
-                        Text(
+                    shown.forEach { (line, changedAt) ->
+                        StampedLine(
+                            lineStamp(line.startMs),
                             // Words the next reading may still change are lighter and slanted: not by colour alone.
-                            withTentative(line.text, if (line === lines.last()) tentative else "", SpanStyle(color = p.muted, fontStyle = FontStyle.Italic)),
-                            Modifier.graphicsLayer { alpha = LineFade.alpha(now.longValue - line.changedAtMillis) },
-                            fontSize = size,
-                            lineHeight = size * 1.5f,
+                            withTentative(line.text, line.tentative, tentativeStyle),
+                            stamp,
+                            stampWidth,
+                            text,
+                            Modifier.graphicsLayer { alpha = LineFade.alpha(now.longValue - changedAt) },
                         )
                     }
                 }
@@ -119,15 +125,15 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
     }
 }
 
-/** [paragraph] with its last words, [tentative], in [style]. Plain when [tentative] is not the end of it. */
-internal fun withTentative(paragraph: String, tentative: String, style: SpanStyle): AnnotatedString {
+/** [text] followed by its [tentative] words in [style]. */
+internal fun withTentative(text: String, tentative: String, style: SpanStyle): AnnotatedString {
     val tail = tentative.trim()
-    if (tail.isEmpty() || !paragraph.endsWith(tail)) return AnnotatedString(paragraph)
+    if (tail.isEmpty()) return AnnotatedString(text)
     return buildAnnotatedString {
-        append(paragraph.dropLast(tail.length))
+        if (text.isNotEmpty()) append("$text ")
         withStyle(style) { append(tail) }
     }
 }
 
-/** Splits the live transcript into paragraphs. */
-private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n|\\n")
+/** The time stamp of a live line is this much of the size of its words. */
+private const val STAMP_SCALE = 0.62f

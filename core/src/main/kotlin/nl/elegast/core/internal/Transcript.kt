@@ -5,7 +5,10 @@ import java.io.File
 internal data class Word(val text: String, val startMs: Long, val endMs: Long)
 
 /** One paragraph of a transcript: continuous speech from [startMs] to [endMs]. */
-internal data class Paragraph(val startMs: Long, val endMs: Long, val text: String)
+internal data class Paragraph(val startMs: Long, val endMs: Long, val text: String) {
+    /** The words the text is made of, with their times, for the lines (see [WordTimes]). Not part of equality. */
+    var words: List<Word> = emptyList()
+}
 
 /**
  * Tuning values for turning words into paragraphs. A paragraph is one train of thought, so the rule follows pauses and
@@ -88,10 +91,12 @@ internal fun splitParagraphs(
     var start = 0L
     var end = 0L
     var previous: Word? = null
+    var current = ArrayList<Word>()
 
     fun flush() {
-        if (text.isNotEmpty()) paragraphs.add(Paragraph(start, end, text.toString()))
+        if (text.isNotEmpty()) paragraphs.add(Paragraph(start, end, text.toString()).also { it.words = current })
         text = StringBuilder()
+        current = ArrayList()
     }
 
     for (word in words) {
@@ -104,6 +109,7 @@ internal fun splitParagraphs(
             text.append(' ')
         }
         text.append(word.text)
+        current.add(word)
         end = word.endMs
         previous = word
     }
