@@ -341,7 +341,7 @@ private fun Meter(elegast: Elegast, state: RecordingState) {
     }
     Column(Modifier.recordWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Waveform(active, levels, LocalAppearance.current.wave, if (active) p.accentText else p.muted, Modifier.fillMaxWidth().height(36.dp).testTag("waveform"))
-        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 36.dp), contentAlignment = Alignment.Center) {
             // Tabular digits, so the time does not move sideways as it counts.
             Text(clock(seconds * 1000), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }

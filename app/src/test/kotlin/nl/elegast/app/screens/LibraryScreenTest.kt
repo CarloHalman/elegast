@@ -303,7 +303,7 @@ class LibraryScreenTest {
         fake.setNotes(withLanguage, without, withLanguageAgain)
         show()
         rule.onAllNodesWithTag("language chip", useUnmergedTree = true).assertCountEquals(2)
-        rule.onAllNodesWithTag("language chip", useUnmergedTree = true)[0].assertHeightIsEqualTo(16.dp)
+        rule.onAllNodesWithTag("language chip", useUnmergedTree = true)[0].assertHeightIsAtLeast(16.dp)
         val first = rule.onNodeWithText("First", useUnmergedTree = true).getBoundsInRoot().top
         val second = rule.onNodeWithText("Second", useUnmergedTree = true).getBoundsInRoot().top
         val third = rule.onNodeWithText("Third", useUnmergedTree = true).getBoundsInRoot().top

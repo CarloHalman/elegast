@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -138,7 +138,7 @@ fun LibraryScreen(elegast: Elegast, onBack: () -> Unit, onOpen: (String) -> Unit
                 }
                 if (filter.activeCount > 0) {
                     Box(
-                        Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(p.accent),
+                        Modifier.align(Alignment.TopEnd).defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(p.accent).padding(horizontal = 3.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(filter.activeCount.toString(), color = p.onAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
@@ -268,7 +268,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
 private fun LanguageChip(code: String) {
     val p = LocalPalette.current
     Box(
-        Modifier.testTag("language chip").height(16.dp).border(BorderStroke(1.dp, p.border), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
+        Modifier.testTag("language chip").heightIn(min = 16.dp).border(BorderStroke(1.dp, p.border), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(code.uppercase(), color = p.muted, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
