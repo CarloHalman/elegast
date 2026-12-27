@@ -28,13 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -66,7 +62,7 @@ class WidgetChooserActivity : ComponentActivity() {
                     anchor = anchor,
                     modes = modes,
                     onPick = { mode ->
-                        if (mode in WIDGET_PICKABLE_MODES && ElegastSource.get(this).recordingState.value == RecordingState.Idle) {
+                        if (ElegastSource.get(this).recordingState.value == RecordingState.Idle) {
                             startActivity(
                                 Intent(this, QuickNoteActivity::class.java)
                                     .putExtra(QuickNoteActivity.EXTRA_SHOWN_RECORDING, false)
@@ -82,7 +78,7 @@ class WidgetChooserActivity : ComponentActivity() {
     }
 }
 
-/** The kinds of note a widget can start: the pickable ones live, the others greyed out and without a tap. */
+/** The kinds of note a widget can start. */
 @Composable
 internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -96,12 +92,12 @@ internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode
                     .shadow(12.dp, shape)
                     .background(p.bg, shape)
                     .border(BorderStroke(1.dp, p.border), shape)
-                    // A tap on the card, also on the disabled row, never reaches the dismissing area around it.
+                    // A tap on the card never reaches the dismissing area around it.
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .padding(vertical = 6.dp),
             ) {
                 modes.forEach { mode ->
-                    ChooserRow(mode, available = mode in WIDGET_PICKABLE_MODES, onClick = { onPick(mode) })
+                    ChooserRow(mode, onClick = { onPick(mode) })
                 }
             }
         },
@@ -125,18 +121,13 @@ internal fun ModeChooser(anchor: Rect?, modes: List<NoteMode>, onPick: (NoteMode
 }
 
 @Composable
-private fun ChooserRow(mode: NoteMode, available: Boolean, onClick: () -> Unit) {
+private fun ChooserRow(mode: NoteMode, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val notAvailable = stringResource(R.string.widget_not_available)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .alpha(if (available) 1f else 0.55f)
-            .then(
-                if (available) Modifier.clickable(role = Role.Button, onClick = onClick)
-                else Modifier.semantics { disabled(); stateDescription = notAvailable },
-            )
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

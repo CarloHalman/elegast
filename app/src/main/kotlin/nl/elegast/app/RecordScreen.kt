@@ -114,10 +114,9 @@ fun startQuickNote(context: Context, elegast: Elegast): StartResult = startNote(
 
 /** What to tell the user when a note did not start, or null when there is nothing to say. */
 @StringRes
-private fun startProblem(result: StartResult): Int? = when (result) {
+internal fun startProblem(result: StartResult): Int? = when (result) {
     StartResult.NOT_ALLOWED -> R.string.record_start_failed
     StartResult.STORAGE_FULL -> R.string.record_storage_full
-    StartResult.NOT_SUPPORTED -> R.string.record_not_built
     else -> null
 }
 
@@ -493,7 +492,6 @@ fun RecordSplitButton(state: RecordingState, mode: NoteMode, onToggle: (Boolean)
                             },
                             modifier = Modifier.heightIn(min = 56.dp),
                             leadingIcon = { ModeDot(entry, 12.dp) },
-                            enabled = entry in RECORDABLE_MODES,
                             onClick = {
                                 menu = false
                                 onPick(entry)

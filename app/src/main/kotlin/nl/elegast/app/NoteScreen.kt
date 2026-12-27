@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.mutableLongStateOf
@@ -78,7 +77,6 @@ import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
 import nl.elegast.core.RecordingState
 import nl.elegast.core.Segment
-import nl.elegast.core.StartResult
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 
@@ -142,7 +140,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     val recording by elegast.recordingState.collectAsStateWithLifecycle()
     val addingNow = (recording as? RecordingState.Recording)?.takeIf { it.appendTo == id }
     fun startMore() {
-        appendProblem(elegast.startAppend(id))?.let { Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show() }
+        startProblem(elegast.startAppend(id))?.let { Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show() }
     }
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) startMore() }
     fun recordMore() {
@@ -437,15 +435,6 @@ private fun AddingBar(startedAtMillis: Long, onStop: () -> Unit) {
         Text(stringResource(R.string.note_adding_now), Modifier.weight(1f), color = p.onRec, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(clock((now - startedAtMillis).coerceAtLeast(0)), color = p.onRec, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), maxLines = 1)
     }
-}
-
-/** What to tell the user when the recording into a note did not start, or null when there is nothing to say. */
-@StringRes
-private fun appendProblem(result: StartResult): Int? = when (result) {
-    StartResult.NOT_ALLOWED -> R.string.record_start_failed
-    StartResult.STORAGE_FULL -> R.string.record_storage_full
-    StartResult.NOT_SUPPORTED -> R.string.record_not_built
-    else -> null
 }
 
 /** The core names its speakers "Speaker 1", "Speaker 2". The screen shows them in the language of the phone. */

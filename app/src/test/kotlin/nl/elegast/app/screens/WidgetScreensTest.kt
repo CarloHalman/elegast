@@ -128,8 +128,7 @@ class WidgetScreensTest {
         rule.setScreen { ModeChooser(anchor = null, modes = chooserModes(NoteMode.QUICK), onPick = { picked += it }, onDismiss = {}) }
         rule.onNodeWithText("Note").assertIsDisplayed()
         rule.onNodeWithText("Meeting").assertIsDisplayed()
-        // No hint line under a mode, and the card is wide and the rows are tall enough to hit.
-        rule.onNodeWithText("Not available yet").assertDoesNotExist()
+        // The rows are tall enough to hit.
         rule.onNodeWithText("Note").assertHeightIsAtLeast(56.dp)
         rule.onNodeWithText("Meeting").assertIsEnabled()
         rule.onNodeWithText("Meeting").performClick()
@@ -194,10 +193,6 @@ class WidgetScreensTest {
         assertEquals(View.VISIBLE, running.findViewById<View>(R.id.widget_timer).visibility)
         val starting = render(QuickNoteWidget.views(app, RecordingState.Starting))
         assertEquals("Starting", starting.text(R.id.widget_label).text.toString())
-    }
-
-    @Test fun theChooserOffersEveryRecordableKind() {
-        assertEquals(listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING), WIDGET_PICKABLE_MODES)
     }
 
     @Test fun theChooserOffersTheKindsThatAreNotTheDefaultAction() {

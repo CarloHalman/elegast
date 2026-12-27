@@ -197,7 +197,6 @@
     <string name="action_stop">Detener</string>
     <string name="record_start_failed">No se pudo iniciar la grabación</string>
     <string name="record_storage_full">El almacenamiento del teléfono está casi lleno. Elimina o exporta notas, o libera espacio, para grabar.</string>
-    <string name="record_not_built">Este tipo de nota aún no está disponible</string>
     <string name="record_settings">Ajustes</string>
     <string name="record_open_last">Abrir la última nota</string>
     <string name="record_last_note">Última nota: %1$s</string>
@@ -225,7 +224,6 @@
     <string name="settings_language_phone">Idioma del teléfono</string>
     <string name="settings_language_sub">%1$s. Se aplica desde la próxima nota.</string>
     <string name="settings_language_unused">No hace falta: %1$s detecta el idioma por sí mismo</string>
-    <string name="settings_not_built">%1$s (aún no disponible)</string>
     <string name="settings_version_unknown">Versión desconocida</string>
     <string name="settings_version">Versión %1$s (%2$d)</string>
     <string name="model_summary_missing">No está en este teléfono</string>
@@ -310,7 +308,6 @@
         <item quantity="one">1 nota más espera con etiquetas no guardadas. Reintentar las guarda todas.</item>
         <item quantity="other">%1$d notas más esperan con etiquetas no guardadas. Reintentar las guarda todas.</item>
     </plurals>
-    <string name="widget_not_available">Aún no disponible</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Toca para empezar una nota rápida, toca otra vez para parar. Se guarda sin etiquetas.</string>
     <string name="widget_quick_label">Nota rápida</string>

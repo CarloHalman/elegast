@@ -191,7 +191,6 @@
     <string name="action_stop">Stop</string>
     <string name="record_start_failed">De opname kon niet starten</string>
     <string name="record_storage_full">De opslag van de telefoon is bijna vol. Verwijder of exporteer notities, of maak ruimte vrij om op te nemen.</string>
-    <string name="record_not_built">Dit soort notitie bestaat nog niet</string>
     <string name="record_settings">Instellingen</string>
     <string name="record_open_last">De laatste notitie openen</string>
     <string name="record_last_note">Laatste notitie: %1$s</string>
@@ -219,7 +218,6 @@
     <string name="settings_language_phone">Taal van de telefoon</string>
     <string name="settings_language_sub">%1$s. Geldt vanaf de volgende notitie.</string>
     <string name="settings_language_unused">Niet nodig: %1$s herkent de taal zelf</string>
-    <string name="settings_not_built">%1$s (nog niet beschikbaar)</string>
     <string name="settings_version_unknown">Versie onbekend</string>
     <string name="settings_version">Versie %1$s (%2$d)</string>
     <string name="model_summary_missing">Niet op deze telefoon</string>
@@ -303,7 +301,6 @@
         <item quantity="one">Nog 1 notitie wacht met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
         <item quantity="other">Nog %1$d notities wachten met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
     </plurals>
-    <string name="widget_not_available">Nog niet beschikbaar</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tik om een snelle notitie te starten, tik nogmaals om te stoppen. Ze wordt zonder tags bewaard.</string>
     <string name="widget_quick_label">Snelle notitie</string>

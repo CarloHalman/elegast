@@ -38,6 +38,3 @@ internal fun RemoteViews.showTimer(
         setTextViewText(labelId, if (state == RecordingState.Idle) idleText else startingText)
     }
 }
-
-/** The kinds of note the arrow of the 2 wide widget can start: all the ones the record button can start. */
-internal val WIDGET_PICKABLE_MODES: List<NoteMode> = RECORDABLE_MODES

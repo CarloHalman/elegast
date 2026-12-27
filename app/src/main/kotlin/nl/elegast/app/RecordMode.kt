@@ -11,9 +11,6 @@ import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import androidx.annotation.StringRes
 
-/** The kinds of note the record button can start. */
-val RECORDABLE_MODES = listOf(NoteMode.QUICK, NoteMode.NOTE, NoteMode.MEETING)
-
 /** What the big part of the record button does until the user picks another default action in the settings. */
 val DEFAULT_MODE = NoteMode.QUICK
 
@@ -30,10 +27,9 @@ class DefaultActionStore(context: Context) {
     private val context = context.applicationContext
     private val prefs = context.getSharedPreferences("record", Context.MODE_PRIVATE)
 
-    fun read(): NoteMode = prefs.getString("default_action", null)?.let(NoteMode::fromId)?.takeIf { it in RECORDABLE_MODES } ?: DEFAULT_MODE
+    fun read(): NoteMode = prefs.getString("default_action", null)?.let(NoteMode::fromId)?: DEFAULT_MODE
 
     fun write(mode: NoteMode) {
-        if (mode !in RECORDABLE_MODES) return
         prefs.edit().putString("default_action", mode.id).apply()
         // The wide widget shows the default action.
         HomeWidgets.update(context, ElegastSource.get(context).recordingState.value)
@@ -72,6 +68,6 @@ class RecordModes(val mode: NoteMode, private val toggles: Map<NoteMode, (Boolea
 @Composable
 fun rememberRecordModes(elegast: Elegast): RecordModes {
     val action = rememberDefaultAction()
-    val toggles = RECORDABLE_MODES.associateWith { rememberRecordToggle(elegast, it) }
+    val toggles = NoteMode.entries.associateWith { rememberRecordToggle(elegast, it) }
     return RecordModes(action.mode, toggles)
 }

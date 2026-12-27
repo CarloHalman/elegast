@@ -220,7 +220,7 @@ interface Elegast {
      * listed in [Note.parts], so the note plays and exports every part in order. Only a note that is done can take more;
      * for any other note, or one that is itself an added part, the recording does not start.
      */
-    fun startAppend(noteId: String): StartResult = StartResult.NOT_SUPPORTED
+    fun startAppend(noteId: String): StartResult
 
     companion object {
         /** 10 GiB. */
@@ -276,9 +276,6 @@ enum class StartResult {
 
     /** Too little free storage to record safely. Deleting or exporting notes still works. */
     STORAGE_FULL,
-
-    /** This mode of recording is not built yet. */
-    NOT_SUPPORTED,
 }
 
 sealed interface RecordingState {

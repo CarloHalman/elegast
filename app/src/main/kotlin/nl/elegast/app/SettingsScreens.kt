@@ -147,7 +147,7 @@ fun SettingsHome(
     }
 }
 
-/** The setting that decides what the big record button does. The mode that is not built yet is listed and cannot be picked. */
+/** The setting that decides what the big record button does. */
 @Composable
 fun DefaultActionRow() {
     val action = rememberDefaultAction()
@@ -158,12 +158,10 @@ fun DefaultActionRow() {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(260.dp)) {
             NoteMode.entries.forEach { entry ->
-                val available = entry in RECORDABLE_MODES
                 DropdownMenuItem(
-                    text = { Text(if (available) stringResource(entry.buttonLabel()) else stringResource(R.string.settings_not_built, stringResource(entry.buttonLabel())), fontWeight = FontWeight.SemiBold) },
+                    text = { Text(stringResource(entry.buttonLabel()), fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.heightIn(min = 56.dp),
                     trailingIcon = { if (entry == action.mode) Icon(Icons.Check, stringResource(R.string.state_selected), Modifier.size(20.dp)) },
-                    enabled = available,
                     onClick = {
                         open = false
                         action.choose(entry)
