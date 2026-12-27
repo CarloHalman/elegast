@@ -34,7 +34,7 @@ internal class SpeakerModels(
     val state: StateFlow<ModelState> = mutableState
 
     /** True while a download runs. */
-    val busy: Boolean get() = state.value.let { it is ModelState.Downloading || it is ModelState.Unpacking }
+    val busy: Boolean get() = state.value.isBusy
 
     init {
         staging.deleteRecursively()

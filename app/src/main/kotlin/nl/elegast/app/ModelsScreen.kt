@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.ConfirmDialog
@@ -143,7 +145,7 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
     val ready = state is ModelState.Ready
     val shape = m.boxShape
     val tap = if (ready) Modifier.selectable(selected = model.active, role = Role.RadioButton, onClick = onPick) else Modifier
-    Row(
+    ModelCardRow(
         Modifier
             .fillMaxWidth()
             .testTag("model card " + model.id)
@@ -151,35 +153,66 @@ private fun ModelCard(model: ModelInfo, onPick: () -> Unit, onGet: () -> Unit, o
             .background(if (model.active) p.surface else p.bg)
             .border(BorderStroke(if (model.active) 2.dp else 1.dp, if (model.active) p.accent else p.border), shape)
             .then(tap)
-            .heightIn(min = 64.dp)
-            .padding(start = 14.dp, end = 6.dp, top = m.d(10), bottom = m.d(10)),
+            .heightIn(min = 64.dp),
+        endPadding = 6.dp,
+        state = state,
+        onGet = onGet,
+        onCancel = onCancel,
+        idle = {
+            when (state) {
+                ModelState.Missing -> IconBtn(Icons.Download, stringResource(R.string.model_get), onGet, tint = p.accentText)
+                is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, stringResource(R.string.model_delete_named, model.name), onDelete)
+                else -> Unit
+            }
+        },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(model.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+            // The mark has its room in every state and is only shown on the active card, so a card never changes its shape.
+            Row(
+                if (model.active) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.model_active), color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        StatusText(model)
+        Text(languageLine(model.languages), color = p.muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * The frame of a model card: the lines of [details] with the progress bar under them, and one place at the right. A
+ * running download shows Cancel there and a failed one Try again; [idle] fills it in the other states.
+ */
+@Composable
+private fun ModelCardRow(
+    modifier: Modifier,
+    endPadding: Dp,
+    state: ModelState,
+    onGet: () -> Unit,
+    onCancel: () -> Unit,
+    idle: @Composable () -> Unit,
+    details: @Composable ColumnScope.() -> Unit,
+) {
+    val m = LocalMetrics.current
+    Row(
+        modifier.padding(start = 14.dp, end = endPadding, top = m.d(10), bottom = m.d(10)),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(model.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
-                // The mark has its room in every state and is only shown on the active card, so a card never changes its shape.
-                Row(
-                    if (model.active) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.model_active), color = p.accentText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            StatusText(model)
-            Text(languageLine(model.languages), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            details()
             ProgressBar(state)
         }
         TrailingSlot {
             when (state) {
                 is ModelState.Downloading -> IconBtn(Icons.Close, stringResource(R.string.action_cancel), onCancel)
                 is ModelState.Unpacking -> Unit
-                is ModelState.Failed -> IconBtn(Icons.Retry, stringResource(R.string.model_try_again), onGet, tint = p.accentText)
-                ModelState.Missing -> IconBtn(Icons.Download, stringResource(R.string.model_get), onGet, tint = p.accentText)
-                is ModelState.Ready -> if (!model.active) IconBtn(Icons.Trash, stringResource(R.string.model_delete_named, model.name), onDelete)
+                is ModelState.Failed -> IconBtn(Icons.Retry, stringResource(R.string.model_try_again), onGet, tint = LocalPalette.current.accentText)
+                else -> idle()
             }
         }
     }
@@ -231,7 +264,7 @@ fun ModelAddScreen(elegast: Elegast, onBack: () -> Unit) {
         val target = elegast.settings.value.activeModelId
         if (uri != null) elegast.importModel(target, uri.toString())
     }
-    val activeBusy = active?.state.let { it is ModelState.Downloading || it is ModelState.Unpacking }
+    val activeBusy = active?.state?.isBusy == true
     val activeReady = active?.state is ModelState.Ready
     // A model that finishes while this page is open stays in the list as it was, so the section below does not jump up.
     val seen = remember { mutableSetOf<String>() }
@@ -270,33 +303,26 @@ private fun OfferCard(model: ModelInfo, onGet: () -> Unit, onCancel: () -> Unit)
     val p = LocalPalette.current
     val m = LocalMetrics.current
     val state = model.state
-    Row(
+    ModelCardRow(
         Modifier
             .fillMaxWidth()
             .clip(m.boxShape)
-            .border(BorderStroke(1.dp, p.border), m.boxShape)
-            .padding(start = 14.dp, end = 10.dp, top = m.d(10), bottom = m.d(10)),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(BorderStroke(1.dp, p.border), m.boxShape),
+        endPadding = 10.dp,
+        state = state,
+        onGet = onGet,
+        onCancel = onCancel,
+        idle = {
+            if (state is ModelState.Ready) Icon(Icons.Check, stringResource(R.string.model_on_phone), tint = p.accentText, modifier = Modifier.size(22.dp))
+            else IconBtn(Icons.Download, stringResource(R.string.model_download), onGet, tint = p.accentText)
+        },
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(model.name, fontWeight = FontWeight.SemiBold)
-            if (model.description.isNotBlank()) Text(model.description, style = MaterialTheme.typography.bodySmall)
-            StatusText(
-                model,
-                if (state is ModelState.Missing) AudioLimits.formatSize(model.archiveBytes) + ", " + languageLine(model.languages) else statusLine(model),
-            )
-            ProgressBar(state)
-        }
-        TrailingSlot {
-            when (state) {
-                is ModelState.Downloading -> IconBtn(Icons.Close, stringResource(R.string.action_cancel), onCancel)
-                is ModelState.Unpacking -> Unit
-                is ModelState.Failed -> IconBtn(Icons.Retry, stringResource(R.string.model_try_again), onGet, tint = p.accentText)
-                is ModelState.Ready -> Icon(Icons.Check, stringResource(R.string.model_on_phone), tint = p.accentText, modifier = Modifier.size(22.dp))
-                else -> IconBtn(Icons.Download, stringResource(R.string.model_download), onGet, tint = p.accentText)
-            }
-        }
+        Text(model.name, fontWeight = FontWeight.SemiBold)
+        if (model.description.isNotBlank()) Text(model.description, style = MaterialTheme.typography.bodySmall)
+        StatusText(
+            model,
+            if (state is ModelState.Missing) AudioLimits.formatSize(model.archiveBytes) + ", " + languageLine(model.languages) else statusLine(model),
+        )
     }
 }
 
@@ -310,7 +336,7 @@ private fun ProgressBar(state: ModelState) {
     }
     // The place of the bar is there in every state, so the card does not grow when a download starts.
     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp)) {
-        if (state is ModelState.Downloading || state is ModelState.Unpacking) {
+        if (state.isBusy) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(p.bg)) {
                 if (fraction != null) Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent))
             }

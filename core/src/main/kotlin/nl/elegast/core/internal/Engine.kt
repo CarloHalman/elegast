@@ -148,7 +148,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     /** Called by the service when Android ends or refuses the time for background work. A download resumes from its part file next time. */
     fun pauseBackgroundWork() {
         queue.pause()
-        if (models.state.value.let { it is ModelState.Downloading || it is ModelState.Unpacking }) models.cancel()
+        if (models.state.value.isBusy) models.cancel()
     }
 
     // Queue and audio retention

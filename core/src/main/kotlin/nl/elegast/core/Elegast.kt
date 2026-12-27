@@ -274,6 +274,9 @@ sealed interface ModelState {
     data class Unpacking(val bytesDone: Long, val bytesTotal: Long) : ModelState
     data class Ready(val sizeBytes: Long) : ModelState
     data class Failed(val message: String) : ModelState
+
+    /** True while a download or an unpack runs. */
+    val isBusy: Boolean get() = this is Downloading || this is Unpacking
 }
 
 data class Settings(

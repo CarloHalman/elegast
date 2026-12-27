@@ -40,7 +40,6 @@ internal data class HostStatus(
 ) {
     private val modelBusy get() = model.isBusy || speakers.isBusy
 
-    private val ModelState.isBusy get() = this is ModelState.Downloading || this is ModelState.Unpacking
 
     val busy: Boolean
         get() = recording != RecordingState.Idle || (!paused && (modelBusy || (queued > 0 && model is ModelState.Ready)))
@@ -135,7 +134,7 @@ internal class RecordingService : Service() {
         val recording = status.recording
         val text = when {
             recording != RecordingState.Idle -> getString(R.string.notification_recording)
-            status.speakers.let { it is ModelState.Downloading || it is ModelState.Unpacking } -> getString(R.string.notification_downloading_speakers)
+            status.speakers.isBusy -> getString(R.string.notification_downloading_speakers)
             status.queued > 0 -> getString(R.string.notification_transcribing, status.queued)
             else -> getString(R.string.notification_downloading)
         }
