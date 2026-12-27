@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +47,9 @@ import nl.elegast.app.ui.SettingGroup
 import nl.elegast.app.ui.SettingRow
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
+import nl.elegast.app.ui.toggled
+import nl.elegast.app.ui.TagChips
+import nl.elegast.app.ui.ChipFlow
 import nl.elegast.core.Elegast
 import nl.elegast.core.ExportOptions
 import nl.elegast.core.ExportSelection
@@ -277,24 +279,16 @@ private fun MassScope(
             }
         }
         ChipRow(stringResource(R.string.export_tags), if (tags?.isEmpty() == true) stringResource(R.string.filter_no_tags) else null) {
-            tags.orEmpty().forEach { tag ->
-                ElegastChip(tag.label, tag.id in filter.tagIds, {
-                    onChange(filter.copy(tagIds = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id))
-                })
-            }
+            TagChips(tags.orEmpty(), filter.tagIds) { onChange(filter.copy(tagIds = filter.tagIds.toggled(it))) }
         }
         ChipRow(stringResource(R.string.export_mode), null) {
             NoteMode.entries.forEach { mode ->
-                ElegastChip(stringResource(mode.label()), mode in filter.modes, {
-                    onChange(filter.copy(modes = if (mode in filter.modes) filter.modes - mode else filter.modes + mode))
-                })
+                ElegastChip(stringResource(mode.label()), mode in filter.modes, { onChange(filter.copy(modes = filter.modes.toggled(mode))) })
             }
         }
         ChipRow(stringResource(R.string.export_language), if (languages?.isEmpty() == true) stringResource(R.string.export_no_languages) else null) {
             languages.orEmpty().forEach { code ->
-                ElegastChip(languageName(code), code in filter.languages, {
-                    onChange(filter.copy(languages = if (code in filter.languages) filter.languages - code else filter.languages + code))
-                })
+                ElegastChip(languageName(code), code in filter.languages, { onChange(filter.copy(languages = filter.languages.toggled(code))) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,7 +306,7 @@ private fun ChipRow(label: String, emptyText: String?, chips: @Composable () -> 
         // The row is as high as one chip from the start, loaded or empty.
         Box(Modifier.heightIn(min = 36.dp)) {
             if (emptyText != null) Text(emptyText, Modifier.align(Alignment.CenterStart), color = p.muted)
-            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+            else ChipFlow(chips)
         }
     }
 }

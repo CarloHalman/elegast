@@ -67,6 +67,7 @@ import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
 import nl.elegast.app.ui.ellipsis
+import nl.elegast.app.ui.toggled
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteFilter
 import nl.elegast.core.NoteMode
@@ -350,8 +351,7 @@ private fun FilterMenu(
                 if (tags.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.filter_no_tags), color = p.muted) }, enabled = false, onClick = { })
                 tags.forEach { tag ->
                     CheckItem(tag.label, tag.id in filter.tagIds) {
-                        val next = if (tag.id in filter.tagIds) filter.tagIds - tag.id else filter.tagIds + tag.id
-                        onChange(filter.copy(tagIds = next))
+                        onChange(filter.copy(tagIds = filter.tagIds.toggled(tag.id)))
                     }
                 }
             }

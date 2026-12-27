@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,11 +59,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import nl.elegast.app.ui.ElegastButton
-import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
+import nl.elegast.app.ui.TagChips
 import nl.elegast.core.Elegast
 import nl.elegast.core.Tag
 import nl.elegast.core.NoteMode
@@ -261,11 +260,7 @@ fun TagStepScreen(
                 Text(stringResource(R.string.tagstep_empty), Modifier.padding(14.dp), color = p.muted)
             } else if (loaded != null) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        loaded.forEach { tag ->
-                            ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
-                        }
-                    }
+                    TagChips(loaded, session.picked) { session.toggle(it, AppClock.now()) }
                 }
             }
         }

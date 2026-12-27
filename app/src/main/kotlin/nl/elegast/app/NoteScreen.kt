@@ -63,7 +63,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nl.elegast.app.ui.ConfirmDialog
 import nl.elegast.app.ui.ElegastButton
-import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.IconBtn
 import nl.elegast.app.ui.Icons
@@ -72,6 +71,8 @@ import nl.elegast.app.ui.LocalPalette
 import nl.elegast.app.ui.Meta
 import nl.elegast.app.ui.TopBar
 import nl.elegast.app.ui.clock
+import nl.elegast.app.ui.toggled
+import nl.elegast.app.ui.TagChips
 import nl.elegast.core.Elegast
 import nl.elegast.core.Note
 import nl.elegast.core.NoteStatus
@@ -315,11 +316,7 @@ private fun AddTags(elegast: Elegast, noteId: String, onDone: () -> Unit) {
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Column(Modifier.fillMaxWidth().padding(horizontal = m.d(16)).padding(bottom = m.d(10)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Field(typed, { typed = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.note_type_tags))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            tags.forEach { tag ->
-                ElegastChip(tag.label, tag.id in picked, { picked = if (tag.id in picked) picked - tag.id else picked + tag.id })
-            }
-        }
+        TagChips(tags, picked) { picked = picked.toggled(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ElegastButton(
                 stringResource(R.string.action_add),

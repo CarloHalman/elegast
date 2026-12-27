@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.res.stringResource
 import nl.elegast.app.R
+import nl.elegast.core.Tag
 
 /** 83 seconds is 01:23, an hour or more is 1:01:23. */
 fun clock(ms: Long): String {
@@ -113,6 +115,26 @@ fun ElegastButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     ) {
         if (icon != null) Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
         Text(text, color = content, fontWeight = FontWeight.Bold, maxLines = 1, overflow = ellipsis)
+    }
+}
+
+/** The set without [item] when it holds it, else with it. */
+fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item
+
+/** The list without [item] when it holds it, else with it added at the end. */
+fun <T> List<T>.toggled(item: T): List<T> = if (item in this) this - item else this + item
+
+/** Chips that wrap onto more lines, with the same gap in both directions. */
+@Composable
+fun ChipFlow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+}
+
+/** One chip for each tag, checked when its id is in [picked]. [onToggle] gets the id of the tapped tag. */
+@Composable
+fun TagChips(tags: List<Tag>, picked: Collection<String>, onToggle: (String) -> Unit) {
+    ChipFlow {
+        tags.forEach { tag -> ElegastChip(tag.label, tag.id in picked, { onToggle(tag.id) }) }
     }
 }
 

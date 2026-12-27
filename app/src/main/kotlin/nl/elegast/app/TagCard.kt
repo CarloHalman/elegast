@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.ElegastButton
-import nl.elegast.app.ui.ElegastChip
 import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
@@ -41,6 +39,7 @@ import nl.elegast.core.Tag
 import nl.elegast.core.TagSaveFailure
 import nl.elegast.app.ui.LocalMetrics
 import androidx.compose.ui.res.pluralStringResource
+import nl.elegast.app.ui.TagChips
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -110,11 +109,7 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             } else {
                 // A long list scrolls inside the card, so the card never grows past the screen.
                 Box(Modifier.heightIn(min = 36.dp, max = 168.dp).verticalScroll(rememberScrollState())) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        loaded.forEach { tag ->
-                            ElegastChip(tag.label, tag.id in session.picked, { session.toggle(tag.id, AppClock.now()) })
-                        }
-                    }
+                    TagChips(loaded, session.picked) { session.toggle(it, AppClock.now()) }
                 }
             }
             ElegastButton(stringResource(R.string.action_ok), { step.save() }, Modifier.fillMaxWidth(), enabled = step.speaking == Speaking.IDLE)
