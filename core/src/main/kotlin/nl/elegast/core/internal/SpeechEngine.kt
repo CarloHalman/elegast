@@ -1,6 +1,7 @@
 package nl.elegast.core.internal
 
 import android.content.Context
+import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -45,6 +46,12 @@ internal interface SpeechEngine {
      * still held, so no reading loads the model while it runs.
      */
     suspend fun release(whileReleased: () -> Unit = {})
+
+    /**
+     * Loads the active model for the live words ahead of the first piece, while [stillWanted] holds. Waits for a reading
+     * that holds the model, never throws, and leaves the model loaded for the next reading.
+     */
+    suspend fun warmUp(stillWanted: () -> Boolean) {}
 }
 
 /**
@@ -119,26 +126,47 @@ internal class SherpaEngine(
         val spec = note?.let { models.specOf(it.id) } ?: models.spec
         // A note keeps the language it started with; a spoken tag or a live preview reads with the setting as it is now.
         val told = SpeechLanguage.forModel(spec, if (note != null) note.chosenLanguage else language(), phoneLanguage())
-        val threads = Tuning.speechThreads
-        val key = "${spec.id}/$told/$threads"
-        var loadMs = 0L
-        val loaded = recognizer?.takeIf { loadedKey == key } ?: run {
-            recognizer?.release()
-            recognizer = null
-            loadedKey = null
-            // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
-            if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
-            val started = System.nanoTime()
-            createRecognizer(spec, models.filesOf(spec.id), told, threads).also {
-                recognizer = it
-                loadedKey = key
-                loadedThreads = threads
-                loadMs = millisSince(started)
-            }
-        }
+        val (loaded, loadMs) = loadedFor(spec, told)
         val started = System.nanoTime()
         val result = read(loaded, speech)
         Timed(result, spec.id, loadMs, millisSince(started), loadedThreads)
+    }
+
+    /**
+     * Guarded by [recognizerLock]: the recognizer of [spec] told [told], loaded first when none or another one is held,
+     * with the time the load took (0 when it was loaded already).
+     */
+    private fun loadedFor(spec: ModelSpec, told: String): Pair<OfflineRecognizer, Long> {
+        val threads = Tuning.speechThreads
+        val key = "${spec.id}/$told/$threads"
+        recognizer?.takeIf { loadedKey == key }?.let { return it to 0L }
+        recognizer?.release()
+        recognizer = null
+        loadedKey = null
+        // The model can be deleted between two pieces of a note, and loading missing files can stop the app.
+        if (models.states.value[spec.id] !is ModelState.Ready) throw TranscriptionStopped("The transcription model is not on this phone")
+        val started = System.nanoTime()
+        val created = createRecognizer(spec, models.filesOf(spec.id), told, threads)
+        recognizer = created
+        loadedKey = key
+        loadedThreads = threads
+        return created to millisSince(started)
+    }
+
+    override suspend fun warmUp(stillWanted: () -> Boolean) {
+        if (!ready()) return
+        try {
+            recognizerLock.withLock {
+                if (!stillWanted()) return@withLock
+                // The same model and language as a live reading, so the first live piece finds it loaded.
+                val spec = models.spec
+                loadedFor(spec, SpeechLanguage.forModel(spec, language(), phoneLanguage()))
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(LOG_TAG, "The model loads at the first reading instead.", e)
+        }
     }
 
     override suspend fun transcribe(speech: Speech): TranscriptResult = transcribe(speech, ReadStats.PIECE)

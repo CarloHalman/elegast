@@ -108,6 +108,9 @@ internal class Recorder(
         }
         return try {
             ContextCompat.startForegroundService(context, RecordingService.recordIntent(context))
+            // The model loads while the recording starts, so the first live words do not wait for it. The recording never
+            // waits for the model, and a start that fails lets it go again (releaseAfterFailedStart).
+            scope.launch { speech.warmUp { mutableState.value != RecordingState.Idle } }
             StartResult.STARTED
         } catch (e: Exception) {
             mutableState.value = RecordingState.Idle
@@ -116,9 +119,16 @@ internal class Recorder(
     }
 
     /** Called by the service when Android refuses it the microphone: the recording cannot start. */
-    fun cancelStart() = synchronized(this) {
-        if (mutableState.value == RecordingState.Starting) mutableState.value = RecordingState.Idle
+    fun cancelStart() {
+        synchronized(this) {
+            if (mutableState.value != RecordingState.Starting) return
+            mutableState.value = RecordingState.Idle
+        }
+        releaseAfterFailedStart()
     }
+
+    /** Lets go of the model the start loaded ahead, as no queue run follows a recording that never started. */
+    private fun releaseAfterFailedStart() = queue.releaseWhenIdle()
 
     /**
      * Called by the service once it is in the foreground. When the microphone or the storage fails during the recording,
@@ -139,6 +149,7 @@ internal class Recorder(
                     pipeline.startNote(id, now, TimeZone.getDefault().getOffset(now) / 1000, mode, appendTo)
                 } catch (e: Exception) {
                     mutableState.value = RecordingState.Idle
+                    releaseAfterFailedStart()
                     return@holding
                 }
                 val preview = live.start()
@@ -157,6 +168,7 @@ internal class Recorder(
                     pcm.delete()
                     // Idle first: a failing database write must not leave the screen saying it is starting.
                     mutableState.value = RecordingState.Idle
+                    releaseAfterFailedStart()
                     pipeline.markFailed(id, e.message ?: "The recording could not start")
                     return@holding
                 }
