@@ -86,6 +86,22 @@ class ModelDownloadTest {
     }
 
     @Test
+    fun theHalfModelOfAStoppedUnpackIsDeletedAtStart() {
+        val dir = tmp.newFolder("no-backup")
+        val half = File(dir, "models/unpacking/encoder.int8.onnx").apply { parentFile!!.mkdirs() }
+        half.writeBytes(ByteArray(1000))
+        leavePart(ByteArray(100) { 7 })
+
+        ModelManager(object : ContextWrapper(null) {
+            override fun getNoBackupFilesDir(): File = dir
+        }, scope)
+
+        assertFalse(half.parentFile!!.exists())
+        // The part file of a download is kept, so the download carries on where it stopped.
+        assertTrue(partFile().exists())
+    }
+
+    @Test
     fun aDownloadStoppedWhileItWasUnpackedIsUnpackedFromItsPartFile() {
         val models = manager()
         // The app was stopped after the last byte came in, before the archive was unpacked and deleted.

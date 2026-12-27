@@ -50,8 +50,13 @@ internal class ModelManager(
     /** The address [partFile] was downloaded from. */
     private val partUrlFile = File(root, "model-archive.url")
 
+    /** Where an archive is unpacked before it is moved into place. */
+    private val staging = File(root, "unpacking")
+
     init {
         specs.forEach { ModelArchive.restore(dirOf(it.id)) }
+        // An unpack the app was stopped in leaves its half model here, up to the size of a whole model. No job runs yet.
+        staging.deleteRecursively()
     }
 
     private val lock = Any()
@@ -293,7 +298,6 @@ internal class ModelManager(
 
     /** Unpacks a model archive (tar.bz2) next to the model [id] and then puts it in place of the old one. */
     private suspend fun unpack(id: String, archive: InputStream, archiveBytes: Long, report: (ModelState) -> Unit) = withContext(Dispatchers.IO) {
-        val staging = File(root, "unpacking")
         staging.deleteRecursively()
         staging.mkdirs()
         report(ModelState.Unpacking(0, archiveBytes))
