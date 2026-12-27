@@ -23,11 +23,15 @@ import nl.elegast.core.NoteMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -514,12 +518,54 @@ class RecordScreenTest {
         assertEquals("a meeting gets the tag step", "note-1", fake.tagPrompt.value)
     }
 
-    @Test fun theMenuIsClosedWhileRecording() {
+    @Test fun whileRecordingAQuickNoteHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.QUICK)
+
+    @Test fun whileRecordingANoteHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.NOTE)
+
+    @Test fun whileRecordingAMeetingHasNoArrowAndStopIsInTheMiddle() = noArrowWhileRecording(NoteMode.MEETING)
+
+    private fun noArrowWhileRecording(mode: NoteMode) {
+        run {
+            val f = FakeElegast()
+            defaultAction(mode)
+            rule.setScreen { RecordScreen(f, onLibrary = {}, onSettings = {}) }
+            rule.waitForIdle()
+            val arrow = rule.onNodeWithContentDescription("More note types").getBoundsInRoot()
+            val middle = rule.onRoot().getBoundsInRoot().width / 2
+            val label = when (mode) { NoteMode.QUICK -> "Quick note"; NoteMode.NOTE -> "Note"; NoteMode.MEETING -> "Meeting" }
+            // Icon and label are in the middle of the whole button, not of the part left of the arrow (allowing for the width of the other label).
+            assertEquals("$mode: idle group in the middle", middle.value, (groupLeft() + rule.onNode(hasText(label), useUnmergedTree = true).getBoundsInRoot().right).value / 2, 8f)
+            pauseBetweenTaps()
+            rule.onNode(hasText(label) or hasText("Stop")).performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("Stop").assertExists()
+            rule.onAllNodesWithContentDescription("More note types").assertCountEquals(0)
+            val stop = rule.onNodeWithTag("record button").getBoundsInRoot()
+            val root = rule.onRoot().getBoundsInRoot()
+            near(root.width / 2, (stop.left + stop.right) / 2)
+            assertTrue("$mode: the arrow's place is not part of Stop", stop.right <= arrow.left)
+            pauseBetweenTaps()
+            rule.onRoot().performTouchInput { click(Offset(((arrow.left + arrow.right) / 2).toPx(), ((arrow.top + arrow.bottom) / 2).toPx())) }
+            rule.waitForIdle()
+            assertEquals("$mode: a tap where the arrow was does not stop", emptyList<Boolean>(), f.stopCalls)
+            assertEquals("$mode: and does not open the tag step", null, f.tagPrompt.value)
+            assertEquals(1, f.startCalls.size)
+        }
+    }
+
+    @Test fun theArrowAndTheMenuComeBackWhenTheNoteIsStopped() {
+        defaultAction(NoteMode.QUICK)
         show()
         record()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("More note types").assertIsNotEnabled()
+        rule.onAllNodesWithContentDescription("More note types").assertCountEquals(0)
+        record()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("More note types").assertIsDisplayed()
+        rule.onAllNodesWithText("Meeting").assertCountEquals(0)
     }
+
+    private fun groupLeft(): Dp = rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot().left
 
     private fun near(expected: Dp, actual: Dp) = assertEquals(expected.value, actual.value, 0.6f)
 

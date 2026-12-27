@@ -27,6 +27,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -203,11 +204,18 @@ class LayoutShiftTest {
         rule.waitForIdle()
         assertEquals("tnum", rule.onNodeWithText("00:00").textLayout().layoutInput.style.fontFeatureSettings)
         val icon = rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot()
+        val idle = rule.onNodeWithTag("record button").getBoundsInRoot()
+        val label = rule.onNode(hasText("Note"), useUnmergedTree = true).getBoundsInRoot()
         pauseBetweenTaps()
         rule.onNodeWithText("Note").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Stop").assertExists()
         assertSameBounds("button icon", icon, rule.onNode(hasTestTag("record button icon"), useUnmergedTree = true).getBoundsInRoot())
+        assertSameBounds("label", label, rule.onNode(hasText("Stop"), useUnmergedTree = true).getBoundsInRoot(), checkSize = false)
+        val stop = rule.onNodeWithTag("record button").getBoundsInRoot()
+        assertEquals("the button stays at its height", idle.top.value, stop.top.value, 0.1f)
+        assertEquals("the button keeps its height", idle.bottom.value - idle.top.value, stop.bottom.value - stop.top.value, 0.1f)
+        assertEquals("Stop is in the middle", rule.onRoot().getBoundsInRoot().right.value / 2, (stop.left.value + stop.right.value) / 2, 0.6f)
     }
 
     @Test fun theAudioTimeGrowsWithItsTextAndNeverShrinksBelowItsSlot() {
