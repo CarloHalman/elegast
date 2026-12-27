@@ -231,7 +231,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).testTag("note text")) {
                 Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     ModeMark(note.mode)
