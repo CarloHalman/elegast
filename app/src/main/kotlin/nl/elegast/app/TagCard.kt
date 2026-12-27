@@ -29,10 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.elegast.app.ui.ElegastButton
-import nl.elegast.app.ui.Field
 import nl.elegast.app.ui.LocalPalette
 import nl.elegast.core.Elegast
 import nl.elegast.core.Tag
@@ -82,25 +80,9 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // As high as the countdown ring, so the card keeps its height when the first touch removes the ring.
-            Row(Modifier.heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.tagstep_title), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                note?.let { ModeMark(it.summary.mode) }
-                if (!session.interacted) {
-                    Text(stringResource(R.string.tagstep_closes, step.secondsLeft), color = p.muted, style = MaterialTheme.typography.bodySmall)
-                    Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Field(
-                    session.typed,
-                    { session.type(it, AppClock.now()) },
-                    Modifier.weight(1f),
-                    placeholder = stringResource(R.string.tagstep_placeholder),
-                    onDone = { step.save() },
-                )
-                MicButton(step.speaking, step::toggleSpeaking)
-            }
-            step.message?.let { Text(it, color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+            TagStepHeader(step, Modifier, gap = 10.dp) { note?.let { ModeMark(it.summary.mode) } }
+            TagInputRow(step, Modifier, multiline = false)
+            TagStepMessage(step)
             val loaded = tags
             if (loaded.isNullOrEmpty()) {
                 Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {

@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -151,8 +152,7 @@ internal fun rememberTagStep(elegast: Elegast, noteId: String): TagStepState {
         onDispose {
             if (activity?.isChangingConfigurations != true) {
                 clip.close()
-                val result = session.take()
-                if (result != null && !result.isEmpty) elegast.finishTagging(noteId, result.typed, result.pickedTagIds)
+                state.saveEntered()
             }
         }
     }
@@ -204,8 +204,6 @@ fun TagStepScreen(
     val step = rememberTagStep(elegast, noteId)
     val session = step.session
     val speaking = step.speaking
-    val secondsLeft = step.secondsLeft
-    val message = step.message
 
     Column(
         Modifier
@@ -215,37 +213,10 @@ fun TagStepScreen(
             .imePadding()
             .keepsTagStepOpen(session),
     ) {
-        Row(
-            // As high as the countdown ring, so the header keeps its height when the first touch removes the ring.
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp).heightIn(min = 26.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.tagstep_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            if (!session.interacted) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.tagstep_closes, secondsLeft), color = p.muted, style = MaterialTheme.typography.bodySmall)
-                    Countdown(secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = m.d(16)),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Field(
-                session.typed,
-                { session.type(it, AppClock.now()) },
-                Modifier.weight(1f),
-                placeholder = stringResource(R.string.tagstep_placeholder),
-                singleLine = false,
-                minLines = 2,
-                maxLines = 2,
-            )
-            MicButton(speaking, step::toggleSpeaking)
-        }
-        message?.let { Text(it, Modifier.padding(horizontal = m.d(16), vertical = 4.dp), color = p.mark2, style = MaterialTheme.typography.bodySmall) }
+        // As high as the countdown ring, so the header keeps its height when the first touch removes the ring.
+        TagStepHeader(step, Modifier.fillMaxWidth().padding(horizontal = m.d(16), vertical = 10.dp), gap = 8.dp)
+        TagInputRow(step, Modifier.fillMaxWidth().padding(horizontal = m.d(16)), multiline = true)
+        TagStepMessage(step, Modifier.padding(horizontal = m.d(16), vertical = 4.dp))
         Box(
             Modifier
                 .weight(1f)
@@ -273,6 +244,44 @@ fun TagStepScreen(
         // The lift for the library shelf is only for the record screen. With the keyboard open there is no shelf below the button.
         RecordSplitButton(recording, mode, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, { picked -> if (onPick(picked)) step.saveEntered() }, lifted = !WindowInsets.isImeVisible)
     }
+}
+
+/** The title of the tag step and, until the first touch, the seconds left with the ring. [mark] goes after the title. */
+@Composable
+internal fun TagStepHeader(step: TagStepState, modifier: Modifier, gap: Dp, mark: @Composable () -> Unit = {}) {
+    val p = LocalPalette.current
+    Row(modifier.heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Text(stringResource(R.string.tagstep_title), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        mark()
+        if (!step.session.interacted) {
+            Text(stringResource(R.string.tagstep_closes, step.secondsLeft), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            Countdown(step.secondsLeft / (TagStepSession.AUTO_CLOSE_MS / 1000f))
+        }
+    }
+}
+
+/** The input for typed tags with the microphone next to it. [multiline] is the two line field of the full screen step. */
+@Composable
+internal fun TagInputRow(step: TagStepState, modifier: Modifier, multiline: Boolean) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Field(
+            step.session.typed,
+            { step.session.type(it, AppClock.now()) },
+            Modifier.weight(1f),
+            placeholder = stringResource(R.string.tagstep_placeholder),
+            singleLine = !multiline,
+            minLines = if (multiline) 2 else 1,
+            maxLines = if (multiline) 2 else 1,
+            onDone = if (multiline) null else ({ step.save() }),
+        )
+        MicButton(step.speaking, step::toggleSpeaking)
+    }
+}
+
+/** The line under the input that says why the microphone or a spoken tag did not work. */
+@Composable
+internal fun TagStepMessage(step: TagStepState, modifier: Modifier = Modifier) {
+    step.message?.let { Text(it, modifier, color = LocalPalette.current.mark2, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable
