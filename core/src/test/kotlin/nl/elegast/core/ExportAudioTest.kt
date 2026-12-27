@@ -14,14 +14,15 @@ class ExportAudioTest {
     @get:Rule
     internal val f = PipelineFixture()
 
-    private val exportFolder get() = File(f.cache, "share-audio")
+    private val export by lazy { f.pipeline.startExportAudio() }
+    private val exportFolder get() = export.folder
 
     @Test
     fun aNoteWithOnlyARawRecordingExportsItAsWav() = runBlocking {
         val pcm = f.pcm("n1", seconds = 2)
         f.row("n1", NoteStatus.PENDING, pcm = pcm)
 
-        val audio = f.pipeline.audioForExport(f.dao.note("n1"))
+        val audio = export.of(f.dao.note("n1"))
 
         assertEquals(File(exportFolder, "n1.wav"), audio)
         assertEquals(44L + 2 * 32_000, audio!!.length())
@@ -34,7 +35,7 @@ class ExportAudioTest {
         val ogg = f.opus("n1")
         f.row("n1", NoteStatus.DONE, pcm = f.pcm("n1"), audio = ogg)
 
-        assertEquals(ogg, f.pipeline.audioForExport(f.dao.note("n1")))
+        assertEquals(ogg, export.of(f.dao.note("n1")))
         assertFalse(exportFolder.exists())
     }
 
@@ -42,7 +43,7 @@ class ExportAudioTest {
     fun aNoteThatIsStillBeingRecordedHasNoAudioToExport() = runBlocking {
         f.row("n1", NoteStatus.RECORDING, pcm = f.pcm("n1"))
 
-        assertNull(f.pipeline.audioForExport(f.dao.note("n1")))
+        assertNull(export.of(f.dao.note("n1")))
     }
 
     @Test
@@ -50,8 +51,8 @@ class ExportAudioTest {
         f.row("n1", NoteStatus.DONE)
         f.row("n2", NoteStatus.PENDING, pcm = File(f.recordings, "gone.pcm"), audio = File(f.recordings, "gone.ogg"))
 
-        assertNull(f.pipeline.audioForExport(f.dao.note("n1")))
-        assertNull(f.pipeline.audioForExport(f.dao.note("n2")))
+        assertNull(export.of(f.dao.note("n1")))
+        assertNull(export.of(f.dao.note("n2")))
     }
 
     @Test
@@ -62,7 +63,7 @@ class ExportAudioTest {
             throw java.io.IOException("No space left on device")
         }
 
-        assertNull(f.pipeline.audioForExport(f.dao.note("n1")))
+        assertNull(export.of(f.dao.note("n1")))
         assertFalse(File(exportFolder, "n1.wav").exists())
     }
 
@@ -77,20 +78,63 @@ class ExportAudioTest {
             throw java.io.FileNotFoundException("n1.pcm")
         }
 
-        assertEquals(ogg, f.pipeline.audioForExport(stale))
+        assertEquals(ogg, export.of(stale))
     }
 
     @Test
-    fun theExportWavsAreRemovedAfterwardsAndWithTheNote() = runBlocking {
+    fun theExportWavsAreRemovedAfterwards() = runBlocking {
         f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
-        f.pipeline.audioForExport(f.dao.note("n1"))
+        export.of(f.dao.note("n1"))
         assertTrue(exportFolder.isDirectory)
 
-        f.pipeline.clearExportAudio()
-        assertFalse(exportFolder.exists())
+        export.close()
 
-        f.pipeline.audioForExport(f.dao.note("n1"))
-        f.pipeline.delete(listOf("n1"), activeId = null)
         assertFalse(exportFolder.exists())
+    }
+
+    @Test
+    fun twoExportsAndADeleteAtOnceLeaveEachOthersWavsAlone() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+        f.row("n2", NoteStatus.PENDING, pcm = f.pcm("n2"))
+        f.row("n3", NoteStatus.PENDING, pcm = f.pcm("n3"))
+        val first = f.pipeline.startExportAudio()
+        val second = f.pipeline.startExportAudio()
+        val wav1 = first.of(f.dao.note("n1"))!!
+        val wav2 = second.of(f.dao.note("n1"))!!
+
+        second.close()
+        f.pipeline.delete(listOf("n3"), activeId = null)
+
+        assertFalse(wav2.exists())
+        assertTrue(wav1.isFile)
+        first.close()
+        assertFalse(wav1.exists())
+    }
+
+    @Test
+    fun aDeleteClearsWavsThatNoRunningExportHolds() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+        val left = File(File(f.cache, "share-audio"), "stopped-export").also { it.mkdirs() }
+        File(left, "n1.wav").writeText("left by a stopped process")
+
+        f.pipeline.delete(listOf("n1"), activeId = null)
+
+        assertFalse(left.exists())
+    }
+
+    @Test
+    fun aWavIsNotMadeWhenItWouldTakeTheRecordingReserve() = runBlocking {
+        val pcm = f.pcm("n1", seconds = 2)
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+        f.free = nl.elegast.core.internal.UnpackLimits().reserveBytes + 44 + pcm.length() - 1
+
+        assertNull(export.of(f.dao.note("n1")))
+
+        assertFalse(File(exportFolder, "n1.wav").exists())
+        assertEquals(1, export.problems.size)
+        assertTrue(export.problems.single(), export.problems.single().contains("not enough free space"))
+        // With room for it the WAV is made.
+        f.free += 1
+        assertTrue(export.of(f.dao.note("n1"))!!.isFile)
     }
 }

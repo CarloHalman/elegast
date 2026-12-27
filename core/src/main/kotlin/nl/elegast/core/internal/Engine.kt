@@ -8,7 +8,6 @@ import java.io.File
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -196,15 +195,16 @@ internal class Engine private constructor(private val context: Context) : Elegas
             }
         }
         val labels = withContext(Dispatchers.IO) { tagDao.allNoteLabels() }.byNote()
+        val exportAudio = pipeline.startExportAudio()
         try {
             val items = entities.map { entity ->
-                val audio = if (options.audio) pipeline.audioWithParts(entity) else emptyList()
+                val audio = if (options.audio) exportAudio.withParts(entity) else emptyList()
                 ExportItem(entity.toNote(dao.getSegments(entity.id), labels[entity.id]), audio.firstOrNull(), audio.drop(1))
             }
-            return shareExporter.export(items, options)
+            return shareExporter.export(items, options).let { it.copy(errors = it.errors + exportAudio.problems) }
         } finally {
             // The export file is written by now, and holds its own copy of the WAVs.
-            withContext(NonCancellable) { pipeline.clearExportAudio() }
+            exportAudio.close()
         }
     }
 

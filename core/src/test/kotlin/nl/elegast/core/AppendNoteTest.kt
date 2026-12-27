@@ -386,7 +386,7 @@ class AppendNoteTest {
         recordPart("p1")
         readPart("p1")
 
-        val files = f.pipeline.audioWithParts(f.dao.note("n1"))
+        val files = f.pipeline.startExportAudio().withParts(f.dao.note("n1"))
 
         assertEquals(listOf("n1.ogg", "p1.ogg"), files.map { it?.name })
         assertEquals("a.ogg", Export.audioName("a.md", files[0]!!))
@@ -410,7 +410,7 @@ class AppendNoteTest {
         f.dao.markAudioRemoved("n1")
         f.dao.markAudioRemoved("p1")
 
-        val files = f.pipeline.audioWithParts(f.dao.note("n1"))
+        val files = f.pipeline.startExportAudio().withParts(f.dao.note("n1"))
 
         assertEquals(listOf(null, null, "p2.ogg"), files.map { it?.name })
         val note = f.dao.note("n1").toNote(f.dao.getSegments("n1"), null, f.dao.getParts("n1"))

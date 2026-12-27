@@ -7,6 +7,8 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,8 +59,12 @@ internal class NotePipeline(
     private val codec: AudioCodec,
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val freeBytes: () -> Long = { cacheDir.usableSpace },
 ) {
     private val cacheCleared = AtomicBoolean(false)
+
+    /** The folders of the exports that run now: a delete or the start clears only the others. */
+    private val exportsRunning: MutableSet<File> = Collections.synchronizedSet(HashSet())
 
     fun pcmFile(id: String) = File(recordingsDir, "$id.pcm")
 
@@ -565,23 +571,70 @@ internal class NotePipeline(
             deleteRecordingFiles(ids)
             ids.forEach { decodedFile(it).delete() }
             File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
-            File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively()
+            // An export that runs now keeps its folder until it is written; it removes the folder itself.
+            clearIdleExportAudio()
         }
         dao.deleteNotes(ids)
         withContext(Dispatchers.IO) { deleteRecordingFiles(ids) }
     }
 
+    /** Starts the audio of one export. Close it once the export file is written. */
+    fun startExportAudio(): ExportAudio {
+        val folder = File(File(cacheDir, EXPORT_AUDIO_FOLDER), UUID.randomUUID().toString())
+        exportsRunning.add(folder)
+        return ExportAudio(folder)
+    }
+
+    /**
+     * The audio of one export. A WAV it makes goes in a cache folder of its own, so two exports, or a delete meanwhile,
+     * never remove each other's files, and [close] removes the folder. A WAV is only made while the recording reserve
+     * stays free after it; a recording left out for want of space counts in [leftOutForSpace] and [problems] says so.
+     */
+    inner class ExportAudio internal constructor(val folder: File) {
+        @Volatile
+        internal var leftOutForSpace = 0
+
+        /** The audio file of [note], see [audioForExport]. */
+        suspend fun of(note: NoteEntity): File? = audioForExport(note, this)
+
+        /**
+         * The audio files of [note] and of each recording added to it, in the order they were recorded, with null in the
+         * place of one that has none, so the note's own audio and each part keep their names.
+         */
+        suspend fun withParts(note: NoteEntity): List<File?> = listOf(of(note)) + dao.getParts(note.id).map { of(it) }
+
+        /** What the user should know about the audio of this export. */
+        val problems: List<String>
+            get() = when (val n = leftOutForSpace) {
+                0 -> emptyList()
+                1 -> listOf("1 audio file was left out: there is not enough free space to make it")
+                else -> listOf("$n audio files were left out: there is not enough free space to make them")
+            }
+
+        /** Removes the WAVs of this export. The export file holds its own copy by then. */
+        suspend fun close() {
+            withContext(NonCancellable + Dispatchers.IO) {
+                folder.deleteRecursively()
+                exportsRunning.remove(folder)
+            }
+        }
+    }
+
     /**
      * The audio file of [note] for an export: its kept file, or a WAV made from the raw recording while the note has no
-     * kept file yet, such as one that waits to be transcribed or whose encode failed. Null when it has no audio. The
-     * WAVs are in the cache folder [EXPORT_AUDIO_FOLDER], which [clearExportAudio] empties once the export is built.
+     * kept file yet, such as one that waits to be transcribed or whose encode failed. Null when it has no audio, or when
+     * the WAV would leave less than the recording reserve free.
      */
-    suspend fun audioForExport(note: NoteEntity): File? = withContext(Dispatchers.IO) {
+    private suspend fun audioForExport(note: NoteEntity, export: ExportAudio): File? = withContext(Dispatchers.IO) {
         note.audioPath?.let(::File)?.takeIf { it.isFile }?.let { return@withContext it }
         if (note.status == NoteStatus.RECORDING.id) return@withContext null
         val pcm = note.pcmPath?.let(::File)?.takeIf { it.length() > 0 } ?: return@withContext null
-        val folder = File(cacheDir, EXPORT_AUDIO_FOLDER).also { it.mkdirs() }
-        val wav = File(folder, "${note.id}.wav")
+        if (freeBytes() - (AudioFiles.WAV_HEADER_BYTES + pcm.length()) < UnpackLimits().reserveBytes) {
+            Log.w(LOG_TAG, "A WAV for the export is left out: it would take the space a recording needs")
+            export.leftOutForSpace++
+            return@withContext null
+        }
+        val wav = File(export.folder.also { it.mkdirs() }, "${note.id}.wav")
         try {
             codec.writeWav(pcm, wav)
             wav
@@ -593,16 +646,9 @@ internal class NotePipeline(
         }
     }
 
-    /**
-     * The audio files of [note] and of each recording added to it, in the order they were recorded, with null in the place
-     * of one that has none, so the note's own audio and each part keep their names. See [audioForExport].
-     */
-    suspend fun audioWithParts(note: NoteEntity): List<File?> =
-        listOf(audioForExport(note)) + dao.getParts(note.id).map { audioForExport(it) }
-
-    /** Removes the WAVs that [audioForExport] made. */
-    suspend fun clearExportAudio() {
-        withContext(Dispatchers.IO) { File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively() }
+    /** Removes the export WAVs that no running export holds, such as those a stopped process left. */
+    private fun clearIdleExportAudio() {
+        File(cacheDir, EXPORT_AUDIO_FOLDER).listFiles()?.filter { it !in exportsRunning }?.forEach { it.deleteRecursively() }
     }
 
     /** Deletes every file in the recordings folder named after one of these notes. */
@@ -615,7 +661,7 @@ internal class NotePipeline(
     private fun clearPrivateCache() {
         cacheDir.listFiles()?.filter { it.name.startsWith(DECODED_PREFIX) }?.forEach { it.delete() }
         File(cacheDir, ShareExporter.FOLDER).deleteRecursively()
-        File(cacheDir, EXPORT_AUDIO_FOLDER).deleteRecursively()
+        clearIdleExportAudio()
     }
 
     private fun titleFrom(paragraphs: List<Paragraph>): String = noteTitle(paragraphs.map { it.text })
