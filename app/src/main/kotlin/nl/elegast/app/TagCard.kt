@@ -74,6 +74,8 @@ fun TagCardScreen(elegast: Elegast, noteId: String) {
                 .shadow(16.dp, shape)
                 .background(p.bg, shape)
                 .border(BorderStroke(1.dp, p.border), shape)
+                // With the keyboard open the card is higher than the room left: it scrolls, so OK stays reachable.
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

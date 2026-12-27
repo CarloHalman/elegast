@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -273,7 +275,8 @@ fun TagStepScreen(
             Modifier.fillMaxWidth().padding(start = m.d(16), end = m.d(16), top = 10.dp),
             enabled = speaking == Speaking.IDLE,
         )
-        RecordSplitButton(recording, mode, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, { picked -> if (onPick(picked)) step.saveEntered() })
+        // The lift for the library shelf is only for the record screen. With the keyboard open there is no shelf below the button.
+        RecordSplitButton(recording, mode, { recording -> if (onRecordToggle(recording)) step.saveEntered() }, { picked -> if (onPick(picked)) step.saveEntered() }, lifted = !WindowInsets.isImeVisible)
     }
 }
 
