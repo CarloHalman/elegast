@@ -299,6 +299,10 @@
     <string name="tagfail_note">The note itself is kept.</string>
     <string name="tagfail_retry">Retry</string>
     <string name="tagfail_dismiss">Dismiss</string>
+    <plurals name="tagfail_more">
+        <item quantity="one">One more note waits with tags that were not saved. Retry saves them all.</item>
+        <item quantity="other">%1$d more notes wait with tags that were not saved. Retry saves them all.</item>
+    </plurals>
     <string name="widget_not_available">Not available yet</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tap to start a quick note, tap again to stop. It is saved without tags.</string>

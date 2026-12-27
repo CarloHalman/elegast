@@ -95,6 +95,47 @@ class TagStepTest {
     }
 
     @Test
+    fun aSecondFailedSaveKeepsTheEntryOfTheFirstNote() = runBlocking {
+        var full = true
+        val flaky = TagStep(engineScope, { id, words, picked -> if (full) throw IllegalStateException("database or disk is full") else synchronized(saved) { saved.add(Triple(id, words, picked)) } }, io)
+        flaky.finish("n1", "work", listOf("t1")).join()
+        flaky.finish("n2", "home", emptyList()).join()
+        // A new failure of the same note replaces only its own entry.
+        flaky.finish("n1", "work, urgent", listOf("t1")).join()
+
+        assertEquals(listOf("n1" to "work, urgent", "n2" to "home"), flaky.failures.value.map { it.noteId to it.typed })
+        assertEquals("n1", flaky.failure.value?.noteId)
+
+        full = false
+        flaky.retry()
+        withTimeout(5_000) { while (flaky.failures.value.isNotEmpty()) delay(10) }
+        assertEquals(setOf("n1", "n2"), synchronized(saved) { saved.map { it.first }.toSet() })
+    }
+
+    @get:org.junit.Rule
+    val folder = org.junit.rules.TemporaryFolder()
+
+    @Test
+    fun theKeptEntriesSurviveARestartOfTheApp() = runBlocking {
+        val file = java.io.File(folder.root, "tag-save-failures")
+        val failing = TagStep(engineScope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io, file)
+        failing.finish("n1", "work, \u00e9t\u00e9\ttab", listOf("t1", "t,2")).join()
+        failing.finish("n2", "home", emptyList()).join()
+        executor.submit {}.get()
+
+        val restarted = TagStep(engineScope, { _, _, _ -> }, io, file)
+
+        assertEquals(failing.failures.value, restarted.failures.value)
+        assertEquals("n1", restarted.failure.value?.noteId)
+        restarted.dismissFailure("n1")
+        executor.submit {}.get()
+        assertEquals(listOf("n2"), TagStep(engineScope, { _, _, _ -> }, io, file).failures.value.map { it.noteId })
+        restarted.dismissFailure()
+        executor.submit {}.get()
+        assertTrue(!file.exists())
+    }
+
+    @Test
     fun retryWithoutAFailureDoesNothing() {
         step.retry()
 

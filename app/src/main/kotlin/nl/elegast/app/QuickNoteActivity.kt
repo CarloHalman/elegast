@@ -73,14 +73,14 @@ class QuickNoteActivity : ComponentActivity() {
      * that came after this screen opened counts, an older one waits on the main screen.
      */
     private fun hostTagStep() {
-        val failureAtStart = elegast.tagSaveFailure.value
+        val failuresAtStart = elegast.tagSaveFailures.value.toSet()
         setContent {
             val appearance by AppearanceStore.get(this).state.collectAsStateWithLifecycle()
             ElegastTheme(appearance) {
                 val recording by elegast.recordingState.collectAsStateWithLifecycle()
                 val prompt by elegast.tagPrompt.collectAsStateWithLifecycle()
-                val failure by elegast.tagSaveFailure.collectAsStateWithLifecycle()
-                val newFailure = failure?.takeIf { it != failureAtStart }
+                val failures by elegast.tagSaveFailures.collectAsStateWithLifecycle()
+                val newFailure = failures.firstOrNull { it !in failuresAtStart }
                 var shown by remember { mutableStateOf(false) }
                 // Closes when the tags are saved, when a new note has started and when there is nothing to tag.
                 LaunchedEffect(recording, prompt, newFailure) {
@@ -91,7 +91,7 @@ class QuickNoteActivity : ComponentActivity() {
                     if (prompt == null && newFailure == null && (shown || recording == RecordingState.Idle)) finish()
                 }
                 prompt?.let { id -> key(id) { TagCardScreen(elegast, id) } }
-                if (prompt == null) TagSaveFailureScreen(elegast) { it == failureAtStart }
+                if (prompt == null) TagSaveFailureScreen(elegast) { it in failuresAtStart }
             }
         }
     }

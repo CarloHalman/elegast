@@ -299,6 +299,10 @@
     <string name="tagfail_note">De notitie zelf is bewaard.</string>
     <string name="tagfail_retry">Opnieuw proberen</string>
     <string name="tagfail_dismiss">Sluiten</string>
+    <plurals name="tagfail_more">
+        <item quantity="one">Nog 1 notitie wacht met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
+        <item quantity="other">Nog %1$d notities wachten met tags die niet zijn opgeslagen. Opnieuw proberen slaat ze allemaal op.</item>
+    </plurals>
     <string name="widget_not_available">Nog niet beschikbaar</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Tik om een snelle notitie te starten, tik nogmaals om te stoppen. Ze wordt zonder tags bewaard.</string>

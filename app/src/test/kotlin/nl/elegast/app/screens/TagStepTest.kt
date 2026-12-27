@@ -341,6 +341,20 @@ class TagStepTest {
         rule.onAllNodesWithText("Tags not saved").assertCountEquals(0)
     }
 
+    @Test fun failedSavesOfSeveralNotesShowTheFirstAndHowManyMoreWait() {
+        fake.setTagSaveFailures(listOf(failure, nl.elegast.core.TagSaveFailure("note-2", "garden", emptyList(), "database or disk is full")))
+        rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithText("What you entered: work, home").assertIsDisplayed()
+        rule.onNodeWithText("One more note waits with tags that were not saved. Retry saves them all.").assertIsDisplayed()
+        // Dismiss gives up on the entry shown only; the next one comes up.
+        rule.onNodeWithText("Dismiss").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("note-2"), fake.tagSaveFailures.value.map { it.noteId })
+        rule.onNodeWithText("What you entered: garden").assertIsDisplayed()
+        rule.onAllNodesWithText("One more note waits with tags that were not saved. Retry saves them all.").assertCountEquals(0)
+    }
+
     @Test fun withoutAFailureTheRecordScreenShowsNoFailureCard() {
         rule.setScreen { RecordScreen(fake, onLibrary = {}, onSettings = {}) }
         rule.waitForIdle()

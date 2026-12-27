@@ -306,6 +306,10 @@
     <string name="tagfail_note">La nota en sí se conserva.</string>
     <string name="tagfail_retry">Reintentar</string>
     <string name="tagfail_dismiss">Descartar</string>
+    <plurals name="tagfail_more">
+        <item quantity="one">1 nota más espera con etiquetas no guardadas. Reintentar las guarda todas.</item>
+        <item quantity="other">%1$d notas más esperan con etiquetas no guardadas. Reintentar las guarda todas.</item>
+    </plurals>
     <string name="widget_not_available">Aún no disponible</string>
     <string name="app_name">Elegast</string>
     <string name="widget_description">Toca para empezar una nota rápida, toca otra vez para parar. Se guarda sin etiquetas.</string>

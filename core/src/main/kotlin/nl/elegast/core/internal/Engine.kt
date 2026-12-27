@@ -63,7 +63,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
-    private val tagStep = TagStep(scope, tagService::tagNote)
+    private val tagStep = TagStep(scope, tagService::tagNote, store = File(context.filesDir, "tag-save-failures"))
     private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
@@ -87,6 +87,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override val speakerModelState: StateFlow<ModelState> = speakerModels.state
     override val tagSaveFailure: StateFlow<TagSaveFailure?> = tagStep.failure
+    override val tagSaveFailures: StateFlow<List<TagSaveFailure>> = tagStep.failures
 
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
@@ -222,6 +223,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun retryTagSave() = tagStep.retry()
 
     override fun dismissTagSaveFailure() = tagStep.dismissFailure()
+
+    override fun dismissTagSaveFailure(noteId: String) = tagStep.dismissFailure(noteId)
 
     override fun startTagClip(): StartResult = recorder.startTagClip()
 

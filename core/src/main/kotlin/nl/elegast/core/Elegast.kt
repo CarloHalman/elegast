@@ -45,11 +45,20 @@ interface Elegast {
      */
     val tagSaveFailure: StateFlow<TagSaveFailure?> get() = NO_TAG_FAILURE
 
-    /** Saves the entry of [tagSaveFailure] again. Does nothing when there is none. */
+    /**
+     * Every note whose tags could not be saved, one entry per note, oldest first; [tagSaveFailure] is the first. A later
+     * failure of another note never replaces an entry, and they are kept over a restart of the app.
+     */
+    val tagSaveFailures: StateFlow<List<TagSaveFailure>> get() = NO_TAG_FAILURES
+
+    /** Saves every entry of [tagSaveFailures] again. Does nothing when there is none. */
     fun retryTagSave() {}
 
     /** Forgets [tagSaveFailure] when the user gives up on it. */
     fun dismissTagSaveFailure() {}
+
+    /** Forgets the entry of note [noteId] in [tagSaveFailures]. */
+    fun dismissTagSaveFailure(noteId: String) {}
 
     fun cancelSpeakerModelDownload() {}
 
@@ -220,6 +229,9 @@ interface Elegast {
 
         /** The [tagSaveFailure] of an implementation that cannot fail to save. */
         val NO_TAG_FAILURE: StateFlow<TagSaveFailure?> = MutableStateFlow(null)
+
+        /** The [tagSaveFailures] of an implementation that cannot fail to save. */
+        val NO_TAG_FAILURES: StateFlow<List<TagSaveFailure>> = MutableStateFlow(emptyList())
 
         /** The [speakerModelState] of an implementation without meeting mode. */
         val NO_SPEAKER_MODELS: StateFlow<ModelState> = MutableStateFlow(ModelState.Missing)

@@ -300,11 +300,18 @@ class FakeElegast : Elegast {
     }
 
     private val _tagFailure = MutableStateFlow<TagSaveFailure?>(null)
+    private val _tagFailures = MutableStateFlow<List<TagSaveFailure>>(emptyList())
     override val tagSaveFailure: StateFlow<TagSaveFailure?> = _tagFailure
+    override val tagSaveFailures: StateFlow<List<TagSaveFailure>> = _tagFailures
     var retryTagSaveCalls = 0
     var dismissTagSaveFailureCalls = 0
 
-    fun setTagSaveFailure(failure: TagSaveFailure?) { _tagFailure.value = failure }
+    fun setTagSaveFailure(failure: TagSaveFailure?) = setTagSaveFailures(listOfNotNull(failure))
+
+    fun setTagSaveFailures(failures: List<TagSaveFailure>) {
+        _tagFailures.value = failures
+        _tagFailure.value = failures.firstOrNull()
+    }
 
     override fun retryTagSave() {
         retryTagSaveCalls++
@@ -312,7 +319,12 @@ class FakeElegast : Elegast {
 
     override fun dismissTagSaveFailure() {
         dismissTagSaveFailureCalls++
-        _tagFailure.value = null
+        setTagSaveFailures(_tagFailures.value.drop(1))
+    }
+
+    override fun dismissTagSaveFailure(noteId: String) {
+        dismissTagSaveFailureCalls++
+        setTagSaveFailures(_tagFailures.value.filter { it.noteId != noteId })
     }
 
     override fun dismissTagPrompt(noteId: String) {
