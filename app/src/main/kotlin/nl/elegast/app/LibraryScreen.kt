@@ -420,9 +420,12 @@ private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
-    var start by remember { mutableStateOf(from) }
-    var end by remember { mutableStateOf(to) }
-    var picking by remember { mutableStateOf<Boolean?>(null) }
+    // Kept across a turn of the phone, as epoch days, which a bundle can hold.
+    var startDay by rememberSaveable { mutableStateOf(from?.toEpochDay()) }
+    var endDay by rememberSaveable { mutableStateOf(to?.toEpochDay()) }
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val start = startDay?.let(LocalDate::ofEpochDay)
+    val end = endDay?.let(LocalDate::ofEpochDay)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.filter_date_range)) },
@@ -435,7 +438,7 @@ internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDa
         confirmButton = { TextButton(onClick = { onApply(start, end) }) { Text(stringResource(R.string.filter_apply), color = p.accentText, fontWeight = FontWeight.Bold) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { start = null; end = null }) { Text(stringResource(R.string.filter_clear_dates), color = p.text) }
+                TextButton(onClick = { startDay = null; endDay = null }) { Text(stringResource(R.string.filter_clear_dates), color = p.text) }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = p.text) }
             }
         },
@@ -447,7 +450,7 @@ internal fun DateRangeDialog(from: LocalDate?, to: LocalDate?, onApply: (LocalDa
             onDismissRequest = { picking = null },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis -> if (isStart) start = pickerMillisToDate(millis) else end = pickerMillisToDate(millis) }
+                    state.selectedDateMillis?.let { millis -> if (isStart) startDay = pickerMillisToDate(millis).toEpochDay() else endDay = pickerMillisToDate(millis).toEpochDay() }
                     picking = null
                 }) { Text(stringResource(R.string.action_ok), color = p.accentText, fontWeight = FontWeight.Bold) }
             },

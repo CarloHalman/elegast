@@ -254,6 +254,23 @@ class LibraryScreenTest {
         assertTrue(fake.noteQueries.last().second.fromDate == null)
     }
 
+    @Test fun theDatesTypedInTheRangeDialogSurviveATurnOfThePhone() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        restoration.setContent {
+            nl.elegast.app.ui.ElegastTheme(nl.elegast.app.ui.Appearance()) {
+                DateRangeDialog(from = java.time.LocalDate.of(2026, 3, 5), to = null, onApply = { _, _ -> }, onDismiss = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Any").assertCountEquals(1)
+        rule.dialogButton("Clear").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Any").assertCountEquals(2)
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Any").assertCountEquals(2)
+    }
+
     @Test fun theExportButtonOpensAMassExport() {
         fake.setNotes(plumber, meeting)
         show()
