@@ -260,7 +260,7 @@ class LiveTranscriptTest {
     @Test
     fun theWordsSaidRightBeforeTheStopAreShownAfterIt() {
         var idle = 0
-        val live = LiveTranscript(scope, { TalkingCutter() }, { counted(it) }, clock = { 10_000L }, onIdle = { idle++ })
+        val live = LiveTranscript(scope, { TalkingCutter() }, { counted(it) }, clock = { 10_000L }, finishMs = 60_000, onIdle = { idle++ })
         talkUntilTheStop(live)
 
         live.stop()
@@ -323,7 +323,7 @@ class LiveTranscriptTest {
                 withContext(NonCancellable) { gate.await() }
             }
             counted(it)
-        }, clock = { 10_000L }, onIdle = { idle++ })
+        }, clock = { 10_000L }, finishMs = 60_000, onIdle = { idle++ })
         talkUntilTheStop(live)
         live.stop()
         runBlocking { withTimeout(5_000) { lastRead.await() } }
