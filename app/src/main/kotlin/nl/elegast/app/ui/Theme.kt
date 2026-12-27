@@ -98,13 +98,34 @@ private fun typography(font: AppFont): Typography {
     )
 }
 
+/** Whether [appearance] shows the dark palette, [systemDark] standing for the phone's theme. */
+fun isDark(appearance: Appearance, systemDark: Boolean): Boolean = when (appearance.theme) {
+    ThemeMode.SYSTEM -> systemDark
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+/** The bar style each activity has, so a theme that did not change is not applied again. Used on the main thread only. */
+private val edgeToEdgeDark = java.util.WeakHashMap<ComponentActivity, Boolean>()
+
+/**
+ * Draws the activity behind the system bars, with bar icons that suit the [dark] or light palette. An activity calls it
+ * before its first content, so the first frame is laid out once; [ElegastTheme] calls it again when the theme changes.
+ */
+fun ComponentActivity.showEdgeToEdge(dark: Boolean) {
+    if (edgeToEdgeDark[this] == dark) return
+    edgeToEdgeDark[this] = dark
+    val style = if (dark) {
+        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+    } else {
+        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    }
+    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+}
+
 @Composable
 fun ElegastTheme(appearance: Appearance, content: @Composable () -> Unit) {
-    val dark = when (appearance.theme) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    val dark = isDark(appearance, isSystemInDarkTheme())
     val p = palette(appearance, dark)
     val corners = Corners.forStep(appearance.radius)
     val metrics = Metrics(appearance.density.factor, corners.box.dp, corners.button.dp, corners.part.dp)
@@ -131,12 +152,7 @@ fun ElegastTheme(appearance: Appearance, content: @Composable () -> Unit) {
     )
     val activity = LocalContext.current as? ComponentActivity
     DisposableEffect(activity, dark) {
-        val style = if (dark) {
-            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        }
-        activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        activity?.showEdgeToEdge(dark)
         onDispose { }
     }
     MaterialTheme(

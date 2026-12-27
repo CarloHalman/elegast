@@ -6,4 +6,6 @@
     <color name="widget_orange">#FFF2A650</color>
     <color name="widget_ink">#FF111111</color>
     <color name="widget_white">#FFFFFFFF</color>
+    <!-- The window behind the first frame: the palette background, dark in values-night. -->
+    <color name="window_background">#FFFFFFFF</color>
 </resources>

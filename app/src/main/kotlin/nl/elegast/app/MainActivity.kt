@@ -2,6 +2,7 @@ package nl.elegast.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -39,6 +40,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
+import nl.elegast.app.ui.isDark
+import nl.elegast.app.ui.showEdgeToEdge
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
@@ -102,6 +105,9 @@ class MainActivity : ComponentActivity() {
             sawBusy = savedInstanceState.getBoolean(KEY_SAW_BUSY)
         }
         watchTileNote()
+        // Before the first content, so the first frame is laid out once, behind the bars.
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        showEdgeToEdge(isDark(AppearanceStore.get(this).state.value, night))
         setContent {
             val store = remember { AppearanceStore.get(this) }
             val appearance by store.state.collectAsStateWithLifecycle()

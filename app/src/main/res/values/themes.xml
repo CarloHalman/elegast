@@ -1,5 +1,7 @@
 <resources>
     <style name="Theme.Elegast" parent="android:Theme.DeviceDefault.DayNight">
+        <!-- The background of the palette, so the launch shows no other colour before the first frame. -->
+        <item name="android:windowBackground">@color/window_background</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
     </style>

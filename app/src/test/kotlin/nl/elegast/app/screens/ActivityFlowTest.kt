@@ -374,6 +374,17 @@ class ActivityFlowTest {
         assertEquals(ThemeMode.DARK, AppearanceStore.get(rule.activity).state.value.theme)
     }
 
+    @Test fun theBarIconsSuitTheThemeFromTheStartAndAfterASwitch() {
+        fun lightBars() = rule.activity.window.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars }
+        assertTrue("dark icons on the light palette", lightBars())
+        openSettings()
+        rule.onNodeWithContentDescription("Dark").performClick()
+        rule.waitForIdle()
+        assertFalse("light icons on the dark palette", lightBars())
+        rotate()
+        assertFalse("still light icons once the screen is made again", lightBars())
+    }
+
     @Test fun exportFromSettingsOpensTheMassExportAndGoesBack() {
         openSettings()
         click("Export notes")

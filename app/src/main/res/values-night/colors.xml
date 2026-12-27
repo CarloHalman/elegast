@@ -1,0 +1,4 @@
+<resources>
+    <!-- The window behind the first frame: the dark palette background. -->
+    <color name="window_background">#FF12151A</color>
+</resources>
