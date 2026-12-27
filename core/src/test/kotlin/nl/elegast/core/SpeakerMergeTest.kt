@@ -82,4 +82,15 @@ class SpeakerMergeTest {
     fun noWordsGiveNoParagraphs() {
         assertEquals(emptyList<Any>(), SpeakerMerge.paragraphs(emptyList(), listOf(SpeakerTurn(0, 1000, "a"))))
     }
+
+    @Test
+    fun aSegmentGivesTheNumberOfItsSpeakerForTheScreen() {
+        fun segment(speaker: String?) = Segment(0, 0, 1000, speaker, "Hi")
+        assertEquals(3, segment(SpeakerMerge.label(3)).speakerNumber)
+        assertEquals(12, segment("Speaker 12").speakerNumber)
+        // A name that is not the core's own numbering has no number: the screen shows it as it is.
+        assertEquals(null, segment("Anna").speakerNumber)
+        assertEquals(null, segment("Speaker x").speakerNumber)
+        assertEquals(null, segment(null).speakerNumber)
+    }
 }

@@ -101,6 +101,17 @@ class NoteScreenTest {
         rule.onAllNodesWithText("Speaker 2").assertCountEquals(1)
     }
 
+    @Test fun aSpeakerWithAnotherNameIsShownAsItIs() {
+        val talk = Note(
+            testNote("m1", "Standup", mode = NoteMode.MEETING).summary,
+            listOf(Segment(0, 0, 5_000, "Anna", "Shall we start"), Segment(1, 6_000, 9_000, "Speaker 2", "Yes please")),
+        )
+        fake.setNotes(talk)
+        show("m1")
+        rule.onNodeWithText("Anna").assertIsDisplayed()
+        rule.onNodeWithText("Speaker 2").assertIsDisplayed()
+    }
+
     @Test fun aMeetingSavedWithoutLabelsSaysWhy() {
         fake.setNotes(testNote("m1", "Standup", mode = NoteMode.MEETING, error = "The text has no speaker labels: the speaker models are not on the phone", errorReason = FailureReason.NO_SPEAKER_LABELS))
         show("m1")

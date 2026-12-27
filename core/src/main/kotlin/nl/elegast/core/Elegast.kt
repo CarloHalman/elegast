@@ -362,7 +362,10 @@ data class Segment(
     val endMs: Long,
     val speaker: String?,
     val text: String,
-)
+) {
+    /** The number of a speaker the core named "Speaker N", so the screen can write the name in its own language. Null for another name. */
+    val speakerNumber: Int? get() = speaker?.removePrefix("Speaker ")?.takeIf { it != speaker }?.toIntOrNull()
+}
 
 data class Note(
     val summary: NoteSummary,

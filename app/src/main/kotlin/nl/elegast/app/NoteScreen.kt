@@ -369,9 +369,9 @@ private fun Paragraph(segment: Segment, withHours: Boolean, draft: String?, onDr
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     // Odd and even speakers have different dots, a circle and a rounded square, so two voices differ without the colour.
-                    val odd = speaker.takeLastWhile { it.isDigit() }.toIntOrNull()?.let { it % 2 == 1 } ?: true
+                    val odd = segment.speakerNumber?.let { it % 2 == 1 } ?: true
                     Box(Modifier.size(9.dp).background(if (odd) p.mark1 else p.mark2, if (odd) CircleShape else RoundedCornerShape(2.dp)))
-                    Text(speakerLabel(speaker), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(speakerLabel(segment), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Box(Modifier.weight(1f).height(1.dp).background(p.border))
@@ -439,9 +439,7 @@ private fun AddingBar(startedAtMillis: Long, onStop: () -> Unit) {
     }
 }
 
-/** The core names its speakers "Speaker 1", "Speaker 2". The screen shows them in the language of the phone. */
+/** The core gives a number for its speakers. The screen writes the name in the language of the phone. */
 @Composable
-private fun speakerLabel(speaker: String): String {
-    val number = Regex("^Speaker (\\d+)$").matchEntire(speaker)?.groupValues?.get(1)?.toIntOrNull() ?: return speaker
-    return stringResource(R.string.speaker_label, number)
-}
+private fun speakerLabel(segment: Segment): String =
+    segment.speakerNumber?.let { stringResource(R.string.speaker_label, it) } ?: segment.speaker.orEmpty()
