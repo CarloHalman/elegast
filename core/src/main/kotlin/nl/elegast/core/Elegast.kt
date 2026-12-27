@@ -64,11 +64,9 @@ interface Elegast {
 
     /**
      * Starts a note of this [mode]. An open tag step is closed without tags first. The result says why nothing started,
-     * for example when the microphone permission is missing or the mode is not built yet.
+     * for example when the microphone permission is missing.
      */
     fun start(mode: NoteMode): StartResult
-
-    fun startQuickNote(): StartResult = start(NoteMode.QUICK)
 
     /**
      * Stops the running recording. The note is then transcribed in the background. With [withTagStep] the id of the
@@ -115,23 +113,9 @@ interface Elegast {
      */
     suspend fun export(selection: ExportSelection, options: ExportOptions = ExportOptions()): ShareExport
 
-    /** Exports the notes with these ids, or every note when [ids] is null, as markdown. See [export]. */
-    suspend fun exportForShare(ids: List<String>?): ShareExport =
-        export(if (ids == null) ExportSelection.Everything else ExportSelection.Notes(ids))
-
-    /** Downloads the active transcription model from [Settings.modelUrl]. */
-    fun downloadModel()
-
-    fun cancelModelDownload()
-
-    /** Unpacks a model archive (tar.bz2) that the user already has, given as a content or file URI. */
-    fun importModel(archiveUri: String)
-
-    fun deleteModel()
-
     /**
-     * Sets the address [downloadModel] uses. An empty [url] means the address of the active model. Returns false and
-     * changes nothing when the address is not an https link: only those are used.
+     * Sets the address the active model is downloaded from. An empty [url] means the address of the active model.
+     * Returns false and changes nothing when the address is not an https link: only those are used.
      */
     fun setModelUrl(url: String): Boolean
 
@@ -141,7 +125,7 @@ interface Elegast {
     /** Downloads the model with this id from its own address. An unknown id does nothing. */
     fun downloadModel(id: String)
 
-    /** Unpacks an archive the user already has into the model with this id. An unknown id does nothing. */
+    /** Unpacks an archive (tar.bz2) the user already has, given as a content or file URI, into the model with this id. An unknown id does nothing. */
     fun importModel(id: String, archiveUri: String)
 
     /** Stops the download of the model with this id, if it is the one downloading. */
@@ -151,9 +135,8 @@ interface Elegast {
     fun deleteModel(id: String)
 
     /**
-     * Makes this model the one that reads new notes. It also becomes the model of [modelState], [downloadModel] and
-     * [deleteModel] without an id. An unknown id does nothing. A model that is not on the phone can be made active: notes
-     * then wait until it is downloaded.
+     * Makes this model the one that reads new notes. It also becomes the model of [modelState]. An unknown id does
+     * nothing. A model that is not on the phone can be made active: notes then wait until it is downloaded.
      */
     fun setActiveModel(id: String)
 
@@ -294,7 +277,7 @@ sealed interface ModelState {
 }
 
 data class Settings(
-    /** The address [Elegast.downloadModel] without an id uses: the active model's own address unless one was typed. */
+    /** The address the active model is downloaded from: its own address unless one was typed. */
     val modelUrl: String = Elegast.DEFAULT_MODEL_URL,
     /** The id of the model that reads new notes. */
     val activeModelId: String = Elegast.DEFAULT_MODEL_ID,

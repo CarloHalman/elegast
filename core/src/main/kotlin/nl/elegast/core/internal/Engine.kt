@@ -272,25 +272,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     // Model and settings
 
-    override fun downloadModel() {
-        queue.resume()
-        models.download(store.value.modelUrl)
-        RecordingService.ensureRunning(context)
-    }
-
-    override fun cancelModelDownload() = models.cancel()
-
-    override fun importModel(archiveUri: String) {
-        queue.resume()
-        models.import(archiveUri)
-        RecordingService.ensureRunning(context)
-    }
-
-    override fun deleteModel() = deleteModel(models.activeId)
-
     override fun setModelUrl(url: String): Boolean = store.setModelUrl(url)
-
-    // Several models
 
     override fun downloadModel(id: String) {
         val spec = ModelRegistry.find(id) ?: return

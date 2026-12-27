@@ -109,9 +109,6 @@ fun startNote(context: Context, elegast: Elegast, mode: NoteMode): StartResult {
     return result
 }
 
-/** Starts a quick note: it is saved without a tag step. */
-fun startQuickNote(context: Context, elegast: Elegast): StartResult = startNote(context, elegast, NoteMode.QUICK)
-
 /** What to tell the user when a note did not start, or null when there is nothing to say. */
 @StringRes
 internal fun startProblem(result: StartResult): Int? = when (result) {

@@ -206,11 +206,6 @@ class FakeElegast : Elegast {
         return exportResult
     }
 
-    override fun downloadModel() { modelCalls += "download" }
-    override fun cancelModelDownload() { modelCalls += "cancel" }
-    override fun importModel(archiveUri: String) { modelCalls += "import:$archiveUri" }
-    override fun deleteModel() { modelCalls += "delete" }
-
     private val _models = MutableStateFlow<List<ModelInfo>>(emptyList())
     override val modelList: StateFlow<List<ModelInfo>> = _models
     fun setModels(vararg models: ModelInfo) { _models.value = models.toList() }
