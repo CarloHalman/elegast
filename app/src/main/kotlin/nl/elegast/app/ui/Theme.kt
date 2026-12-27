@@ -1,5 +1,8 @@
 package nl.elegast.app.ui
 
+import android.app.UiModeManager
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +108,24 @@ fun isDark(appearance: Appearance, systemDark: Boolean): Boolean = when (appeara
     ThemeMode.SYSTEM -> systemDark
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
+}
+
+/**
+ * Gives the window the background of the palette the app shows, [dark] or light, before the first frame, so the launch
+ * follows the theme chosen in the app and not only the phone's. From Android 12 the theme is also handed to the system
+ * as the app's night mode, which draws the launch screen with it from then on; [ThemeMode.SYSTEM] follows the phone.
+ * The system only makes the screen again when that mode really changes, so once after a new theme choice.
+ */
+fun ComponentActivity.showLaunchBackground(appearance: Appearance, dark: Boolean) {
+    window.setBackgroundDrawable(ColorDrawable(palette(appearance, dark).bg.toArgb()))
+    if (Build.VERSION.SDK_INT >= 31) {
+        val mode = when (appearance.theme) {
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+        }
+        getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode)
+    }
 }
 
 /** The bar style each activity has, so a theme that did not change is not applied again. Used on the main thread only. */

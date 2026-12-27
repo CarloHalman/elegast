@@ -40,6 +40,7 @@ import nl.elegast.app.ui.AppearanceStore
 import nl.elegast.app.ui.ElegastTheme
 import nl.elegast.app.ui.isDark
 import nl.elegast.app.ui.showEdgeToEdge
+import nl.elegast.app.ui.showLaunchBackground
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
@@ -107,9 +108,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         watchTileNote()
-        // Before the first content, so the first frame is laid out once, behind the bars.
+        // Before the first content, so the first frame is laid out once, behind the bars, on the background of the app's theme.
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        showEdgeToEdge(isDark(AppearanceStore.get(this).state.value, night))
+        val appearance = AppearanceStore.get(this).state.value
+        val dark = isDark(appearance, night)
+        showLaunchBackground(appearance, dark)
+        showEdgeToEdge(dark)
         setContent {
             val store = remember { AppearanceStore.get(this) }
             val appearance by store.state.collectAsStateWithLifecycle()
