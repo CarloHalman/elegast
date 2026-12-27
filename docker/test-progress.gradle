@@ -1,0 +1,19 @@
+// Gradle init script of docker/run-tests.sh. It prints a line that starts with "--- " when an app test class starts.
+// The CI job log shows each such line with the time the part before it took, so it shows how long each class took and
+// which class was running when a run was stopped.
+allprojects {
+    tasks.withType(Test).configureEach { task ->
+        if (task.project.name != 'app') return
+        task.addTestListener(new TestListener() {
+            void beforeSuite(TestDescriptor suite) {
+                if (suite.className != null) println "--- app: ${suite.className.tokenize('.').last()}"
+            }
+
+            void afterSuite(TestDescriptor suite, TestResult result) {}
+
+            void beforeTest(TestDescriptor test) {}
+
+            void afterTest(TestDescriptor test, TestResult result) {}
+        })
+    }
+}

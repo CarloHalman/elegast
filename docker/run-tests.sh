@@ -26,7 +26,7 @@ step compile :core:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin
 if [ "$status" -eq 0 ]; then
   step "core tests" :core:testDebugUnitTest
   failed_tests core
-  step "app tests" :app:testDebugUnitTest
+  step "app tests" -I docker/test-progress.gradle :app:testDebugUnitTest
   failed_tests app
 fi
 echo "--- summary"
