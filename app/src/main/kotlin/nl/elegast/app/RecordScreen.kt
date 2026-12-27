@@ -124,7 +124,8 @@ fun RecordScreen(elegast: Elegast, onLibrary: () -> Unit, onSettings: () -> Unit
                 LastNoteLink(elegast, onOpenNote, Modifier.weight(1f))
                 IconBtn(Icons.Sliders, stringResource(R.string.record_settings), onSettings)
             }
-            LiveTranscript(elegast, recording, Modifier.weight(1f), onModels)
+            // The live words, the voice bars and the buttons share one column: the same left and right edges.
+            LiveTranscript(elegast, recording, Modifier.weight(1f).recordWidth().testTag("live words"), onModels)
             Meter(elegast, recording)
             RecordButtons(recording, { val _ = control.start(it) }, { val _ = control.stop() })
             LibraryShelf(onLibrary)
@@ -155,11 +156,11 @@ private fun LibraryShelf(onClick: () -> Unit) {
     }
 }
 
-/** The record buttons and the meter above them are 396 dp wide with 24 dp at the sides, or as wide as the screen allows. */
+/** The live words, the meter and the record buttons are 396 dp wide with 24 dp at the sides, or as wide as the screen allows. */
 internal fun Modifier.recordWidth(): Modifier =
     fillMaxWidth().padding(horizontal = RECORD_SIDE_MARGIN).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 396.dp).fillMaxWidth()
 
-/** The space left and right of the record buttons and the voice bar, and between the two buttons. */
+/** The space left and right of the live words, the voice bar and the record buttons. */
 internal val RECORD_SIDE_MARGIN = 24.dp
 
 /** The height of the library shelf, its top line included. */

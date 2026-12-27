@@ -473,14 +473,14 @@ class RecordScreenTest {
         near(77.dp, rule.onNodeWithTag("record meeting").getBoundsInRoot().height)
     }
 
-    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonsHave24DpAtTheSidesBetweenAndAMarginBelow() {
+    @Test @Config(qualifiers = "w412dp-h923dp") fun onAPhoneOf412DpTheButtonsHave24DpAtTheSides12BetweenAndAMarginBelow() {
         show()
         near(364.dp, buttonsWidth())
         val meeting = rule.onNodeWithTag("record meeting").getBoundsInRoot()
         val note = rule.onNodeWithTag("record note").getBoundsInRoot()
         near(24.dp, meeting.left)
         near(24.dp, rule.onRoot().getBoundsInRoot().width - note.right)
-        near(24.dp, note.left - meeting.right)
+        near(12.dp, note.left - meeting.right)
         near(meeting.width, note.width)
         val library = rule.onNodeWithText("Library").getBoundsInRoot()
         assertTrue("there is room between the buttons and the library", library.top - note.bottom >= 16.dp - 1.dp)
@@ -489,7 +489,26 @@ class RecordScreenTest {
     @Test @Config(qualifiers = "w600dp-h900dp") fun onAWideScreenTheButtonsStopAt396() {
         show()
         near(396.dp, buttonsWidth())
-        near(24.dp, rule.onNodeWithTag("record note").getBoundsInRoot().left - rule.onNodeWithTag("record meeting").getBoundsInRoot().right)
+        near(12.dp, rule.onNodeWithTag("record note").getBoundsInRoot().left - rule.onNodeWithTag("record meeting").getBoundsInRoot().right)
+    }
+
+    @Test @Config(qualifiers = "w412dp-h923dp") fun theLiveWordsTheVoiceBarsAndStopShareOneColumn() {
+        show()
+        record()
+        val words = "Remind me to call the plumber about the leak under the sink before the weekend starts"
+        fake.setLive(words)
+        rule.waitForIdle()
+        val text = rule.onNodeWithText(words).getBoundsInRoot()
+        val area = rule.onNodeWithTag("live words").getBoundsInRoot()
+        val wave = rule.onNodeWithTag("waveform").getBoundsInRoot()
+        val stop = rule.onNodeWithTag("record stop").getBoundsInRoot()
+        near(24.dp, stop.left)
+        near(stop.left, wave.left)
+        near(stop.right, wave.right)
+        near(stop.left, area.left)
+        near(stop.right, area.right)
+        near(stop.left, text.left)
+        assertTrue("the words stay inside the column", text.right <= stop.right + 0.6.dp)
     }
 
     @Test fun theWaveformSpansTheButtonsAndTheTimerIsCentredAboveThem() {

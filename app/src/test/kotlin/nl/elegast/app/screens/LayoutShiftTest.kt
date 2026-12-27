@@ -206,7 +206,7 @@ class LayoutShiftTest {
         // The two halves may differ by one pixel when the width is odd.
         assertEquals("both buttons as wide", meeting.right.value - meeting.left.value, note.right.value - note.left.value, 1.1f)
         assertTrue("Note is on the right", note.left.value > meeting.right.value)
-        assertEquals("the gap is the side margin", 24f, note.left.value - meeting.right.value, 0.6f)
+        assertEquals("the gap between the leaves", 12f, note.left.value - meeting.right.value, 0.6f)
         assertEquals("the side margin", 24f, meeting.left.value, 0.6f)
         pauseBetweenTaps()
         rule.onNodeWithTag("record note").performClick()

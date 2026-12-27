@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +90,7 @@ internal fun LiveTranscript(elegast: Elegast, recording: RecordingState, modifie
                 )
             },
     ) {
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = m.d(16)), reverseLayout = true) {
+        LazyColumn(Modifier.fillMaxSize(), reverseLayout = true) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(m.d(12))) {
                     val hint = modelHint(model)
