@@ -67,7 +67,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
-    private val tagStep = TagStep(scope, tagService::tagNote, store = File(context.filesDir, "tag-save-failures"))
+    private val tagStep = TagStep(scope, tagService::tagNote, store = File(context.filesDir, "tag-save-failures"), noteExists = { dao.getNote(it) != null })
     private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
@@ -197,6 +197,8 @@ internal class Engine private constructor(private val context: Context) : Elegas
     override fun delete(ids: List<String>) {
         scope.launch {
             recordLock.holding { activeId -> pipeline.delete(ids, activeId) }
+            // The tags that failed to save for a deleted note can never be saved: the typed words go with the note.
+            tagStep.forgetDeleted(ids)
             // Only tidies the search index: the notes are already gone when it fails.
             withContext(Dispatchers.IO) {
                 try {

@@ -68,6 +68,48 @@ class TagStepTest {
     }
 
     @Test
+    fun deletingANoteDropsItsFailedEntryAndKeepsTheOthers() = runBlocking {
+        val existing = HashSet(listOf("n1", "n2"))
+        val failing = TagStep(engineScope, { _, _, _ -> throw IllegalStateException("full") }, io, noteExists = { it in existing })
+        failing.finish("n1", "work", emptyList()).join()
+        failing.finish("n2", "home", emptyList()).join()
+
+        existing.remove("n1")
+        failing.forgetDeleted(listOf("n1", "n2"))
+
+        assertEquals(listOf("n2"), failing.failures.value.map { it.noteId })
+        assertEquals("n2", failing.failure.value?.noteId)
+    }
+
+    @Test
+    fun aRetryDropsTheEntryOfADeletedNoteInsteadOfFailingForever() = runBlocking {
+        val existing = HashSet(listOf("n1", "n2"))
+        val calls = ArrayList<String>()
+        var full = true
+        val flaky = TagStep(engineScope, { id, _, _ -> synchronized(calls) { calls.add(id) }; if (full) throw IllegalStateException("full") }, io, noteExists = { it in existing })
+        flaky.finish("n1", "work", emptyList()).join()
+        flaky.finish("n2", "home", emptyList()).join()
+        calls.clear()
+
+        existing.remove("n1")
+        full = false
+        flaky.retry().joinAll()
+
+        assertEquals(emptyList<TagSaveFailure>(), flaky.failures.value)
+        assertEquals(listOf("n2"), synchronized(calls) { calls.toList() })
+    }
+
+    @Test
+    fun aSaveForANoteDeletedMeanwhileLeavesNoEntry() = runBlocking {
+        var exists = true
+        val failing = TagStep(engineScope, { _, _, _ -> exists = false; throw IllegalStateException("no such note") }, io, noteExists = { exists })
+
+        failing.finish("n1", "work", emptyList()).join()
+
+        assertEquals(emptyList<TagSaveFailure>(), failing.failures.value)
+    }
+
+    @Test
     fun aRetryThatFailsAgainKeepsTheEntry() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
         val failing = TagStep(scope, { _, _, _ -> throw IllegalStateException("database or disk is full") }, io)

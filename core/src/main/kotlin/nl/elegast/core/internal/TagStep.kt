@@ -24,6 +24,8 @@ internal class TagStep(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** The file that keeps [failures] over a restart, or null to keep them in memory only. */
     private val store: File? = null,
+    /** Whether the note still exists. An entry of a deleted note is dropped, as saving it could never work. */
+    private val noteExists: suspend (noteId: String) -> Boolean = { true },
 ) {
     private val mutablePrompt = MutableStateFlow<String?>(null)
     val prompt: StateFlow<String?> = mutablePrompt
@@ -62,11 +64,20 @@ internal class TagStep(
      */
     fun finish(noteId: String, typed: String, pickedTagIds: List<String>): Job = scope.launch(io) {
         try {
+            if (isGone(noteId)) {
+                dismissFailure(noteId)
+                return@launch
+            }
             tagNote(noteId, Tags.typedWords(typed), pickedTagIds)
             changeFailures { list -> list.filter { it.noteId != noteId } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // A note deleted while the save ran has nothing to keep the entry for.
+            if (isGone(noteId)) {
+                dismissFailure(noteId)
+                return@launch
+            }
             Log.w(LOG_TAG, "The tags of a note could not be saved and wait for a retry", e)
             val entry = TagSaveFailure(noteId, typed, pickedTagIds, Failures.rawOf(e), Failures.reasonOf(e, FailureReason.SAVE_FAILED))
             // A note keeps one entry, the newest; the entries of other notes stay as they are.
@@ -76,7 +87,21 @@ internal class TagStep(
         }
     }
 
-    /** Saves every entry in [failures] again. The jobs of the saves are for the tests. */
+    /** Drops the entries of the notes in [noteIds] that no longer exist, for when notes are deleted. */
+    suspend fun forgetDeleted(noteIds: List<String>) {
+        for (id in noteIds) if (isGone(id)) dismissFailure(id)
+    }
+
+    /** True only when the check says the note is not there: a check that fails keeps the entry. */
+    private suspend fun isGone(noteId: String): Boolean = try {
+        !noteExists(noteId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Saves every entry in [failures] again; an entry of a deleted note is dropped. The jobs of the saves are for the tests. */
     fun retry(): List<Job> = mutableFailures.value.map { entry -> finish(entry.noteId, entry.typed, entry.pickedTagIds) }
 
     /** Gives up on the entry in [failure]. */
