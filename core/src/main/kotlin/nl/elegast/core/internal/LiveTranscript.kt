@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -51,6 +52,11 @@ internal interface SpeechCutter : Closeable {
  * the reading fails, or the reading falls so far behind that [bufferBlocks] blocks wait, the preview stops for this recording
  * and the recording goes on. [read] and [readTail] return null when they cannot read now, for example while no model is
  * there. [liveWords] says whether the re-reading is on; when it is off, the preview reads at pauses only.
+ *
+ * At [stop] the words said last are still open speech: the session reads that tail one last time and shows it, so the
+ * screen ends with the same last words as the note. That read is one piece of at most [LiveTuning.tailMaxMs] plus context,
+ * and the session ends after [finishMs] whatever it is doing, so it never holds up the reading of the note for long.
+ * [onIdle] is called once a stopped session has ended, so the model can be let go.
  */
 internal class LiveTranscript(
     private val scope: CoroutineScope,
@@ -61,6 +67,8 @@ internal class LiveTranscript(
     private val tuning: LiveTuning = LiveTuning.DEFAULT,
     private val liveWords: () -> Boolean = { true },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val finishMs: Long = FINISH_MS,
+    private val onIdle: () -> Unit = {},
 ) {
     private val mutableText = MutableStateFlow("")
 
@@ -75,7 +83,7 @@ internal class LiveTranscript(
     /** Guarded by this. */
     private var current: Session? = null
 
-    /** True between [start] and [stop]. */
+    /** True from [start] until the session ended after [stop], or until [cancel]. */
     val running: Boolean get() = synchronized(this) { current != null }
 
     /** Clears the text and starts the preview of a new recording. The recorder hands its blocks to the session. */
@@ -89,8 +97,20 @@ internal class LiveTranscript(
         }
     }
 
+    /**
+     * The recording stopped and every block of it was offered: the session reads the open speech one last time and then
+     * ends, within [finishMs]. The text stays until the next [start], which also ends a session that is still finishing.
+     */
+    fun stop() {
+        val idle = synchronized(this) {
+            val session = current ?: return
+            session.finish().also { if (it) current = null }
+        }
+        if (idle) onIdle()
+    }
+
     /** Ends the preview at once, also a reading that is still running. The text stays until the next [start]. */
-    fun stop() = synchronized(this) {
+    fun cancel() = synchronized(this) {
         current?.close()
         current = null
     }
@@ -99,13 +119,30 @@ internal class LiveTranscript(
         private val blocks = Channel<FloatArray>(bufferBlocks)
         private var job: Job? = null
 
+        /** Guarded by the [LiveTranscript]: ends a stopped session that is not done in time. */
+        private var deadline: Job? = null
+
         /** Guarded by the [LiveTranscript]: a session that is closed adds nothing, also not a reading that ends late. */
         private var open = true
+
+        /** Set with the [LiveTranscript] locked once the recording stopped: no block comes any more. */
+        @Volatile
+        private var finishing = false
+
+        /** Guarded by the [LiveTranscript]: [run] has ended. */
+        private var done = false
+
+        /** A full buffer ended the preview: its open speech is old and is not read at the stop. */
+        @Volatile
+        private var fellBehind = false
 
         /** Called on the recorder thread with each block once it is in the file. Never waits: a full buffer ends the preview. */
         fun offer(samples: ShortArray, n: Int) {
             val floats = FloatArray(n) { samples[it] / 32768f }
-            if (blocks.trySend(floats).isFailure) blocks.close()
+            if (blocks.trySend(floats).isFailure) {
+                if (!finishing) fellBehind = true
+                blocks.close()
+            }
         }
 
         internal fun launch() {
@@ -129,9 +166,11 @@ internal class LiveTranscript(
                         if (filled < window.size) continue
                         filled = 0
                         detector.accept(window)
-                        reader.afterWindow(detector)
+                        // After the stop the blocks that wait are only cut; the last read below covers their words.
+                        reader.afterWindow(detector, reread = !finishing)
                     }
                 }
+                if (finishing && !fellBehind) reader.finish(detector)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -143,7 +182,41 @@ internal class LiveTranscript(
                 } catch (e: Throwable) {
                     Log.d(LOG_TAG, "The preview is over; a failing close cannot touch the recording or its note.", e)
                 }
+                ended()
             }
+        }
+
+        /** Called with the [LiveTranscript] locked. Gives true when the session has ended already. */
+        internal fun finish(): Boolean {
+            if (finishing) return done
+            finishing = true
+            blocks.close()
+            if (done) return true
+            deadline = scope.launch {
+                delay(finishMs)
+                timeUp()
+            }
+            return false
+        }
+
+        /** The last read did not end in time: the session ends with the words it showed, none of them tentative any more. */
+        private fun timeUp() {
+            synchronized(this@LiveTranscript) {
+                if (current !== this) return
+                close()
+                current = null
+                mutableTentative.value = ""
+            }
+            onIdle()
+        }
+
+        private fun ended() {
+            val idle = synchronized(this@LiveTranscript) {
+                done = true
+                deadline?.cancel()
+                (finishing && current === this).also { if (it) current = null }
+            }
+            if (idle) onIdle()
         }
 
         private fun show(words: String, tentativeWords: String) {
@@ -159,12 +232,19 @@ internal class LiveTranscript(
             open = false
             blocks.cancel()
             job?.cancel()
+            deadline?.cancel()
         }
     }
 
     companion object {
         /** 30 seconds of 50 ms blocks, about 2 MB. */
         const val BUFFER_BLOCKS = 600
+
+        /**
+         * How long a stopped session may take to read its last words. One read of the tail takes up to about 0.6 s on a
+         * Pixel 9a; the rest is room for the blocks that still wait and for the engine to come free.
+         */
+        const val FINISH_MS = 1_500L
 
         /** Adds [words] to [text]: a pause that [Splitting.startsParagraph] accepts starts a new paragraph, as in the saved note. */
         fun join(text: String, previousEndMs: Long, startMs: Long, words: String): String = when {

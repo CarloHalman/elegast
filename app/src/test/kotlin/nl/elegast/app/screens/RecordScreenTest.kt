@@ -250,6 +250,22 @@ class RecordScreenTest {
         rule.onAllNodesWithText("Remind me to call").assertCountEquals(0)
     }
 
+    @Test fun theLastWordsThatArriveAfterTheStopOfAQuickNoteAreShown() {
+        defaultAction(NoteMode.QUICK)
+        show()
+        record()
+        fake.setLive("Remind me to call", tentative = "to call")
+        rule.waitForIdle()
+        pauseBetweenTaps()
+        record()
+        rule.waitForIdle()
+        assertEquals(RecordingState.Idle, fake.recordingState.value)
+        // The last read of the preview comes in a moment after the stop.
+        fake.setLive("Remind me to call the plumber.")
+        rule.settle()
+        rule.onNodeWithText("Remind me to call the plumber.").assertIsDisplayed()
+    }
+
     @Test fun wordsThatMayStillChangeShowAtTheEndOfTheText() {
         show()
         record()

@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -32,6 +34,10 @@ class LiveTranscriptTest {
 
     /** 50 ms of sound, the block the recorder hands over. */
     private val block = ShortArray(800) { (it % 50).toShort() }
+
+    private companion object {
+        val COUNT = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    }
 
     /** Closes a piece of speech after the window with that number: the start is in seconds. */
     private class FakeCutter(private val plan: Map<Int, Pair<Int, Int>>) : SpeechCutter {
@@ -202,6 +208,185 @@ class LiveTranscriptTest {
         assertEquals("done", f.status("n1"))
         assertEquals("Buy milk today", f.dao.getSegments("n1").single().text)
         assertEquals("", live.text.value)
+    }
+
+    /** Has one piece open from sample 0 to the newest window, as long as the speaker talks; [flush] closes it. */
+    private class TalkingCutter : SpeechCutter {
+        @Volatile
+        var windows = 0
+        private var done: Speech? = null
+        private var openPiece = false
+
+        override fun accept(window: FloatArray) {
+            windows++
+            openPiece = true
+        }
+
+        override fun next(): Speech? = done.also { done = null }
+
+        override fun flush() {
+            if (openPiece) done = Speech(0, FloatArray(windows * SpeechCutter.WINDOW))
+            openPiece = false
+        }
+
+        override val openStartSample: Long? get() = if (openPiece) 0L else null
+
+        override val openEndSample: Long? get() = if (openPiece) windows.toLong() * SpeechCutter.WINDOW else null
+
+        override fun peekOpen(fromSample: Long): Speech? = if (openPiece) Speech(fromSample, FloatArray((openEndSample!! - fromSample).toInt())) else null
+
+        override fun close() = Unit
+    }
+
+    /** What the model hears in [speech]: one word every 400 ms of 300 ms each, as far as the audio goes. */
+    private fun counted(speech: Speech): List<Word> = COUNT.mapIndexedNotNull { i, text ->
+        Word(text, i * 400L, i * 400L + 300).takeIf { it.startMs >= speech.startMs && it.endMs <= speech.endMs }
+    }
+
+    /**
+     * A recording whose speaker talks until the stop: one re-read early on shows the first words, and the clock then stands
+     * still, as on a phone where the stop comes before the next re-read.
+     */
+    private fun talkUntilTheStop(live: LiveTranscript): LiveTranscript.Session {
+        val session = live.start()
+        // 1.5 s: enough for one re-read.
+        feed(session, 30)
+        assertEquals("one two three", awaitText(live) { it.isNotEmpty() })
+        // Then 1.5 s more that no re-read sees before the stop.
+        feed(session, 30)
+        return session
+    }
+
+    @Test
+    fun theWordsSaidRightBeforeTheStopAreShownAfterIt() {
+        var idle = 0
+        val live = LiveTranscript(scope, { TalkingCutter() }, { counted(it) }, clock = { 10_000L }, onIdle = { idle++ })
+        talkUntilTheStop(live)
+
+        live.stop()
+
+        assertEquals("one two three four five six seven", awaitText(live) { it.endsWith("seven") })
+        assertEquals("", live.tentative.value)
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals(1, idle)
+    }
+
+    @Test
+    fun theModelIsKeptUntilTheLastWordsAreRead() {
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        var idle = 0
+        val live = LiveTranscript(scope, { TalkingCutter() }, {
+            if (++reads == 2) gate.await()
+            counted(it)
+        }, clock = { 10_000L }, finishMs = 60_000, onIdle = { idle++ })
+        talkUntilTheStop(live)
+
+        live.stop()
+        assertTrue("the queue must not let go of the model while the last read waits for it", live.running)
+        assertEquals(0, idle)
+
+        gate.complete(Unit)
+        awaitText(live) { it.endsWith("seven") }
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals(1, idle)
+    }
+
+    @Test
+    fun aLastReadThatTakesTooLongEndsWithTheWordsShownSoFar() {
+        var reads = 0
+        var idle = 0
+        val live = LiveTranscript(scope, { TalkingCutter() }, {
+            if (++reads == 2) awaitCancellation()
+            counted(it)
+        }, clock = { 10_000L }, finishMs = 200, onIdle = { idle++ })
+        talkUntilTheStop(live)
+
+        live.stop()
+
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals("one two three", live.text.value)
+        assertEquals("", live.tentative.value)
+        assertEquals(1, idle)
+    }
+
+    @Test
+    fun aNewRecordingRightAfterTheStopDropsTheLastRead() {
+        val gate = CompletableDeferred<Unit>()
+        val lastRead = CompletableDeferred<Unit>()
+        var reads = 0
+        var idle = 0
+        val live = LiveTranscript(scope, { TalkingCutter() }, {
+            if (++reads == 2) {
+                lastRead.complete(Unit)
+                // Like the native reading, it cannot be stopped half way.
+                withContext(NonCancellable) { gate.await() }
+            }
+            counted(it)
+        }, clock = { 10_000L }, onIdle = { idle++ })
+        talkUntilTheStop(live)
+        live.stop()
+        runBlocking { withTimeout(5_000) { lastRead.await() } }
+
+        // Stop, start, stop and start again while the first stop still reads.
+        val short = live.start()
+        live.stop()
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals("the short recording ended by itself", 1, idle)
+        val again = live.start()
+        gate.complete(Unit)
+        feed(again, 30)
+
+        assertEquals("one two three", awaitText(live) { it.isNotEmpty() })
+        // The late read of the first recording never shows, nor ends the new one or lets go of its model.
+        runBlocking { delay(300) }
+        assertEquals("one two three", live.text.value)
+        assertTrue(live.running)
+        feed(short, 5)
+        assertEquals(1, idle)
+    }
+
+    @Test
+    fun theAppStoppingWhileTheLastWordsAreReadLeavesNothingRunning() {
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val reading = CompletableDeferred<Unit>()
+        var reads = 0
+        val live = LiveTranscript(appScope, { TalkingCutter() }, {
+            if (++reads == 2) {
+                reading.complete(Unit)
+                awaitCancellation()
+            }
+            counted(it)
+        }, clock = { 10_000L }, finishMs = 60_000)
+        talkUntilTheStop(live)
+        live.stop()
+        runBlocking { withTimeout(5_000) { reading.await() } }
+
+        appScope.cancel()
+
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals("one two three", live.text.value)
+    }
+
+    @Test
+    fun aPreviewThatFellBehindReadsNothingMoreAtTheStop() {
+        val gate = CompletableDeferred<Unit>()
+        var lastReads = 0
+        val live = LiveTranscript(scope, { TalkingCutter() }, {
+            lastReads++
+            counted(it)
+        }, readTail = {
+            gate.await()
+            counted(it)
+        }, clock = { 10_000L }, bufferBlocks = 4)
+        val session = live.start()
+        // The re-read is held up and the buffer overflows: the preview ends for this recording.
+        feed(session, 2_000)
+        gate.complete(Unit)
+        live.stop()
+
+        runBlocking { withTimeout(5_000) { while (live.running) delay(10) } }
+        assertEquals("its open speech is old, so the stop reads nothing", 0, lastReads)
     }
 
     @Test

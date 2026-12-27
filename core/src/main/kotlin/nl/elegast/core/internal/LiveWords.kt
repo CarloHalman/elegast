@@ -146,15 +146,33 @@ internal class LiveReader(
     var rereading = true
         private set
 
-    /** Call after each window went to [detector]: handles the pieces it closed, or else re-reads the open piece when it is time. */
-    suspend fun afterWindow(detector: SpeechCutter) {
+    /**
+     * Call after each window went to [detector]: handles the pieces it closed, or else re-reads the open piece when it is
+     * time and [reread] allows it.
+     */
+    suspend fun afterWindow(detector: SpeechCutter, reread: Boolean = true) {
         var closed = false
         while (true) {
             val speech = detector.next() ?: break
             close(speech)
             closed = true
         }
-        if (!closed) reread(detector)
+        if (!closed && reread) reread(detector)
+    }
+
+    /**
+     * The recording stopped: the piece still open is closed and read one last time, so its newest words are shown too.
+     * That read covers what a re-read would, at most [LiveTuning.tailMaxMs] of unlocked audio with its context: older
+     * tentative words are locked as they are.
+     */
+    suspend fun finish(detector: SpeechCutter) {
+        detector.flush()
+        var speech = detector.next()
+        while (speech != null) {
+            val following = detector.next()
+            close(speech, last = following == null)
+            speech = following
+        }
     }
 
     private suspend fun reread(detector: SpeechCutter) {
@@ -180,13 +198,14 @@ internal class LiveReader(
         publish()
     }
 
-    /** The piece is closed: its last read locks the words that are left. */
-    private suspend fun close(speech: Speech) {
+    /** The piece is closed: its last read locks the words that are left. The [last] piece of a recording reads only its tail. */
+    private suspend fun close(speech: Speech, last: Boolean = false) {
         if (locker.pieceStartMs != speech.startMs) locker.begin(speech.startMs)
+        val from = if (last) locker.prepare(speech.endMs) else maxOf(locker.pieceStartMs, locker.boundaryMs - tuning.contextMs)
         val rest = if (speech.endMs - locker.boundaryMs < MIN_LAST_READ_MS) {
             null
         } else {
-            val skip = (samplesAt(maxOf(locker.pieceStartMs, locker.boundaryMs - tuning.contextMs)) - speech.startSample).toInt().coerceIn(0, speech.samples.size)
+            val skip = (samplesAt(from) - speech.startSample).toInt().coerceIn(0, speech.samples.size)
             read(if (skip == 0) speech else Speech(speech.startSample + skip, speech.samples.copyOfRange(skip, speech.samples.size)))
         }
         locker.finish(rest)

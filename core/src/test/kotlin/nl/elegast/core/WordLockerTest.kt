@@ -144,7 +144,10 @@ class WordLockerTest {
 
         override fun next(): Speech? = done.also { done = null }
 
-        override fun flush() = Unit
+        override fun flush() {
+            if (openPiece) done = Speech(0, FloatArray(windows * SpeechCutter.WINDOW))
+            openPiece = false
+        }
 
         override val openStartSample: Long? get() = if (openPiece) 0L else null
 
@@ -304,6 +307,37 @@ class WordLockerTest {
         }
         assertEquals(0, texts)
         assertTrue(reader.rereading)
+    }
+
+    @Test
+    fun theLastReadAtTheStopShowsTheNewestWordsAndCoversOnlyTheTail() = runBlocking {
+        val cutter = OpenCutter()
+        val reads = ArrayList<Speech>()
+        var shown = "" to ""
+        val reader = LiveReader(
+            tuning = tuning,
+            read = { s -> reads += s; said(s) },
+            readTail = { s -> said(s) },
+            // Live words off: nothing of this 10 second piece has been read before the stop.
+            enabled = { false },
+            clock = { 1_000_000 },
+            onText = { text, tentative -> shown = text to tentative },
+        )
+        repeat(313) {
+            cutter.accept(FloatArray(SpeechCutter.WINDOW))
+            reader.afterWindow(cutter)
+        }
+        assertEquals("", shown.first)
+
+        reader.finish(cutter)
+
+        // One read of the last 4 seconds and 1 second of context before them, never the whole piece.
+        val last = reads.single()
+        val endMs = 313L * SpeechCutter.WINDOW * 1000 / 16_000
+        assertTrue("the read starts at ${last.startMs}", last.startMs >= endMs - 5_000 - 32)
+        assertEquals(endMs, last.endMs)
+        assertTrue("the newest word is shown: ${shown.first}", shown.first.endsWith("w${(endMs - 300) / 400}"))
+        assertEquals("", shown.second)
     }
 
     /** What a model hears in [s]: one word every 400 ms, named by its place in the recording, so every read agrees with the others. */

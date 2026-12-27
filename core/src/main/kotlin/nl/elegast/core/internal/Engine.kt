@@ -69,11 +69,16 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val shareExporter = ShareExporter(context)
     private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
     private val tagStep = TagStep(scope, tagService::tagNote, store = File(context.filesDir, "tag-save-failures"), noteExists = { dao.getNote(it) != null })
-    private val live = LiveTranscript(scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords })
+    // The model stays loaded while a stopped preview reads its last words; once it is done and no recording is starting,
+    // it is let go like after a queue run.
+    private val live: LiveTranscript = LiveTranscript(
+        scope, { newSpeechCutter(context) }, ::readLive, ::readLiveTail, liveWords = { store.value.liveWords },
+        onIdle = { if (recorder.state.value == RecordingState.Idle) queue.releaseWhenIdle() },
+    )
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
-    private val queue = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels), pickModel = { models.activatePresent() })
-    private val recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
+    private val queue: QueueRunner = QueueRunner(context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels), pickModel = { models.activatePresent() })
+    private val recorder: Recorder = Recorder(context, recordLock, scope, pipeline, speech, live, tagStep, queue)
 
     /** For the bench build, which measures the reading on the phone. */
     internal val benchSpeech: SpeechEngine get() = speech

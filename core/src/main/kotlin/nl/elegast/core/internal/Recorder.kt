@@ -166,7 +166,7 @@ internal class Recorder(
                 try {
                     newRecorder.start()
                 } catch (e: Throwable) {
-                    live.stop()
+                    live.cancel()
                     pcm.delete()
                     // Idle first: a failing database write must not leave the screen saying it is starting.
                     mutableState.value = RecordingState.Idle
@@ -214,6 +214,7 @@ internal class Recorder(
                 // The row stays in the recording state with its file, and the next queue run puts it back.
                 saved = false
             } finally {
+                // Every block is in the preview now: it reads the words said last and then ends by itself.
                 live.stop()
                 mutableLevel.value = 0f
                 mutableState.value = RecordingState.Idle

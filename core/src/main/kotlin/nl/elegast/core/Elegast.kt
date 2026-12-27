@@ -16,7 +16,10 @@ interface Elegast {
     /** The id of a just stopped note that waits for its tag step, or null. See [stop] and [finishTagging]. */
     val tagPrompt: StateFlow<String?>
 
-    /** The words heard so far in the running recording. Empty when nothing is shown. */
+    /**
+     * The words heard so far in the running recording. Empty when nothing is shown. The words said last arrive a moment
+     * after the stop, when the preview has read them, and stay until the next recording starts.
+     */
     val liveTranscript: StateFlow<String>
 
     /**
