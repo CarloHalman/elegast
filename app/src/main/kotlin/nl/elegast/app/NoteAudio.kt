@@ -370,13 +370,14 @@ internal class NoteAudioPlayer(
 
 /**
  * Keeps one player for [track] while the calling screen shows, so it plays on when its bar scrolls out of a list. It
- * pauses when the app goes to the background and is released when the screen goes away or the files change.
+ * pauses when the app goes to the background and is released when the screen goes away or the files change. The place
+ * is kept for the note [noteKey]: a part that arrives changes the track, not the place.
  */
 @Composable
-internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
+internal fun rememberNoteAudioPlayer(noteKey: String, track: List<AudioSlot>): NoteAudioPlayer {
     val context = LocalContext.current
     // The place in the audio outlives the screen turning, so a rotation goes on where it was.
-    var savedAt by rememberSaveable(track) { mutableIntStateOf(0) }
+    var savedAt by rememberSaveable(noteKey) { mutableIntStateOf(0) }
     val player = remember(track) { NoteAudioPlayer(track, context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager, savedAt) }
     LaunchedEffect(player, player.positionMs) { if (player.ready) savedAt = player.positionMs }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -407,7 +408,7 @@ internal fun rememberNoteAudioPlayer(track: List<AudioSlot>): NoteAudioPlayer {
 /** A play and pause button, the place in the audio and the time, one fixed height whatever the state. */
 @Composable
 fun NoteAudioBar(path: String, modifier: Modifier = Modifier) {
-    NoteAudioBar(rememberNoteAudioPlayer(listOf(AudioSlot(path, 0))), modifier)
+    NoteAudioBar(rememberNoteAudioPlayer(path, listOf(AudioSlot(path, 0))), modifier)
 }
 
 /** The bar of a [player] that the screen keeps, see [rememberNoteAudioPlayer]. */

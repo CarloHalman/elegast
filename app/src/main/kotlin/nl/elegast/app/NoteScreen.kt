@@ -150,7 +150,7 @@ fun NoteScreen(elegast: Elegast, id: String, onBack: () -> Unit, onExport: (List
     // The player lives as long as the screen, so it plays on while its bar is scrolled away.
     val audioPaths = current?.audioPaths.orEmpty()
     val audioComing = summary != null && audioPaths.isEmpty() && !summary.audioRemoved && summary.status in WAITING
-    val player = if (audioPaths.isNotEmpty() || audioComing) rememberNoteAudioPlayer(current?.audioTrack.orEmpty()) else null
+    val player = if (audioPaths.isNotEmpty() || audioComing) rememberNoteAudioPlayer(id, current?.audioTrack.orEmpty()) else null
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         TopBar(summary?.title?.ifEmpty { null } ?: stringResource(R.string.note_title), if (editing) ({ cancelEdit() }) else onBack) {
