@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -36,6 +37,10 @@ import nl.elegast.app.ExportScreen
 import kotlinx.coroutines.CompletableDeferred
 import nl.elegast.app.AudioTime
 import nl.elegast.app.LibraryScreen
+import nl.elegast.app.ModelAddScreen
+import nl.elegast.app.ModelScreen
+import nl.elegast.core.ModelInfo
+import nl.elegast.core.ModelState
 import nl.elegast.app.RecordScreen
 import nl.elegast.core.NoteMode
 import nl.elegast.app.ui.ElegastChip
@@ -214,5 +219,65 @@ class LayoutShiftTest {
         rule.waitForIdle()
         val long = rule.onNodeWithText(text).getBoundsInRoot()
         assertTrue("a long time is not clipped to 112 dp: ${long.right.value - long.left.value}", long.right.value - long.left.value > 104f)
+    }
+
+    private val mb = 1024L * 1024
+
+    private fun model(id: String, name: String, state: ModelState, active: Boolean = false) =
+        ModelInfo(id, name, listOf("en", "nl"), 466 * mb, state, active, "About $name.", "https://example.org/$id.tar.bz2")
+
+    @Test fun aModelCardKeepsItsSizeInEveryState() {
+        fake.setModels(model("a", "Alpha", ModelState.Ready(640 * mb), active = true), model("b", "Beta", ModelState.Ready(300 * mb)))
+        rule.setScreen { ModelScreen(fake, {}) }
+        rule.waitForIdle()
+        val card = rule.onNodeWithTag("model card b").getBoundsInRoot()
+        val getAnother = rule.onNodeWithText("Get another model").getBoundsInRoot()
+        val states = listOf(
+            model("b", "Beta", ModelState.Downloading(1 * mb, 466 * mb)),
+            model("b", "Beta", ModelState.Downloading(123 * mb, 466 * mb)),
+            model("b", "Beta", ModelState.Unpacking(5 * mb, 10 * mb)),
+            model("b", "Beta", ModelState.Failed("no network")),
+            model("b", "Beta", ModelState.Ready(300 * mb), active = true),
+        )
+        states.forEach { state ->
+            fake.setModels(model("a", "Alpha", ModelState.Ready(640 * mb), active = state.active.not()), state)
+            rule.waitForIdle()
+            assertSameBounds("card of ${state.state}", card, rule.onNodeWithTag("model card b").getBoundsInRoot())
+            assertSameBounds("get another button after ${state.state}", getAnother, rule.onNodeWithText("Get another model").getBoundsInRoot())
+        }
+    }
+
+    @Test fun theGetAnotherButtonStaysWhenTheHintsComeAndGo() {
+        rule.setScreen { ModelScreen(fake, {}) }
+        rule.waitForIdle()
+        val button = rule.onNodeWithText("Get another model").getBoundsInRoot()
+        fake.setModels(model("a", "Alpha", ModelState.Ready(640 * mb), active = true), model("b", "Beta", ModelState.Ready(300 * mb)))
+        rule.waitForIdle()
+        rule.onNodeWithText("Models use 940 MB of this phone").assertExists()
+        assertSameBounds("button", button, rule.onNodeWithText("Get another model").getBoundsInRoot())
+    }
+
+    @Test fun theTrailingControlOfACardHasOneSlotInEveryState() {
+        fake.setModels(model("a", "Alpha", ModelState.Missing, active = true))
+        rule.setScreen { ModelScreen(fake, {}) }
+        rule.waitForIdle()
+        val get = rule.onNodeWithContentDescription("Get").getBoundsInRoot()
+        fake.setModels(model("a", "Alpha", ModelState.Downloading(1 * mb, 466 * mb), active = true))
+        rule.waitForIdle()
+        assertSameBounds("cancel", get, rule.onNodeWithContentDescription("Cancel").getBoundsInRoot())
+        fake.setModels(model("a", "Alpha", ModelState.Failed("x"), active = true))
+        rule.waitForIdle()
+        assertSameBounds("try again", get, rule.onNodeWithContentDescription("Try again").getBoundsInRoot())
+    }
+
+    @Test fun aFinishedModelStaysOnTheAddPageSoTheLinkSectionStays() {
+        fake.setModels(model("b", "Beta", ModelState.Downloading(400 * mb, 466 * mb), active = true))
+        rule.setScreen { ModelAddScreen(fake) {} }
+        rule.waitForIdle()
+        val own = rule.onNodeWithText("YOUR OWN LINK OR FILE").getBoundsInRoot()
+        fake.setModels(model("b", "Beta", ModelState.Ready(466 * mb), active = true))
+        rule.waitForIdle()
+        rule.onNodeWithText("Beta").assertExists()
+        assertSameBounds("link section", own, rule.onNodeWithText("YOUR OWN LINK OR FILE").getBoundsInRoot())
     }
 }

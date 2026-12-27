@@ -156,7 +156,8 @@ fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> Strin
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (on) Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(14.dp))
+                    // The slot of the check is always there, so picking an option does not move its label.
+                    Icon(Icons.Check, null, tint = p.accentText, modifier = Modifier.size(14.dp).alpha(if (on) 1f else 0f))
                     Text(label(option), color = if (on) p.text else p.muted, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }

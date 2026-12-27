@@ -38,6 +38,7 @@ import java.time.ZoneId
 import nl.elegast.app.ui.Divider
 import nl.elegast.app.ui.ElegastButton
 import nl.elegast.app.ui.ElegastChip
+import nl.elegast.app.ui.ellipsis
 import nl.elegast.app.ui.Icons
 import nl.elegast.app.ui.LocalMetrics
 import nl.elegast.app.ui.LocalPalette
@@ -317,7 +318,7 @@ private fun ChipRow(label: String, emptyText: String?, chips: @Composable () -> 
 }
 
 @Composable
-private fun DateBox(date: LocalDate?, onClick: () -> Unit, modifier: Modifier) {
+internal fun DateBox(date: LocalDate?, onClick: () -> Unit, modifier: Modifier) {
     val p = LocalPalette.current
     val m = LocalMetrics.current
     Row(
@@ -325,11 +326,11 @@ private fun DateBox(date: LocalDate?, onClick: () -> Unit, modifier: Modifier) {
             .clip(m.partShape)
             .border(BorderStroke(1.5.dp, p.border), m.partShape)
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.export_pick_dates), onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Calendar, null, tint = p.muted, modifier = Modifier.size(18.dp))
-        Text(filterDate(LocalContext.current, date), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(filterDate(LocalContext.current, date), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = ellipsis)
     }
 }
