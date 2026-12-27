@@ -260,6 +260,42 @@ class AppendNoteTest {
     }
 
     @Test
+    fun aDeleteStoppedAfterTheFilesLeavesNoPartThatAlwaysFails() = runBlocking {
+        doneNote("First thought")
+        recordPart("p1")
+        f.pipeline.encodeAll()
+        recordPart("p2")
+        readPart("p2")
+        // The process was killed after the delete removed the files, before the rows went.
+        f.recordings.listFiles()!!.forEach { it.delete() }
+        val restarted = f.restartWith(f.dao.copy())
+
+        restarted.pipeline.recover(activeId = null)
+
+        assertNull(restarted.dao.notes["p1"])
+        assertNull(restarted.pipeline.nextPending())
+        // The note keeps its words, and the part that is done stays as part of it.
+        assertEquals(listOf("First thought", "Buy milk today"), restarted.dao.getSegments("n1").map { it.text })
+        assertEquals("n1", restarted.dao.note("p2").appendTo)
+    }
+
+    @Test
+    fun aPartWithAudioWhoseNoteRowIsGoneBecomesANoteOfItsOwnAtTheStart() = runBlocking {
+        doneNote("First thought")
+        recordPart("p1")
+        readPart("p1")
+        // The note row and its files went, such as in an older build, while the part stayed.
+        f.dao.deleteNotes(listOf("n1"))
+        f.recordings.listFiles()!!.filter { it.name.startsWith("n1.") }.forEach { it.delete() }
+        val restarted = f.restartWith(f.dao.copy())
+
+        restarted.pipeline.recover(activeId = null)
+
+        assertNull(restarted.dao.note("p1").appendTo)
+        assertTrue(File(restarted.dao.note("p1").audioPath!!).isFile)
+    }
+
+    @Test
     fun aPartBeingRecordedWhenItsNoteIsDeletedBecomesANoteOfItsOwn() = runBlocking {
         doneNote("First thought")
         val pcm = f.pipeline.startNote("p1", PipelineFixture.NOW, 0, NoteMode.QUICK, appendTo = "n1")

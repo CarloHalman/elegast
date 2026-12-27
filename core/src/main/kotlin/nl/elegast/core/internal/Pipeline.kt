@@ -145,6 +145,33 @@ internal class NotePipeline(
         }
         putBack(activeId, earlierProcess = true)
         recoverFiles(activeId)
+        dropEmptyParts(activeId)
+    }
+
+    /**
+     * Tidies the added parts an interrupted delete or a lost recording left: a part without any audio holds nothing and
+     * could never be read, so its row goes, unless it is done and its note is still there (its words are in the note and
+     * its length places the parts after it). Such a row would otherwise show a Retry that always fails. A part whose note
+     * row is gone but that still has audio becomes a note of its own, so nothing is lost.
+     */
+    private suspend fun dropEmptyParts(activeId: String?) {
+        val notes = dao.getAllNotes()
+        val ids = notes.map { it.id }.toSet()
+        val empty = ArrayList<String>()
+        for (part in notes) {
+            val owner = part.appendTo ?: continue
+            if (part.id == activeId) continue
+            val hasAudio = withContext(Dispatchers.IO) {
+                (part.pcmPath?.let(::File) ?: pcmFile(part.id)).length() > 0 || part.audioPath?.let { File(it).isFile } == true || keptAudio(part.id) != null
+            }
+            when {
+                !hasAudio && (owner !in ids || part.status != NoteStatus.DONE.id) -> empty += part.id
+                owner !in ids -> dao.setAppendTo(part.id, null)
+            }
+        }
+        if (empty.isEmpty()) return
+        dao.deleteNotes(empty)
+        withContext(Dispatchers.IO) { deleteRecordingFiles(empty) }
     }
 
     /**
