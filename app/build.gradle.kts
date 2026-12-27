@@ -37,6 +37,10 @@ android {
     androidResources {
         localeFilters += listOf("en", "nl", "es")
     }
+    // The name sound rules of commons-codec, which commons-compress brings along. Nothing in the app encodes names.
+    packaging {
+        resources.excludes += "org/apache/commons/codec/language/**"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
