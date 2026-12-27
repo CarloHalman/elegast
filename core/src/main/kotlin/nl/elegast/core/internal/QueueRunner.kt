@@ -5,11 +5,15 @@ import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import nl.elegast.core.ModelState
 import nl.elegast.core.NoteMode
 
@@ -103,19 +107,19 @@ internal class QueueRunner(
                         // note failed. So the queue pauses as when the service is refused the foreground.
                         if (!RecordingService.ensureRunning(context)) pause()
                     }
-                    // A note stopped while another one is read is encoded before it is read too.
+                    // The next note is read while the waiting audio is encoded, a note stopped meanwhile included, so its text
+                    // does not wait for the encoding. Its raw recording goes only once both are saved (dropRawRecording).
                     while (true) {
-                        pipeline.encodeAll()
-                        if (!speech.ready() || paused.value) break
-                        val note = pipeline.nextPending() ?: break
-                        val meeting = note.mode == NoteMode.MEETING.id
-                        // A meeting waits for the speaker models, and the next kick reads it once they are there or failed.
-                        if (meeting && speakerModels.state.value is ModelState.Missing) speakerModels.download()
-                        if (meeting && speakerModels.busy) break
-                        val speakers = if (meeting) speakersOf(diarizer) else null
-                        pipeline.transcribe(note, settings.value.keepNoAudio, speakers) { pcm ->
-                            speech.transcribe(pcm) { if (paused.value) throw TranscriptionStopped("Android paused the background work") }
+                        val more = coroutineScope {
+                            val encoding = async { pipeline.encodeAll() }
+                            try {
+                                readNext()
+                            } finally {
+                                // A reading that stops lets the encoding finish, so no audio file is left half way.
+                                withContext(NonCancellable) { encoding.join() }
+                            }
                         }
+                        if (!more) break
                     }
                 } finally {
                     // A running live transcript keeps the model; the queue run after the recording stops releases it.
@@ -131,6 +135,21 @@ internal class QueueRunner(
             stuckRows = true
             Log.w(TAG, "The queue stopped and runs again at the next kick", e)
         }
+    }
+
+    /** Reads the next waiting note, or gives false when there is none to read now. Runs with the queue lock held. */
+    private suspend fun readNext(): Boolean {
+        if (!speech.ready() || paused.value) return false
+        val note = pipeline.nextPending() ?: return false
+        val meeting = note.mode == NoteMode.MEETING.id
+        // A meeting waits for the speaker models, and the next kick reads it once they are there or failed.
+        if (meeting && speakerModels.state.value is ModelState.Missing) speakerModels.download()
+        if (meeting && speakerModels.busy) return false
+        val speakers = if (meeting) speakersOf(diarizer) else null
+        pipeline.transcribe(note, settings.value.keepNoAudio, speakers) { pcm ->
+            speech.transcribe(pcm) { if (paused.value) throw TranscriptionStopped("Android paused the background work") }
+        }
+        return true
     }
 
     /** Lets go of the model once nothing reads with it, such as after a spoken tag. */

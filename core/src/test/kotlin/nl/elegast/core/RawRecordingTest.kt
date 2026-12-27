@@ -1,6 +1,9 @@
 package nl.elegast.core
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import nl.elegast.core.internal.SegmentEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +31,31 @@ class RawRecordingTest {
         assertEquals(null, note.pcmPath)
         assertTrue(f.file("n1.ogg").isFile)
         assertEquals(f.file("n1.ogg").path, note.audioPath)
+    }
+
+    @Test
+    fun aNoteReadWhileItsAudioIsEncodedLosesItsRawRecordingOnlyOnceBothAreSaved() = runBlocking {
+        // The queue reads a note and encodes the waiting audio at the same time.
+        val pcm = f.pcm("n1")
+        f.row("n1", NoteStatus.PENDING, pcm = pcm)
+        val textMayCome = CompletableDeferred<Unit>()
+        val reading = launch {
+            f.pipeline.transcribe(f.dao.note("n1"), keepNoAudio = false) {
+                textMayCome.await()
+                PipelineFixture.SPEECH
+            }
+        }
+        yield()
+
+        f.pipeline.encodeAll()
+        assertTrue("the text is not saved yet", pcm.isFile)
+        assertEquals(f.file("n1.ogg").path, f.dao.note("n1").audioPath)
+
+        textMayCome.complete(Unit)
+        reading.join()
+        assertFalse(pcm.exists())
+        assertEquals(null, f.dao.note("n1").pcmPath)
+        assertEquals("done", f.status("n1"))
     }
 
     @Test
