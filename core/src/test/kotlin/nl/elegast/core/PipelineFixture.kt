@@ -50,7 +50,8 @@ internal class PipelineFixture(
 
     /** The free space the pipeline sees. */
     var free = Long.MAX_VALUE
-    val pipeline = NotePipeline(dao, recordings, cache, codec, { now }, { ZoneId.of("UTC") }, { free })
+    val database = File(root, "elegast.db")
+    val pipeline = NotePipeline(dao, recordings, cache, codec, { now }, { ZoneId.of("UTC") }, { free }, database)
 
     /** The same files with the database as it was at [dao]: what a new process finds after the old one was killed. */
     fun restartWith(dao: FakeNoteDao) = PipelineFixture(dao, root, codec)

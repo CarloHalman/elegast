@@ -110,6 +110,7 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
     val notesDirty = noteSize == LimitInput.Invalid || noteAge == LimitInput.Invalid || newNoteBytes != settings.maxNoteBytes || newNoteMonths != settings.maxNoteAgeMonths
     val dirty = audioDirty || notesDirty
     val audioStricter = audioDirty && AudioLimits.isStricter(settings.maxAudioBytes, newBytes, settings.maxAudioAgeMonths, newMonths)
+    val audioAgeStricter = audioDirty && AudioLimits.isStricter(null, null, settings.maxAudioAgeMonths, newMonths)
     val notesStricter = notesDirty && AudioLimits.isStricter(settings.maxNoteBytes, newNoteBytes, settings.maxNoteAgeMonths, newNoteMonths)
     val bytesOver = if (audioDirty) AudioLimits.overLimit(audioInUse, newBytes) else null
     // How many notes the typed limits would delete now, for the line above Save. Null while they are counted.
@@ -239,7 +240,11 @@ fun AudioStorageScreen(elegast: Elegast, onBack: () -> Unit) {
         }
         ConfirmDialog(
             title = stringResource(R.string.audio_limits_title),
-            text = listOfNotNull(notesText, if (audioStricter) stringResource(R.string.audio_limits_text) else null).joinToString("\n\n"),
+            text = listOfNotNull(
+                notesText,
+                if (audioStricter) stringResource(R.string.audio_limits_text) else null,
+                if (audioAgeStricter) stringResource(R.string.audio_limits_copies_text) else null,
+            ).joinToString("\n\n"),
             confirm = stringResource(R.string.audio_limits_confirm),
             onConfirm = {
                 confirmLimits = false

@@ -281,6 +281,7 @@
     <string name="audio_stop_confirm">Eliminar audio</string>
     <string name="audio_limits_title">¿Usar estos límites?</string>
     <string name="audio_limits_text">El audio que supera los nuevos límites se elimina ahora, empezando por el más antiguo. Las transcripciones y el texto nunca se eliminan. No se puede deshacer.</string>
+    <string name="audio_limits_copies_text">Las copias de una base de datos dañada más antiguas que el nuevo plazo también se eliminan ahora.</string>
     <string name="audio_limits_confirm">Guardar y eliminar</string>
     <string name="savebar_revert">Revertir</string>
     <string name="savebar_save">Guardar</string>

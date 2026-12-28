@@ -42,6 +42,8 @@ import nl.elegast.core.StartResult
 /** The tag of every log line of the core. Log lines carry errors only, never note text. */
 internal const val LOG_TAG = "Elegast"
 
+private const val DB_NAME = "elegast.db"
+
 /**
  * The front of the core: it wires the parts together and hands each call to the part that owns it.
  * Lock order: the recording lock in [Recorder], the queue lock in [QueueRunner], then the model lock in the
@@ -51,7 +53,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     // A failure in background work, such as a full storage, is logged and never stops the app: the app must still open
     // to record, export or delete notes. The queue tries again later.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(LOG_TAG, "Background work failed", e) })
-    private val db = Room.databaseBuilder(context, ElegastDb::class.java, "elegast.db")
+    private val db = Room.databaseBuilder(context, ElegastDb::class.java, DB_NAME)
         // A damaged file is moved aside, never deleted: the default of Android would take all text and edits with it.
         .openHelperFactory(SetAsideOpenHelperFactory)
         .addCallback(ElegastDb.WriteSettings)
@@ -62,7 +64,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val models = ModelManager(context, scope, store.value.activeModelId, onActivated = store::setActiveModel)
     private val speech: SpeechEngine = SherpaEngine(context, models, createSpeechProbe(context), language = { store.value.speechLanguage })
     private val shareExporter = ShareExporter(context)
-    private val pipeline = NotePipeline(dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec)
+    private val pipeline = NotePipeline(
+        dao, File(context.filesDir, "recordings").also { it.mkdirs() }, context.cacheDir, SystemAudioCodec,
+        database = context.getDatabasePath(DB_NAME),
+    )
     // The model stays loaded while a stopped preview reads its last words; once it is done and no recording is starting,
     // it is let go like after a queue run.
     private val live: LiveTranscript = LiveTranscript(

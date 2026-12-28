@@ -275,6 +275,7 @@
     <string name="audio_stop_confirm">Delete audio</string>
     <string name="audio_limits_title">Use these limits?</string>
     <string name="audio_limits_text">Audio over the new limits is deleted now, oldest first. Transcripts and text are never deleted. This cannot be undone.</string>
+    <string name="audio_limits_copies_text">Copies of a damaged database older than the new time limit are also deleted now.</string>
     <string name="audio_limits_confirm">Save and delete</string>
     <string name="savebar_revert">Revert</string>
     <string name="savebar_save">Save</string>

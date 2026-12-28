@@ -10,6 +10,7 @@ import java.io.File
  * What happens to a database file that SQLite finds damaged. The default of Android deletes it, and with it every
  * text and edit. Here the file is moved aside under a new name and a new empty database is made in its place, so
  * the damaged one can still be read out later. The audio files stay, and the recovery at start makes notes of them.
+ * A copy set aside goes once it is older than the age limit of the audio, see [NotePipeline.cleanupAudio].
  */
 internal object CorruptDatabase {
     private const val MARK = ".corrupt-"
@@ -28,10 +29,21 @@ internal object CorruptDatabase {
                 file.delete()
             }
         }
-        val folder = File(path).parentFile ?: return
+        val sets = setsAside(path)
+        sets.keys.sortedDescending().drop(KEPT).forEach { stamp -> sets.getValue(stamp).forEach { it.delete() } }
+    }
+
+    /** Deletes the sets of the database at [path] that were moved aside before [cutoff]. */
+    fun deleteSetAsideBefore(path: String, cutoff: Long) {
+        setsAside(path).filterKeys { it < cutoff }.values.flatten().forEach { it.delete() }
+    }
+
+    /** The files moved aside from the database at [path], by the time in their names. */
+    private fun setsAside(path: String): Map<Long, List<File>> {
+        val folder = File(path).parentFile ?: return emptyMap()
         val prefix = File(path).name + MARK
-        val sets = folder.listFiles().orEmpty().filter { it.name.startsWith(prefix) }.groupBy { it.name.removePrefix(prefix).substringBefore('-') }
-        sets.keys.sortedByDescending { it.toLongOrNull() ?: 0L }.drop(KEPT).forEach { stamp -> sets.getValue(stamp).forEach { it.delete() } }
+        return folder.listFiles().orEmpty().filter { it.name.startsWith(prefix) }
+            .groupBy { it.name.removePrefix(prefix).substringBefore('-').toLongOrNull() ?: 0L }
     }
 }
 

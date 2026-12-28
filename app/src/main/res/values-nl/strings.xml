@@ -275,6 +275,7 @@
     <string name="audio_stop_confirm">Audio verwijderen</string>
     <string name="audio_limits_title">Deze limieten gebruiken?</string>
     <string name="audio_limits_text">Audio boven de nieuwe limieten wordt nu verwijderd, de oudste eerst. Transcripten en tekst worden nooit verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="audio_limits_copies_text">Kopieën van een beschadigde database die ouder zijn dan de nieuwe termijn worden nu ook verwijderd.</string>
     <string name="audio_limits_confirm">Opslaan en verwijderen</string>
     <string name="savebar_revert">Terugzetten</string>
     <string name="savebar_save">Opslaan</string>

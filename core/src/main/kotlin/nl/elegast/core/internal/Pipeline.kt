@@ -62,6 +62,7 @@ internal class NotePipeline(
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val freeBytes: () -> Long = { cacheDir.usableSpace },
+    private val database: File? = null,
 ) {
     private val cacheCleared = AtomicBoolean(false)
 
@@ -529,8 +530,15 @@ internal class NotePipeline(
      *
      * A note and the recordings added to it count as one: their files are summed and go together, so a note never keeps
      * only some of its audio. They wait as long as one of them waits for its text.
+     *
+     * The copies of a damaged [database] that were set aside go by the age limit too, also when no audio is kept or
+     * none is left, as they hold the text of notes deleted since. Without an age limit they stay.
      */
     suspend fun cleanupAudio(maxBytes: Long?, maxAgeMonths: Int?, keepNoAudio: Boolean) {
+        if (maxAgeMonths != null && database != null) {
+            val cutoff = Retention.cutoff(now(), maxAgeMonths, zone())
+            withContext(Dispatchers.IO) { CorruptDatabase.deleteSetAsideBefore(database.path, cutoff) }
+        }
         if (maxBytes == null && maxAgeMonths == null && !keepNoAudio) return
         val finished = NoteStatus.DONE.id
         val kept = dao.keptAudio()

@@ -1,16 +1,59 @@
 package nl.elegast.core
 
+import java.io.File
 import kotlinx.coroutines.runBlocking
+import nl.elegast.core.internal.CorruptDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Audio retention and keep no audio delete only audio, and only of notes whose text is saved. */
+/** Audio retention and keep no audio delete only audio, and only of notes whose text is saved. Damaged database copies go by the age limit. */
 class AudioRetentionTest {
     @get:Rule
     internal val f = PipelineFixture()
+
+    /** A damaged database set aside [daysAgo] days ago, with a side file. Gives its main file. */
+    private fun damagedCopy(daysAgo: Long): File {
+        val stamp = PipelineFixture.NOW - daysAgo * PipelineFixture.DAY
+        f.database.writeText("notes of $daysAgo days ago")
+        File(f.database.path + "-wal").writeText("wal")
+        CorruptDatabase.setAside(f.database.path, stamp)
+        return File(f.root, "elegast.db.corrupt-$stamp")
+    }
+
+    @Test
+    fun aDamagedCopyGoesByTheAgeLimitAlsoWithNoAudioLeft() = runBlocking {
+        val old = damagedCopy(daysAgo = 200)
+        val fresh = damagedCopy(daysAgo = 10)
+
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = false)
+
+        assertFalse(old.exists())
+        assertFalse(File(old.path + "-wal").exists())
+        assertTrue(fresh.isFile)
+        assertTrue(File(fresh.path + "-wal").isFile)
+    }
+
+    @Test
+    fun aDamagedCopyGoesByTheAgeLimitAlsoWhenNoAudioIsKept() = runBlocking {
+        val old = damagedCopy(daysAgo = 200)
+
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = true)
+
+        assertFalse(old.exists())
+    }
+
+    @Test
+    fun aDamagedCopyStaysWithoutAnAgeLimit() = runBlocking {
+        val old = damagedCopy(daysAgo = 4000)
+
+        f.pipeline.cleanupAudio(0, null, keepNoAudio = false)
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+
+        assertTrue(old.isFile)
+    }
 
     @Test
     fun keepNoAudioWaitsUntilTheTranscriptIsSaved() = runBlocking {
