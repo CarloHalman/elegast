@@ -74,7 +74,7 @@ class ModelUnpackTest {
     @Test
     fun progressCountsTheArchiveAlsoWhileSkippingFilesItDoesNotKeep() {
         // A large file the model does not use comes first, as the full size weights do in a Whisper archive.
-        val unused = ByteArray(1 shl 20).also { java.util.Random(7).nextBytes(it) }
+        val unused = ByteArray(1 shl 19).also { java.util.Random(7).nextBytes(it) }
         val bytes = archive(mapOf("parakeet/encoder.fp32.onnx" to unused) + model)
         val staging = File(tmp.root, "staging").apply { mkdirs() }
         val beforeFirstFile = ArrayList<Long>()
