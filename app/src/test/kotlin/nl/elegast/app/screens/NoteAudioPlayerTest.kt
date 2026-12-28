@@ -104,6 +104,7 @@ class NoteAudioPlayerTest {
     @Test fun aPlayTapWhileTheFocusIsRefusedDoesNotPlay() {
         val p = focused()
         p.toggle()
+        assertTrue(p.playing)
         // Another app took the focus for good, then a call holds it: asking is refused.
         p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
         focus.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
@@ -116,6 +117,7 @@ class NoteAudioPlayerTest {
     @Test fun aCallThenTheBackgroundDoesNotStartTheAudioWhenTheCallEnds() {
         val p = focused()
         p.toggle()
+        assertTrue(p.playing)
         p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         assertFalse(p.playing)
 
@@ -130,6 +132,7 @@ class NoteAudioPlayerTest {
         p.setForeground(false)
         // Even a mark to go on set while out of view, such as by a play that was already queued, is not followed.
         p.toggle()
+        assertTrue(p.playing)
         p.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         assertFalse(p.playing)
 
