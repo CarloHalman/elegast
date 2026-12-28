@@ -6,12 +6,14 @@ import java.time.ZoneId
 
 /**
  * One kept audio file. Only a deletable file may be removed: a note still waiting for transcription needs its audio.
- * An [edited] note was rewritten by hand and its audio is the way to check the text, so the age and size limits leave it.
+ * [createdAtMillis] is the moment its age counts from: its recording, or the end of its newest reading when that is
+ * later. An [edited] note was rewritten by hand and its audio is the way to check the text, so the age and size limits leave it.
  */
 internal data class AudioFile(val id: String, val createdAtMillis: Long, val sizeBytes: Long, val deletable: Boolean, val edited: Boolean = false)
 
 /**
- * One note of its own for the note limits, with its added parts counted in. Only a deletable note may be removed, see
+ * One note of its own for the note limits, with its added parts counted in. [createdAtMillis] is the moment its age
+ * counts from, as for [AudioFile]. Only a deletable note may be removed, see
  * [NotePipeline.notesOverLimits].
  */
 internal data class StoredNote(val id: String, val createdAtMillis: Long, val sizeBytes: Long, val deletable: Boolean)

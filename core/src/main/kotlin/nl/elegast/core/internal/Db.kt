@@ -49,6 +49,8 @@ internal data class NoteEntity(
      * table takes the text with it through its foreign key. Notes are few, so a scan is cheap.
      */
     @ColumnInfo(name = "append_to", defaultValue = "NULL") val appendTo: String? = null,
+    /** When the newest reading of the note ended, or 0 when it was never read. Database version 9. */
+    @ColumnInfo(name = "read_at", defaultValue = "0") val readAt: Long = 0,
 )
 
 @Entity(
@@ -72,7 +74,8 @@ internal data class SegmentEntity(
 /**
  * A kept audio file, whether its note has text and whether it was rewritten by hand, for the audio limits. Listed in
  * recording order. An added part ([NoteEntity.appendTo]) counts as its [owner] note: the time, text and hand edit are
- * the owner's, and the status is the owner's once the part itself is done.
+ * the owner's, and the status is the owner's once the part itself is done. [readAt] is the later reading end of the
+ * row and its owner.
  */
 internal data class KeptAudio(
     val id: String,
@@ -81,6 +84,7 @@ internal data class KeptAudio(
     val status: String,
     @ColumnInfo(name = "has_text") val hasText: Boolean,
     @ColumnInfo(name = "text_edited") val textEdited: Boolean,
+    @ColumnInfo(name = "read_at") val readAt: Long = 0,
     val owner: String = id,
 )
 
@@ -94,6 +98,8 @@ internal data class StoredNoteRow(
     val status: String,
     /** When the newest recording of the note or of a part added to it ended. */
     @ColumnInfo(name = "last_end") val lastEnd: Long,
+    /** When the newest reading of the note or of a part added to it ended, or 0 when none was read. */
+    @ColumnInfo(name = "last_read") val lastRead: Long,
     /** Added parts that are not done: being recorded, waiting, being read or failed. */
     @ColumnInfo(name = "open_parts") val openParts: Int,
     /** The note row and the rows of its parts. */
@@ -111,6 +117,7 @@ internal data class SegmentFts(val text: String)
 internal const val STORED_NOTES =
     "SELECT n.id AS id, n.created_at AS created_at, n.status AS status, " +
         "MAX(n.created_at + n.duration_ms, COALESCE((SELECT MAX(p.created_at + p.duration_ms) FROM notes p WHERE p.append_to = n.id), 0)) AS last_end, " +
+        "MAX(n.read_at, COALESCE((SELECT MAX(p.read_at) FROM notes p WHERE p.append_to = n.id), 0)) AS last_read, " +
         "(SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id AND p.status != 'done') AS open_parts, " +
         "1 + (SELECT COUNT(*) FROM notes p WHERE p.append_to = n.id) AS row_count, " +
         "LENGTH(CAST(n.title AS BLOB)) + COALESCE((SELECT SUM(LENGTH(CAST(s.text AS BLOB)) + COALESCE(LENGTH(CAST(s.speaker AS BLOB)), 0)) FROM segments s WHERE s.note_id = n.id), 0) AS text_bytes, " +
@@ -213,6 +220,7 @@ internal interface NoteDao {
         "SELECT n.id AS id, COALESCE(o.id, n.id) AS owner, COALESCE(o.created_at, n.created_at) AS created_at, n.audio_path AS audio_path, " +
             "CASE WHEN n.status = 'done' THEN COALESCE(o.status, n.status) ELSE n.status END AS status, " +
             "COALESCE(o.text_edited, n.text_edited) AS text_edited, " +
+            "MAX(n.read_at, COALESCE(o.read_at, 0)) AS read_at, " +
             "EXISTS (SELECT 1 FROM segments WHERE segments.note_id = COALESCE(o.id, n.id) AND segments.text <> '') AS has_text " +
             "FROM notes n LEFT JOIN notes o ON o.id = n.append_to WHERE n.audio_path IS NOT NULL ORDER BY n.rowid",
     )
@@ -237,12 +245,12 @@ internal interface NoteDao {
     suspend fun clearPcmPath(id: String)
 
     /** Zero when the note is gone. */
-    @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL, attempts = 0 WHERE id = :id")
-    suspend fun markDone(id: String, language: String?, title: String): Int
+    @Query("UPDATE notes SET language = :language, title = :title, status = 'done', error = NULL, attempts = 0, read_at = :readAt WHERE id = :id")
+    suspend fun markDone(id: String, language: String?, title: String, readAt: Long): Int
 
     /** Keeps the text a hand edit left: only the state changes. Zero when the note is gone. */
-    @Query("UPDATE notes SET status = 'done', error = NULL, attempts = 0 WHERE id = :id")
-    suspend fun markDoneKeepingText(id: String): Int
+    @Query("UPDATE notes SET status = 'done', error = NULL, attempts = 0, read_at = :readAt WHERE id = :id")
+    suspend fun markDoneKeepingText(id: String, readAt: Long): Int
 
     @Query("UPDATE segments SET text = :text WHERE note_id = :noteId AND idx = :idx")
     suspend fun setSegmentText(noteId: String, idx: Int, text: String): Int
@@ -302,14 +310,14 @@ internal interface NoteDao {
      * nothing changed, when the part itself is gone, or when its note is not done: then the part goes back to wait.
      */
     @Transaction
-    suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>): Boolean {
+    suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>, readAt: Long): Boolean {
         val part = getNote(partId) ?: return false
         val parent = part.appendTo?.let { getNote(it) }
         if (parent == null) {
             setAppendTo(partId, null)
-            return saveTranscript(partId, language, noteTitle(segments.map { it.text }), segments.map { it.copy(noteId = partId) })
+            return saveTranscript(partId, language, noteTitle(segments.map { it.text }), segments.map { it.copy(noteId = partId) }, readAt)
         }
-        if (parent.status != NoteStatus.DONE.id || markDone(partId, null, "") == 0) return false
+        if (parent.status != NoteStatus.DONE.id || markDone(partId, null, "", readAt) == 0) return false
         val earlier = getSegments(parent.id)
         val parts = getParts(parent.id)
         val first = partFirstIndex(earlier.map { it.index }, parts.indexOfFirst { it.id == partId } + 1, segments.size)
@@ -330,10 +338,10 @@ internal interface NoteDao {
      * the two never mix: either the delete comes later and removes the text, or the note is gone and no text is saved.
      */
     @Transaction
-    suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
+    suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>, readAt: Long): Boolean {
         // A hand edit wins: the new reading leaves the text, the title and the language as the user has them.
-        if (getNote(id)?.textEdited == true) return markDoneKeepingText(id) > 0
-        if (markDone(id, language, title) == 0) return false
+        if (getNote(id)?.textEdited == true) return markDoneKeepingText(id, readAt) > 0
+        if (markDone(id, language, title, readAt) == 0) return false
         deleteSegments(id)
         insertSegments(segments)
         return true
@@ -394,7 +402,7 @@ internal class DropTags : AutoMigrationSpec {
     entities = [
         NoteEntity::class, SegmentEntity::class, SegmentFts::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = DropTagLinks::class),
@@ -403,6 +411,7 @@ internal class DropTags : AutoMigrationSpec {
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7, spec = DropTags::class),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 internal abstract class ElegastDb : RoomDatabase() {

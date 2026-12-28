@@ -33,6 +33,19 @@ class NoteLimitsTest {
         f.dao.notes[id] = row.copy(appendTo = owner, durationMs = durationMs)
     }
 
+    /** A note that failed to read, recorded [daysAgo] days ago, with its raw recording kept. */
+    private fun failed(id: String, daysAgo: Long) {
+        f.row(id, NoteStatus.FAILED, pcm = f.pcm(id), createdAt = now - daysAgo * day)
+    }
+
+    /** Retries note [id] and reads it, as Retry does, then lets the minute after the reading pass. */
+    private fun retryAndRead(id: String) = runBlocking {
+        assertTrue(f.pipeline.retry(id))
+        f.pipeline.transcribe(f.dao.note(id), keepNoAudio = false) { PipelineFixture.SPEECH }
+        assertEquals("done", f.status(id))
+        f.now += 2 * 60_000
+    }
+
     private fun ids(): Set<String> = f.dao.notes.keys
 
     private fun size(id: String): Long = runBlocking { NoteSize.of(f.dao.storedNotes().single { it.id == id }) }
@@ -143,6 +156,56 @@ class NoteLimitsTest {
 
         assertEquals(listOf("old", "minute"), cleanup(0, null))
         assertEquals(setOf("fresh", "added", "pa"), ids())
+    }
+
+    @Test
+    fun aNoteReadAfterARetryIsNotDeletedByTheAgeLimit() {
+        failed("old", 400)
+        done("new", 10)
+        assertEquals(emptyList<String>(), runBlocking { f.pipeline.notesOverLimits(null, 6) })
+
+        retryAndRead("old")
+
+        // Its age counts from the end of its reading, not from its recording.
+        assertEquals(emptyList<String>(), cleanup(null, 6))
+        assertEquals(setOf("old", "new"), ids())
+    }
+
+    @Test
+    fun aNoteReadAfterARetryCountsAsTheNewestForTheSizeLimit() {
+        failed("old", 400)
+        done("a", 30)
+        done("b", 10)
+        retryAndRead("old")
+        val total = listOf("old", "a", "b").sumOf { size(it) }
+
+        // One byte over what all take: the oldest note goes, not the one just read.
+        assertEquals(listOf("a"), cleanup(total - 1, null))
+        assertEquals(setOf("old", "b"), ids())
+    }
+
+    @Test
+    fun aNoteWhosePartIsReadAfterARetryIsNotDeletedByTheAgeLimit() {
+        done("owner", 400)
+        f.row("p", NoteStatus.FAILED, pcm = f.pcm("p"), createdAt = now - 400 * day).also { f.dao.notes["p"] = it.copy(appendTo = "owner") }
+        done("new", 10)
+
+        retryAndRead("p")
+
+        assertEquals(emptyList<String>(), cleanup(null, 6))
+        assertEquals(setOf("owner", "p", "new"), ids())
+    }
+
+    @Test
+    fun aReadingWithTheClockSetAheadDoesNotMakeOtherNotesOld() {
+        failed("c", 300)
+        done("a", 40)
+        done("b", 5)
+        // The clock jumps two years ahead while c is read. Age still counts up to the newest recording, b.
+        f.now = now + 730 * day
+        retryAndRead("c")
+
+        assertEquals(listOf("a"), cleanup(null, 1))
     }
 
     @Test

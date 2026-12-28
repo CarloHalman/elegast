@@ -105,7 +105,7 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun keptAudio(): List<KeptAudio> = notes.values.filter { it.audioPath != null }.map { n ->
         val o = n.appendTo?.let { notes[it] } ?: n
         val status = if (n.status == "done") o.status else n.status
-        KeptAudio(n.id, o.createdAt, n.audioPath!!, status, segments.any { it.noteId == o.id && it.text.isNotEmpty() }, o.textEdited, o.id)
+        KeptAudio(n.id, o.createdAt, n.audioPath!!, status, segments.any { it.noteId == o.id && it.text.isNotEmpty() }, o.textEdited, maxOf(n.readAt, o.readAt), o.id)
     }
 
     /** In recording order, as the rows were inserted, with the same sums as the SQL. */
@@ -117,6 +117,7 @@ internal class FakeNoteDao : NoteDao {
             createdAt = n.createdAt,
             status = n.status,
             lastEnd = (parts + n).maxOf { it.createdAt + it.durationMs },
+            lastRead = (parts + n).maxOf { it.readAt },
             openParts = parts.count { it.status != "done" },
             rowCount = 1 + parts.size,
             textBytes = n.title.toByteArray().size + paragraphs.sumOf { it.text.toByteArray().size + (it.speaker?.toByteArray()?.size ?: 0) }.toLong(),
@@ -145,11 +146,11 @@ internal class FakeNoteDao : NoteDao {
     }
 
     /** Like the Room transaction: nothing of it stays when a step fails. */
-    override suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>): Boolean {
+    override suspend fun appendTranscript(partId: String, language: String?, segments: List<SegmentEntity>, readAt: Long): Boolean {
         val notesBefore = LinkedHashMap(notes)
         val segmentsBefore = ArrayList(this.segments)
         try {
-            return super.appendTranscript(partId, language, segments)
+            return super.appendTranscript(partId, language, segments, readAt)
         } catch (e: Throwable) {
             notes.clear()
             notes.putAll(notesBefore)
@@ -171,11 +172,11 @@ internal class FakeNoteDao : NoteDao {
         update(id) { it.copy(pcmPath = null) }
     }
 
-    override suspend fun markDone(id: String, language: String?, title: String): Int =
-        update(id) { it.copy(language = language, title = title, status = "done", error = null, attempts = 0) }
+    override suspend fun markDone(id: String, language: String?, title: String, readAt: Long): Int =
+        update(id) { it.copy(language = language, title = title, status = "done", error = null, attempts = 0, readAt = readAt) }
 
-    override suspend fun markDoneKeepingText(id: String): Int =
-        update(id) { it.copy(status = "done", error = null, attempts = 0) }
+    override suspend fun markDoneKeepingText(id: String, readAt: Long): Int =
+        update(id) { it.copy(status = "done", error = null, attempts = 0, readAt = readAt) }
 
     /** When set, writing the text of a paragraph fails with it, as a full storage does. */
     var failTextWrites: Throwable? = null
@@ -227,11 +228,11 @@ internal class FakeNoteDao : NoteDao {
     }
 
     /** Like the Room transaction: nothing of it stays when a step fails. */
-    override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>): Boolean {
+    override suspend fun saveTranscript(id: String, language: String?, title: String, segments: List<SegmentEntity>, readAt: Long): Boolean {
         val notesBefore = LinkedHashMap(notes)
         val segmentsBefore = ArrayList(this.segments)
         try {
-            return super.saveTranscript(id, language, title, segments)
+            return super.saveTranscript(id, language, title, segments, readAt)
         } catch (e: Throwable) {
             notes.clear()
             notes.putAll(notesBefore)

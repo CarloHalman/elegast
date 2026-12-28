@@ -55,6 +55,27 @@ class AudioRetentionTest {
     }
 
     @Test
+    fun theLimitsKeepTheAudioOfANoteReadAfterARetry() = runBlocking {
+        val day = PipelineFixture.DAY
+        val opus = f.opus("old")
+        f.row("old", NoteStatus.FAILED, pcm = f.pcm("old"), audio = opus, createdAt = PipelineFixture.NOW - 400 * day)
+        f.row("new", NoteStatus.DONE, audio = f.opus("new"), createdAt = PipelineFixture.NOW - 10 * day)
+        f.addText("new")
+
+        assertTrue(f.pipeline.retry("old"))
+        f.pipeline.transcribe(f.dao.note("old"), keepNoAudio = false) { PipelineFixture.SPEECH }
+        f.now += 2 * 60_000
+        f.pipeline.cleanupAudio(null, 6, keepNoAudio = false)
+
+        // Its age counts from the end of its reading, so its audio stays as that of a new note does.
+        assertTrue(opus.isFile)
+
+        // Keep no audio still removes it at once.
+        f.pipeline.cleanupAudio(null, null, keepNoAudio = true)
+        assertFalse(opus.exists())
+    }
+
+    @Test
     fun theLimitsKeepTheAudioOfANoteEditedByHand() = runBlocking {
         val old = PipelineFixture.NOW - 400 * PipelineFixture.DAY
         val edited = f.opus("edited")

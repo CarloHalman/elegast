@@ -44,7 +44,7 @@ class DeleteNoteTest {
         assertEquals(emptySet<String>(), f.dao.notes.keys)
         assertTrue(f.dao.segments.isEmpty())
         assertEquals(emptyList<String>(), f.recordings.list()!!.toList())
-        assertFalse(f.dao.saveTranscript("n1", "en", "Buy milk", emptyList()))
+        assertFalse(f.dao.saveTranscript("n1", "en", "Buy milk", emptyList(), PipelineFixture.NOW))
     }
 
     @Test

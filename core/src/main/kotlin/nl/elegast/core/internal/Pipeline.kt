@@ -431,8 +431,8 @@ internal class NotePipeline(
             val language = result.language ?: LanguageCheck.detect(paragraphs.joinToString(" ") { it.text })
             if (note.appendTo != null) {
                 // A part whose note is not done (any more) goes back to wait for it, with its raw recording kept.
-                if (dao.appendTranscript(note.id, language, segments)) dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty()) else dao.requeue(note.id)
-            } else if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments)) {
+                if (dao.appendTranscript(note.id, language, segments, now())) dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty()) else dao.requeue(note.id)
+            } else if (dao.saveTranscript(note.id, language, titleFrom(paragraphs), segments, now())) {
                 if (labelled.problem != null && segments.isNotEmpty()) dao.setStatus(note.id, NoteStatus.DONE.id, labelled.problem)
                 dropRawRecording(note.id, keepNoAudio && segments.isNotEmpty())
             }
@@ -520,9 +520,12 @@ internal class NotePipeline(
      * A note rewritten by hand keeps its audio under the age and size limits, as the audio is how its text is checked;
      * only [keepNoAudio] removes it.
      *
+     * Age counts from the recording, or from the end of the newest reading when that is later, so a note read after a
+     * retry keeps its audio as long as a new one.
+     *
      * The age holds up when the clock was set wrong. In recording order a note is never older than one recorded before
-     * it, so a clock set back while it was recorded does not make it old. Age counts up to the newest note at most, so a
-     * clock set ahead does not make fresh audio old.
+     * it, so a clock set back while it was recorded does not make it old. Age counts up to the newest recording at most,
+     * so a clock set ahead does not make fresh audio old.
      *
      * A note and the recordings added to it count as one: their files are summed and go together, so a note never keeps
      * only some of its audio. They wait as long as one of them waits for its text.
@@ -539,7 +542,7 @@ internal class NotePipeline(
                 val first = rows.first()
                 newest = maxOf(newest, first.createdAt)
                 val deletable = rows.all { it.status == finished && it.hasText }
-                AudioFile(owner, newest, rows.sumOf { File(it.audioPath).length() }, deletable, rows.any { it.textEdited })
+                AudioFile(owner, maxOf(newest, rows.maxOf { it.readAt }), rows.sumOf { File(it.audioPath).length() }, deletable, rows.any { it.textEdited })
             }
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(now(), newest), it, zone()) }
@@ -560,12 +563,15 @@ internal class NotePipeline(
      * while all notes take more than [maxBytes] (see [NoteSize]). A null limit means no limit.
      *
      * Deleting a note destroys words, so only a note that is plainly finished may go: it is done, every part added to it
-     * is done, it is not in [keep] (the note being recorded), and its newest recording ended at
+     * is done, it is not in [keep] (the note being recorded), and its newest recording or reading ended at
      * least [FRESH_MS] ago. A note that is recorded, waits, is read or failed is never chosen. Its size still counts, so a
      * size limit takes older notes in its place.
      *
+     * Age counts from the recording, or from the end of the newest reading when that is later. A note that waited or
+     * failed and is read at last counts as new, so the limits do not delete it the moment its reading ends.
+     *
      * The age holds up when the clock was set wrong, as for the audio limits: in recording order a note is never older
-     * than one recorded before it, and age counts up to the newest note at most.
+     * than one recorded before it, and age counts up to the newest recording at most.
      */
     suspend fun notesOverLimits(maxBytes: Long?, maxAgeMonths: Int?, keep: Set<String> = emptySet()): List<String> {
         if (maxBytes == null && maxAgeMonths == null) return emptyList()
@@ -575,8 +581,9 @@ internal class NotePipeline(
         var newest = Long.MIN_VALUE
         val notes = rows.map { row ->
             newest = maxOf(newest, row.createdAt)
-            val finished = row.status == NoteStatus.DONE.id && row.openParts == 0 && row.id !in keep && row.lastEnd <= time - FRESH_MS
-            StoredNote(row.id, newest, NoteSize.of(row), finished)
+            val lastActive = maxOf(row.lastEnd, row.lastRead)
+            val finished = row.status == NoteStatus.DONE.id && row.openParts == 0 && row.id !in keep && lastActive <= time - FRESH_MS
+            StoredNote(row.id, maxOf(newest, row.lastRead), NoteSize.of(row), finished)
         }
         val cutoff = maxAgeMonths?.let { Retention.cutoff(minOf(time, newest), it, zone()) }
         return Retention.selectNotes(notes, maxBytes, cutoff)

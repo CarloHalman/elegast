@@ -366,7 +366,10 @@ class AppendNoteTest {
         doneNote("Old thought")
         f.dao.notes["n1"] = f.dao.note("n1").copy(createdAt = PipelineFixture.NOW - 400 * PipelineFixture.DAY)
         recordPart("p1")
+        // The part was read long ago: age counts from the end of the newest reading.
+        f.now = PipelineFixture.NOW - 400 * PipelineFixture.DAY
         readPart("p1")
+        f.now = PipelineFixture.NOW
         // Age counts up to the newest note.
         f.row("fresh", NoteStatus.DONE, audio = f.opus("fresh"), createdAt = PipelineFixture.NOW)
         f.addText("fresh")
@@ -384,7 +387,10 @@ class AppendNoteTest {
         doneNote("Old thought")
         f.dao.notes["n1"] = f.dao.note("n1").copy(createdAt = PipelineFixture.NOW - 400 * PipelineFixture.DAY)
         recordPart("p1")
+        // The part was read long ago: age counts from the end of the newest reading.
+        f.now = PipelineFixture.NOW - 400 * PipelineFixture.DAY
         readPart("p1")
+        f.now = PipelineFixture.NOW
         f.row("old", NoteStatus.DONE, audio = f.opus("old"), createdAt = PipelineFixture.NOW - 300 * PipelineFixture.DAY)
         f.addText("old")
         f.row("fresh", NoteStatus.DONE, audio = f.opus("fresh"), createdAt = PipelineFixture.NOW)

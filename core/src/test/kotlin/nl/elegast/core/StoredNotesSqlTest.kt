@@ -13,7 +13,7 @@ class StoredNotesSqlTest {
     private val db: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
 
     init {
-        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/7.json").readText()
+        val schema = File("schemas/nl.elegast.core.internal.ElegastDb/9.json").readText()
         val pattern = Regex("\"tableName\":\\s*\"([^\"]+)\"|\"createSql\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"|\"(CREATE TRIGGER [^\"]*)\"")
         var table = ""
         for (match in pattern.findAll(schema)) {
@@ -31,9 +31,9 @@ class StoredNotesSqlTest {
 
     private fun exec(sql: String) = db.createStatement().use { it.execute(sql) }
 
-    private fun note(id: String, createdAt: Long, durationMs: Long, status: String = "done", title: String = "", appendTo: String? = null) {
+    private fun note(id: String, createdAt: Long, durationMs: Long, status: String = "done", title: String = "", appendTo: String? = null, readAt: Long = 0) {
         db.prepareStatement(
-            "INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status, append_to) VALUES (?, ?, 0, ?, 'note', ?, ?, ?)",
+            "INSERT INTO notes (id, created_at, utc_offset_seconds, duration_ms, mode, title, status, append_to, read_at) VALUES (?, ?, 0, ?, 'note', ?, ?, ?, ?)",
         ).use {
             it.setString(1, id)
             it.setLong(2, createdAt)
@@ -41,6 +41,7 @@ class StoredNotesSqlTest {
             it.setString(4, title)
             it.setString(5, status)
             it.setString(6, appendTo)
+            it.setLong(7, readAt)
             it.executeUpdate()
         }
     }
@@ -60,7 +61,7 @@ class StoredNotesSqlTest {
             val out = ArrayList<List<Any>>()
             while (rs.next()) {
                 out += listOf(
-                    rs.getString("id"), rs.getLong("created_at"), rs.getString("status"), rs.getLong("last_end"), rs.getInt("open_parts"),
+                    rs.getString("id"), rs.getLong("created_at"), rs.getString("status"), rs.getLong("last_end"), rs.getLong("last_read"), rs.getInt("open_parts"),
                     rs.getInt("row_count"), rs.getLong("text_bytes"), rs.getInt("paragraphs"),
                 )
             }
@@ -71,18 +72,18 @@ class StoredNotesSqlTest {
     @Test
     fun eachNoteOfItsOwnComesInRecordingOrderWithItsPartsAndSizes() {
         // Recorded later but with an earlier clock: recording order is the order of the rows.
-        note("b", createdAt = 5_000, durationMs = 1_000, title = "café")
+        note("b", createdAt = 5_000, durationMs = 1_000, title = "café", readAt = 20_000)
         paragraph("b", 0, "café", speaker = "Speaker 1")
         paragraph("b", 1, "ok")
         note("a", createdAt = 1_000, durationMs = 500, status = "pending")
-        note("p1", createdAt = 9_000, durationMs = 2_000, appendTo = "b")
+        note("p1", createdAt = 9_000, durationMs = 2_000, appendTo = "b", readAt = 30_000)
         note("p2", createdAt = 7_000, durationMs = 500, status = "failed", appendTo = "b")
 
         assertEquals(
             listOf(
-                // title 5 + "café" 5 + "Speaker 1" 9 + "ok" 2 bytes; the newest part ended at 11 000.
-                listOf("b", 5_000L, "done", 11_000L, 1, 3, 21L, 2),
-                listOf("a", 1_000L, "pending", 1_500L, 0, 1, 0L, 0),
+                // title 5 + "café" 5 + "Speaker 1" 9 + "ok" 2 bytes; the newest part ended at 11 000 and was read at 30 000.
+                listOf("b", 5_000L, "done", 11_000L, 30_000L, 1, 3, 21L, 2),
+                listOf("a", 1_000L, "pending", 1_500L, 0L, 0, 1, 0L, 0),
             ),
             rows(),
         )
