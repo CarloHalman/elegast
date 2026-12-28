@@ -10,7 +10,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.app.ui.ThemeMode
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,21 +43,18 @@ class LaunchBackgroundTest {
     @Test fun aDarkAppOnALightPhoneLaunchesDark() {
         val (background, nightMode) = launch(ThemeMode.DARK)
         assertEquals(0xFF12151A.toInt(), background)
-        assumeTrue(Build.VERSION.SDK_INT >= 31)
         assertEquals(UiModeManager.MODE_NIGHT_YES, nightMode)
     }
 
     @Test @Config(qualifiers = "+night") fun aLightAppOnADarkPhoneLaunchesLight() {
         val (background, nightMode) = launch(ThemeMode.LIGHT)
         assertEquals(0xFFFFFFFF.toInt(), background)
-        assumeTrue(Build.VERSION.SDK_INT >= 31)
         assertEquals(UiModeManager.MODE_NIGHT_NO, nightMode)
     }
 
     @Test @Config(qualifiers = "+night") fun theSystemThemeFollowsThePhone() {
         val (background, nightMode) = launch(ThemeMode.SYSTEM)
         assertEquals(0xFF12151A.toInt(), background)
-        assumeTrue(Build.VERSION.SDK_INT >= 31)
         assertEquals(UiModeManager.MODE_NIGHT_AUTO, nightMode)
     }
 }
