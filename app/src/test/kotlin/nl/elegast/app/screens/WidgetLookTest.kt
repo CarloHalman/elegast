@@ -71,7 +71,7 @@ class WidgetLookTest {
             for (width in listOf(176, 150, 110)) {
                 for ((name, state) in listOf("idle" to RecordingState.Idle, "recording" to running)) {
                     val bitmap = widget(context, state, width)
-                    assertTrue("$theme $name at $width dp is drawn", bitmap.width > 0 && bitmap.height > 0)
+                    assertTrue("$theme $name at $width dp is drawn", bitmap.hasPaint())
                     save("widget-$theme-$name-$width", bitmap)
                 }
             }
@@ -147,6 +147,8 @@ class WidgetLookTest {
         assertEquals(16 * density, view.width - box.right.toFloat(), 1f)
         assertEquals(0, (chevron.layoutParams as FrameLayout.LayoutParams).bottomMargin)
     }
+
+    private fun Bitmap.hasPaint() = (0 until width).any { x -> (0 until height).any { y -> android.graphics.Color.alpha(getPixel(x, y)) != 0 } }
 
     private fun distance(a: Int, b: Int): Int =
         abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) +
