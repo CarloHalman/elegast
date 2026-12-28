@@ -68,10 +68,13 @@ container_tests() {
   fi
 
   # The run uses the image id this build gave, so two runs at once never use each other's image. The image stays
-  # afterwards as a cache for the next run, under the tag of the newest build.
+  # afterwards as a cache for the next run, under the tag of the newest build. The build gets the docker folder and the
+  # Gradle files, so the image can hold the libraries they name.
   local image
-  image=$(docker build -q -f docker/test.Dockerfile -t elegast-test:ci \
-    --build-arg "GRADLE_VERSION=$version" --build-arg "GRADLE_SHA256=$sha" --build-arg "PLATFORM=$platform" docker)
+  image=$(tar -c docker settings.gradle.kts build.gradle.kts gradle.properties gradle/libs.versions.toml \
+      app/build.gradle.kts core/build.gradle.kts \
+    | docker build -q -f docker/test.Dockerfile -t elegast-test:ci \
+      --build-arg "GRADLE_VERSION=$version" --build-arg "GRADLE_SHA256=$sha" --build-arg "PLATFORM=$platform" -)
 
   # The trap runs after this function ends, so the name is not local.
   name="elegast-test-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"

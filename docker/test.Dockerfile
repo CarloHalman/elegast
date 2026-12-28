@@ -1,7 +1,8 @@
 # The image test.sh runs the unit tests in when the machine has no JDK or Android SDK of its own (the pull request CI).
 # It holds a JDK 21, the Android SDK packages the build needs and Gradle at the version of the wrapper, so the missing
-# wrapper jar does not matter. test.sh reads the build arguments from the Gradle files and passes them in.
-#   docker build -f docker/test.Dockerfile --build-arg GRADLE_VERSION=... --build-arg GRADLE_SHA256=... --build-arg PLATFORM=... docker
+# wrapper jar does not matter. It also holds every library the debug build and its unit tests load, so a test run
+# downloads nothing. test.sh reads the build arguments from the Gradle files and passes them in, and sends the build
+# the docker folder and the Gradle files, not the sources.
 
 # eclipse-temurin:21-jdk-noble. Robolectric needs Java 21 to run the Android of SDK 36.
 ARG JDK_IMAGE=docker.io/library/eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
@@ -27,7 +28,7 @@ RUN set -eux \
  && unzip -q /tmp/cmdline.zip -d /opt/android-sdk/cmdline-tools \
  && mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
  && yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null \
- && /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk "platforms;android-${PLATFORM}" "build-tools;${BUILD_TOOLS}" \
+ && /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk "platforms;android-${PLATFORM}" "build-tools;${BUILD_TOOLS}" platform-tools \
  && rm -rf /opt/android-sdk/.temp
 
 # The Android framework that Robolectric runs the screen tests on, as Robolectric 4.18.1 asks for it for SDK 36. Robolectric
@@ -49,8 +50,20 @@ RUN useradd --create-home --uid 10001 builder
 COPY --from=fetch /opt/gradle /opt/gradle
 COPY --from=fetch --chown=builder:builder /opt/android-sdk /opt/android-sdk
 COPY --from=robolectric --chown=builder:builder /m2 /home/builder/.m2
-COPY run-tests.sh /usr/local/bin/elegast-run-tests
 ENV ANDROID_HOME=/opt/android-sdk \
     PATH=/opt/gradle/bin:$PATH
 USER builder
 WORKDIR /home/builder
+# The libraries, the Gradle plugins, the speech engine and the voice model, loaded from the Gradle files alone. The
+# Gradle cache keeps them and the compiled build scripts; the files themselves go again. This layer is built again only
+# when a Gradle file changes. A module added to settings.gradle.kts needs its Gradle file copied here too.
+RUN mkdir -p fetch/gradle fetch/app fetch/core
+COPY --chown=builder:builder settings.gradle.kts build.gradle.kts gradle.properties docker/fetch-libraries.gradle fetch/
+COPY --chown=builder:builder gradle/libs.versions.toml fetch/gradle/
+COPY --chown=builder:builder app/build.gradle.kts fetch/app/
+COPY --chown=builder:builder core/build.gradle.kts fetch/core/
+RUN cd fetch \
+ && gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1g -I fetch-libraries.gradle \
+      fetchLibraries :core:fetchSherpa :core:fetchVad \
+ && cd .. && rm -rf fetch
+COPY docker/run-tests.sh /usr/local/bin/elegast-run-tests

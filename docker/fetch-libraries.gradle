@@ -1,0 +1,15 @@
+// Gradle init script of docker/test.Dockerfile. While the test image is built, the task fetchLibraries loads the
+// libraries of the debug build, its unit tests, the Kotlin compiler and KSP into the Gradle cache of the image, so a test
+// run downloads nothing. The container runs only the debug unit tests, and only the Gradle files are there at that
+// point, no sources. A library that cannot be loaded here, or that the build asks for in another way, is loaded by the
+// test run.
+allprojects {
+    def configs = configurations
+    tasks.register('fetchLibraries') {
+        doLast {
+            configs.toList().findAll { it.canBeResolved && it.name =~ /(?i)debug|kotlin|ksp|androidApis/ && !(it.name =~ /(?i)androidtest|lint/) }.each { config ->
+                config.incoming.artifactView { lenient = true }.files.files
+            }
+        }
+    }
+}
