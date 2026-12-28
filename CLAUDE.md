@@ -35,5 +35,6 @@ Private Android dictation app. Notes and meetings are recorded, transcribed on t
 ## Building and tests
 
 - Gradle runs with `--max-workers=4`, and `./gradlew --stop` follows a build session. To run it under `flock`, set `GRADLE_LOCK`, which `test.sh` uses.
-- `./gradlew test assembleDebug` must pass. The unit tests are plain JVM tests in `core/src/test`.
+- `./gradlew test assembleDebug` must pass. The tests are JVM tests: `core/src/test`, and the screen tests in `app/src/test`, which run on Robolectric ([docs/testing.md](docs/testing.md)).
+- The Gradle wrapper jar is not in the repository and must not be committed: each clone keeps a local copy.
 - The version is set in `app/build.gradle.kts`.
