@@ -149,4 +149,4 @@ paths = ['''(?i)(?:^|/)\.env\.(?:example|sample|template)$''']
 [[rules]]
 id = "personal-file"
 description = "A file that stays local: handoffs, plans in progress, local settings, transcripts"
-path = '''(?i)(?:^|/)(?:(?:\.claude/.+|transcripts?/.+|subagents/.+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|answers)\.jsonl|claude\.local\.md|settings\.local\.json|handoff\.md|decision-log\.md|handoffs/.+|planning/.+|\.claude/worktrees/.+)$'''
+path = '''(?i)(?:^|/)(?:(?:\.claude/.+|transcripts?/.+|subagents/.+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|answers)\.jsonl|claude\.local\.md|settings\.local\.json|handoff(?:[-_.][^/]*)?\.md|decision-log\.md|handoffs/.+|planning/.+|\.claude/worktrees/.+)$'''
