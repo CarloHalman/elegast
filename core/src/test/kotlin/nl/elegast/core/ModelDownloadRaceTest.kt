@@ -18,7 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import nl.elegast.core.internal.ModelFiles
@@ -118,21 +118,16 @@ class ModelDownloadRaceTest {
         ModelFiles.REQUIRED_NAMES.forEach { File(modelDir(), it).writeText("old $it") }
     }
 
-    /** Waits until the download got its headers and now waits in its read for the body. */
+    /** Waits until the download got the first byte of the body and now waits in its read for the rest. */
     private fun awaitReading(models: ModelManager) {
         runBlocking {
-            withTimeout(10_000) {
-                while (models.state.value.let { it !is ModelState.Downloading || it.bytesTotal == 0L }) delay(10)
-            }
+            withTimeout(10_000) { models.state.first { it is ModelState.Downloading && it.bytesDone > 0 } }
         }
-        // The server saw the request and has sent its headers: the download now waits for the body.
         assertTrue(server.awaitArrival(10_000))
     }
 
     private fun awaitWorkDone() = runBlocking {
-        withTimeout(10_000) {
-            while (work.children.any { !it.isCompleted }) delay(20)
-        }
+        withTimeout(10_000) { work.children.toList().forEach { it.join() } }
     }
 
     private fun archive(): ByteArray {
@@ -152,7 +147,7 @@ class ModelDownloadRaceTest {
         override fun getNoBackupFilesDir(): File = dir
     }
 
-    /** Serves the archive on the loopback address. A held request sends its headers and waits with the body. */
+    /** Serves the archive on the loopback address. A held request sends its headers and the first byte and waits with the rest. */
     private class ArchiveServer(private val body: ByteArray) {
         val requests = AtomicInteger()
         private val arrivals = Semaphore(0)
@@ -181,8 +176,10 @@ class ModelDownloadRaceTest {
                 val out = client.getOutputStream()
                 out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
                 out.flush()
+                out.write(body, 0, 1)
+                out.flush()
                 hold?.await(10, TimeUnit.SECONDS)
-                out.write(body)
+                out.write(body, 1, body.size - 1)
                 out.flush()
             } catch (e: IOException) {
                 println("test server: the client went away: ${e.message}")

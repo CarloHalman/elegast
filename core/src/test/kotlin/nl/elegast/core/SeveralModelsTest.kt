@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import nl.elegast.core.internal.EngineKind
@@ -54,7 +53,8 @@ class SeveralModelsTest {
         start()
     }
     private val url = "http://127.0.0.1:${server.address.port}/m.tar.bz2"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val work = SupervisorJob()
+    private val scope = CoroutineScope(work + Dispatchers.IO)
 
     private fun spec(id: String, file: String) =
         ModelSpec(id, "Model $id", listOf("en"), url, archive.size.toLong(), null, setOf(file), EngineKind.NEMO_TRANSDUCER)
@@ -84,8 +84,9 @@ class SeveralModelsTest {
         spec.files.forEach { File(dir, it).writeText("$it content") }
     }
 
-    private fun until(what: String, condition: () -> Boolean) = runBlocking {
-        withTimeout(20_000) { while (!condition()) delay(20) }
+    /** Waits until every download and delete started so far has ended, so a following tap is not ignored as a second one. */
+    private fun settle() = runBlocking {
+        withTimeout(20_000) { work.children.toList().forEach { it.join() } }
     }
 
     private fun ModelManager.ready(id: String) = states.value[id] is ModelState.Ready
@@ -94,9 +95,9 @@ class SeveralModelsTest {
     fun eachModelHasItsOwnFolderWithOnlyItsOwnFiles() {
         val models = manager()
         models.download(url, "model-a")
-        until("a") { models.ready("model-a") }
+        settle()
         models.download(url, "model-b")
-        until("b") { models.ready("model-b") }
+        settle()
 
         assertEquals(listOf("a.bin"), models.dirOf("model-a").list()!!.toList())
         assertEquals(listOf("b.bin"), models.dirOf("model-b").list()!!.toList())
@@ -125,7 +126,7 @@ class SeveralModelsTest {
         val activated = mutableListOf<String>()
         val models = manager(onActivated = { activated += it })
         models.download(url, "model-b")
-        until("b active") { models.activeId == "model-b" }
+        settle()
 
         assertTrue(models.state.value is ModelState.Ready)
         assertEquals(listOf("model-b"), activated)
@@ -152,7 +153,7 @@ class SeveralModelsTest {
 
         assertEquals(null, models.activatePresent(preferred = "model-b"))
         models.download(url, "model-b")
-        until("b") { models.ready("model-b") }
+        settle()
         assertEquals(null, models.activatePresent())
 
         assertEquals("model-a", models.activeId)
@@ -170,12 +171,12 @@ class SeveralModelsTest {
     fun deletingOneModelLeavesTheOther() {
         val models = manager()
         models.download(url, "model-a")
-        until("a") { models.ready("model-a") }
+        settle()
         models.download(url, "model-b")
-        until("b") { models.ready("model-b") }
+        settle()
 
         models.delete("model-a") { deleteFiles -> deleteFiles() }
-        until("deleted") { !models.dirOf("model-a").exists() }
+        settle()
 
         assertEquals(ModelState.Missing, models.states.value["model-a"])
         assertTrue(models.ready("model-b"))
@@ -188,10 +189,10 @@ class SeveralModelsTest {
     fun aDownloadOfAnotherModelDoesNotChangeTheStateOfTheActiveOne() {
         val models = manager()
         models.download(url, "model-a")
-        until("a") { models.ready("model-a") }
+        settle()
         val before = models.state.value
         models.download(url, "model-b")
-        until("b") { models.ready("model-b") }
+        settle()
         assertEquals(before, models.state.value)
     }
 
