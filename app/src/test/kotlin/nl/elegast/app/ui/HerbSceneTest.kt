@@ -158,12 +158,12 @@ class HerbSceneTest {
         }
         val frames = 20_000
         val before = bean.getThreadAllocatedBytes(thread)
-        val start = System.nanoTime()
+        val start = bean.currentThreadCpuTime
         repeat(frames) {
             s.step(DT)
             s.layout(1f)
         }
-        val nanos = System.nanoTime() - start
+        val nanos = bean.currentThreadCpuTime - start
         val bytes = bean.getThreadAllocatedBytes(thread) - before
         val perFrameUs = nanos / 1000.0 / frames
         println("herb frame: %.1f us, %d bytes over %d frames, %d herbs on screen".format(perFrameUs, bytes, frames, s.alive))
