@@ -15,8 +15,7 @@ class ElegastApp : Application() {
         // The core starts and the widgets are updated off the main thread, so neither holds up the first frame. A screen
         // that needs the core before it is ready waits for it there.
         scope.launch {
-            val elegast = Elegast.get(this@ElegastApp)
-            elegast.recordingState.collect { HomeWidgets.update(this@ElegastApp, it) }
+            HomeWidgets.follow(this@ElegastApp, Elegast.get(this@ElegastApp).recordingState)
         }
     }
 }

@@ -6,6 +6,13 @@
     <color name="icon_back">#FFCBC5BA</color>
     <!-- The microphone and everything that says a note records. -->
     <color name="icon_ember">#FFD9700F</color>
+    <!-- The idle 1 wide widget stands on the wallpaper, so its colours are the same in both phone themes: light ones on a dark wallpaper, dark ones on a light one. -->
+    <color name="on_dark_wallpaper_ink">#FFF3EFE8</color>
+    <color name="on_dark_wallpaper_back">#FF41454D</color>
+    <color name="on_dark_wallpaper_ember">#FFF29A3A</color>
+    <color name="on_light_wallpaper_ink">#FF16181C</color>
+    <color name="on_light_wallpaper_back">#FFCBC5BA</color>
+    <color name="on_light_wallpaper_ember">#FFD9700F</color>
     <!-- The steps of the fading outline of the widgets while a note records. -->
     <color name="icon_ember_97">#F7D9700F</color>
     <color name="icon_ember_88">#E0D9700F</color>

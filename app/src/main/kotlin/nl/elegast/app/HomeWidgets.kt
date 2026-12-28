@@ -1,18 +1,33 @@
 package nl.elegast.app
 
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import nl.elegast.core.Elegast
 import nl.elegast.core.NoteMode
 import nl.elegast.core.RecordingState
 
 /** The places outside the app that show the recording state: the two widgets and the quick settings tile. */
 object HomeWidgets {
+    /** Updates them now, at every new recording state and at every change of the wallpaper colours. It never returns. */
+    suspend fun follow(context: Context, states: StateFlow<RecordingState>) {
+        val wallpaperChanges = MutableStateFlow(0)
+        WallpaperManager.getInstance(context)
+            .addOnColorsChangedListener({ _, _ -> wallpaperChanges.update { it + 1 } }, Handler(Looper.getMainLooper()))
+        states.combine(wallpaperChanges) { state, _ -> state }.collect { update(context, it) }
+    }
+
     fun update(context: Context, state: RecordingState) {
         QuickNoteWidget().update(context, state)
         NoteWidget().update(context, state)
