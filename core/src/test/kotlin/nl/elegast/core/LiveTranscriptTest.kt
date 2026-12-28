@@ -299,7 +299,7 @@ class LiveTranscriptTest {
         val live = LiveTranscript(scope, { TalkingCutter() }, {
             if (++reads == 2) awaitCancellation()
             counted(it)
-        }, clock = { 10_000L }, finishMs = 200, onIdle = { idle++ })
+        }, clock = { 10_000L }, finishMs = 20, onIdle = { idle++ })
         talkUntilTheStop(live)
 
         live.stop()
@@ -314,6 +314,7 @@ class LiveTranscriptTest {
     fun aNewRecordingRightAfterTheStopDropsTheLastRead() {
         val gate = CompletableDeferred<Unit>()
         val lastRead = CompletableDeferred<Unit>()
+        val lastReadBack = CompletableDeferred<Unit>()
         var reads = 0
         var idle = 0
         val live = LiveTranscript(scope, { TalkingCutter() }, {
@@ -321,6 +322,7 @@ class LiveTranscriptTest {
                 lastRead.complete(Unit)
                 // Like the native reading, it cannot be stopped half way.
                 withContext(NonCancellable) { gate.await() }
+                lastReadBack.complete(Unit)
             }
             counted(it)
         }, clock = { 10_000L }, finishMs = 60_000, onIdle = { idle++ })
@@ -339,7 +341,7 @@ class LiveTranscriptTest {
 
         assertEquals("one two three", awaitText(live) { it.isNotEmpty() })
         // The late read of the first recording never shows, nor ends the new one or lets go of its model.
-        runBlocking { delay(300) }
+        runBlocking { withTimeout(5_000) { lastReadBack.await() } }
         assertEquals("one two three", live.text.value)
         assertTrue(live.running)
         feed(short, 5)
