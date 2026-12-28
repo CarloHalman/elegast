@@ -51,6 +51,8 @@ class WidgetScreensTest {
         TileRequests.take()
     }
 
+    @After fun tearDown() = resetAppGlobals()
+
     /** The widget as the launcher builds it, as a view tree. */
     private fun render(views: android.widget.RemoteViews): View = views.apply(app, FrameLayout(app))
 

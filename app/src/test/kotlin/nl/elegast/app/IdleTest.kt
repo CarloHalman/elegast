@@ -7,9 +7,11 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import nl.elegast.core.Elegast
+import nl.elegast.app.screens.resetAppGlobals
 import nl.elegast.core.RecordingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -23,6 +25,9 @@ import org.robolectric.shadows.ShadowPowerManager
 @RunWith(AndroidJUnit4::class)
 class IdleTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
+
+    // The activity gets the real core, not the fake an earlier test left behind.
+    @Before fun useTheRealCore() = resetAppGlobals()
 
     @Test fun anIdleAppSchedulesNothing() {
         val elegast = Elegast.get(app)

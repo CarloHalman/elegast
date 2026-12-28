@@ -4,6 +4,7 @@ import nl.elegast.app.*
 
 import android.Manifest
 import android.app.Application
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,10 @@ import androidx.compose.ui.unit.width
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
@@ -46,7 +51,27 @@ import java.time.Duration
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 fun createMainThreadComposeRule(): ComposeContentTestRule {
     ComposeUiTestFlags.isStandardTestDispatcherSupportEnabled = true
-    return createComposeRule(StandardTestDispatcher())
+    return ResetsAppGlobals(createComposeRule(StandardTestDispatcher()))
+}
+
+/**
+ * Puts the core and the clocks of the app back to their defaults. Robolectric keeps the app classes, and so these
+ * globals, from one test to the next, so a test that does not reset them sees the fake core and the clock of an earlier one.
+ */
+fun resetAppGlobals() {
+    ElegastSource.override = null
+    AppClock.source = System::currentTimeMillis
+    AppClock.elapsedSource = SystemClock::elapsedRealtime
+}
+
+/** A rule that runs [resetAppGlobals] after the tests of [rule]. */
+private class ResetsAppGlobals(private val rule: ComposeContentTestRule) : ComposeContentTestRule by rule {
+    private val reset = object : ExternalResource() {
+        override fun after() = resetAppGlobals()
+    }
+
+    override fun apply(base: Statement, description: Description): Statement =
+        RuleChain.outerRule(reset).around(rule).apply(base, description)
 }
 
 /** Same as [createMainThreadComposeRule], for a rule that starts the activity [A]. */
