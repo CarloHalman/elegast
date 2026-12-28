@@ -164,7 +164,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun notes(query: String, filter: NoteFilter): Flow<List<NoteSummary>> {
         val built = SearchQuery.notes(query, filter)
-        return dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).map { list -> list.map { it.toSummary() } }.flowOn(Dispatchers.Default)
+        return summaries(dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())))
     }
 
     override fun note(id: String): Flow<Note?> =
@@ -174,8 +174,15 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
     override fun latestNotes(alsoId: String?): Flow<List<NoteSummary>> {
         val built = SearchQuery.latest(alsoId)
-        return dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())).map { list -> list.map { it.toSummary() } }.flowOn(Dispatchers.Default)
+        return summaries(dao.observeNotes(SimpleSQLiteQuery(built.sql, built.args.toTypedArray())))
     }
+
+    /** The summaries of [notes], each with the length of its added recordings in its total. */
+    private fun summaries(notes: Flow<List<NoteEntity>>): Flow<List<NoteSummary>> =
+        combine(notes, dao.observePartsLengths()) { list, parts ->
+            val partsMs = parts.associate { it.noteId to it.durationMs }
+            list.map { it.toSummary(partsMs[it.id] ?: 0) }
+        }.flowOn(Dispatchers.Default)
 
     /** Runs in the engine scope, so a screen that goes away does not cancel the save halfway. */
     override suspend fun editText(noteId: String, paragraphs: Map<Int, String>): Boolean =

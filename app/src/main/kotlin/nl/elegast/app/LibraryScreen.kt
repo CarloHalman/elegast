@@ -232,7 +232,7 @@ private fun NoteRow(note: NoteSummary, selected: Boolean, selecting: Boolean, on
                 Text(listTitle(LocalContext.current, note.title, note.status), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     ModeMark(note.mode)
-                    Meta(clock(note.durationMs))
+                    Meta(clock(note.totalDurationMs))
                     Meta(dayTimeLabel(LocalContext.current, note.createdAtMillis, note.utcOffsetSeconds, now))
                     note.language?.let { LanguageChip(it) }
                     if (note.status != NoteStatus.DONE) Meta(statusLabel(note.status))

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import nl.elegast.core.internal.KeptAudio
 import nl.elegast.core.internal.NoteDao
 import nl.elegast.core.internal.NoteEntity
+import nl.elegast.core.internal.PartsLength
 import nl.elegast.core.internal.SegmentEntity
 import nl.elegast.core.internal.StoredNoteRow
 
@@ -78,6 +79,8 @@ internal class FakeNoteDao : NoteDao {
     override fun observeAudioPaths(): Flow<List<String>> = throw UnsupportedOperationException()
 
     override fun observeLanguages(): Flow<List<String>> = throw UnsupportedOperationException()
+
+    override fun observePartsLengths(): Flow<List<PartsLength>> = throw UnsupportedOperationException()
 
     override fun observeSegments(noteId: String): Flow<List<SegmentEntity>> = throw UnsupportedOperationException()
 

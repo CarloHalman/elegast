@@ -88,6 +88,7 @@ class AppendNoteTest {
         assertEquals(listOf("p1", "p2"), note.parts.map { it.id })
         assertEquals(listOf(f.dao.note("n1").audioPath, f.dao.note("p1").audioPath, f.dao.note("p2").audioPath), note.audioPaths)
         assertEquals(6000L, note.totalDurationMs)
+        assertEquals(6000L, note.summary.totalDurationMs)
         assertFalse(note.adding)
     }
 

@@ -307,6 +307,8 @@ data class NoteSummary(
     val errorReason: FailureReason? = null,
     /** The number the text of [errorReason] names, such as how many times the transcription stopped the app. 0 for none. */
     val errorCount: Int = 0,
+    /** The length of the note with every recording added to it. */
+    val totalDurationMs: Long = durationMs,
 )
 
 /**

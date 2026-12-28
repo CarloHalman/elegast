@@ -13,7 +13,7 @@ internal val NoteStatus.id: String get() = name.lowercase()
 /** The English title that notes without words were once stored with. It reads as no title, like an empty one. */
 internal const val OLD_NO_SPEECH_TITLE = "(no speech)"
 
-internal fun NoteEntity.toSummary() = NoteSummary(
+internal fun NoteEntity.toSummary(partsDurationMs: Long = 0) = NoteSummary(
     id = id,
     title = if (title == OLD_NO_SPEECH_TITLE) "" else title,
     createdAtMillis = createdAt,
@@ -27,10 +27,11 @@ internal fun NoteEntity.toSummary() = NoteSummary(
     audioPath = audioPath,
     errorReason = Failures.reasonOfStored(error),
     errorCount = Failures.countOfStored(error),
+    totalDurationMs = durationMs + partsDurationMs,
 )
 
 internal fun NoteEntity.toNote(segments: List<SegmentEntity>, parts: List<NoteEntity> = emptyList()) = Note(
-    summary = toSummary(),
+    summary = toSummary(parts.sumOf { it.durationMs }),
     segments = segments.zip(WordTimes.lines(segments)) { it, lines -> Segment(it.index, it.startMs, it.endMs, it.speaker, it.text, lines) },
     parts = parts.map { NotePart(it.id, it.toSummary().status, Failures.rawOfStored(it.error), it.durationMs, it.audioPath, Failures.reasonOfStored(it.error), Failures.countOfStored(it.error)) },
 )

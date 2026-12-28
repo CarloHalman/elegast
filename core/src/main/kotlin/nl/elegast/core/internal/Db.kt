@@ -113,6 +113,12 @@ internal data class StoredNoteRow(
 @Entity(tableName = "segments_fts")
 internal data class SegmentFts(val text: String)
 
+/** The summed length of the recordings added to note [noteId]. */
+internal data class PartsLength(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+)
+
 /** The most note ids one query names: SQLite on Android 10 and 11 takes at most 999 values in one query. */
 internal const val IDS_PER_QUERY = 500
 
@@ -293,6 +299,9 @@ internal interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE append_to = :id ORDER BY created_at, rowid")
     suspend fun getParts(id: String): List<NoteEntity>
+
+    @Query("SELECT append_to AS note_id, SUM(duration_ms) AS duration_ms FROM notes WHERE append_to IS NOT NULL GROUP BY append_to")
+    fun observePartsLengths(): Flow<List<PartsLength>>
 
     @Query("SELECT id FROM notes WHERE append_to IN (:ids)")
     suspend fun partIdsIn(ids: List<String>): List<String>

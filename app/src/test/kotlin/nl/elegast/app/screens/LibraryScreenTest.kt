@@ -72,6 +72,14 @@ class LibraryScreenTest {
         rule.onAllNodesWithText("00:12").assertCountEquals(2)
     }
 
+    @Test fun aNoteWithAddedRecordingsShowsItsWholeLength() {
+        val longer = testNote("n1", "Call the plumber", durationMs = 4_000).let { it.copy(summary = it.summary.copy(totalDurationMs = 65_000)) }
+        fake.setNotes(longer)
+        show()
+        rule.onNodeWithText("01:05").assertIsDisplayed()
+        rule.onAllNodesWithText("00:04").assertCountEquals(0)
+    }
+
     @Test fun noteStatesGetTheirLabels() {
         fake.setNotes(
             testNote("a", "", NoteStatus.DONE, text = ""),
