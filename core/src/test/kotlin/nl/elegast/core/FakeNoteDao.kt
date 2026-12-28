@@ -22,6 +22,12 @@ internal class FakeNoteDao : NoteDao {
 
     fun note(id: String): NoteEntity = notes.getValue(id)
 
+    /** Refuses a list of ids too long for one query, as SQLite on Android 10 and 11 does. */
+    private fun checkIds(ids: List<String>): List<String> {
+        if (ids.size > 999) throw IllegalArgumentException("too many SQL variables")
+        return ids
+    }
+
     /** Room runs each call through withContext, so a change asked for in a cancelled coroutine throws before it is made. */
     private suspend fun update(id: String, change: (NoteEntity) -> NoteEntity): Int {
         currentCoroutineContext().ensureActive()
@@ -36,7 +42,7 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun getNote(id: String): NoteEntity? = notes[id]
 
-    override suspend fun getNotes(ids: List<String>): List<NoteEntity> = notes.values.filter { it.id in ids }.sortedByDescending { it.createdAt }
+    override suspend fun getNotesIn(ids: List<String>): List<NoteEntity> = notes.values.filter { it.id in checkIds(ids) }
 
     override suspend fun getAllNotes(): List<NoteEntity> = notes.values.sortedByDescending { it.createdAt }
 
@@ -131,7 +137,7 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun getParts(id: String): List<NoteEntity> = notes.values.filter { it.appendTo == id }.sortedBy { it.createdAt }
 
-    override suspend fun partIds(ids: List<String>): List<String> = notes.values.filter { it.appendTo in ids }.map { it.id }
+    override suspend fun partIdsIn(ids: List<String>): List<String> = notes.values.filter { it.appendTo in checkIds(ids) }.map { it.id }
 
     override suspend fun getMainNotes(): List<NoteEntity> = getAllNotes().filter { it.appendTo == null }
 
@@ -198,14 +204,14 @@ internal class FakeNoteDao : NoteDao {
     }
 
     override suspend fun deleteSegmentsOf(ids: List<String>) {
-        segments.removeAll { it.noteId in ids }
+        segments.removeAll { it.noteId in checkIds(ids) }
     }
 
     /** Runs right after note rows are deleted, to stand for what happens next or for a kill. */
     var afterDeleteNotes: () -> Unit = {}
 
     override suspend fun deleteNotesOnly(ids: List<String>) {
-        ids.forEach { notes.remove(it) }
+        checkIds(ids).forEach { notes.remove(it) }
         afterDeleteNotes()
     }
 

@@ -113,6 +113,9 @@ internal data class StoredNoteRow(
 @Entity(tableName = "segments_fts")
 internal data class SegmentFts(val text: String)
 
+/** The most note ids one query names: SQLite on Android 10 and 11 takes at most 999 values in one query. */
+internal const val IDS_PER_QUERY = 500
+
 /** The notes of their own with their parts and sizes, for the note limits. See [StoredNoteRow]. */
 internal const val STORED_NOTES =
     "SELECT n.id AS id, n.created_at AS created_at, n.status AS status, " +
@@ -135,8 +138,12 @@ internal interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun getNote(id: String): NoteEntity?
 
-    @Query("SELECT * FROM notes WHERE id IN (:ids) ORDER BY created_at DESC")
-    suspend fun getNotes(ids: List<String>): List<NoteEntity>
+    @Query("SELECT * FROM notes WHERE id IN (:ids)")
+    suspend fun getNotesIn(ids: List<String>): List<NoteEntity>
+
+    /** Newest first. Any number of ids, see [IDS_PER_QUERY]. */
+    suspend fun getNotes(ids: List<String>): List<NoteEntity> =
+        ids.chunked(IDS_PER_QUERY).flatMap { getNotesIn(it) }.sortedByDescending { it.createdAt }
 
     @Query("SELECT * FROM notes ORDER BY created_at DESC")
     suspend fun getAllNotes(): List<NoteEntity>
@@ -270,10 +277,13 @@ internal interface NoteDao {
     @Query("DELETE FROM notes WHERE id IN (:ids)")
     suspend fun deleteNotesOnly(ids: List<String>)
 
+    /** Any number of ids, see [IDS_PER_QUERY]. One transaction, so a kill halfway deletes none of them. */
     @Transaction
     suspend fun deleteNotes(ids: List<String>) {
-        deleteSegmentsOf(ids)
-        deleteNotesOnly(ids)
+        for (batch in ids.chunked(IDS_PER_QUERY)) {
+            deleteSegmentsOf(batch)
+            deleteNotesOnly(batch)
+        }
     }
 
     // Recordings added to a note.
@@ -285,7 +295,10 @@ internal interface NoteDao {
     suspend fun getParts(id: String): List<NoteEntity>
 
     @Query("SELECT id FROM notes WHERE append_to IN (:ids)")
-    suspend fun partIds(ids: List<String>): List<String>
+    suspend fun partIdsIn(ids: List<String>): List<String>
+
+    /** Any number of ids, see [IDS_PER_QUERY]. */
+    suspend fun partIds(ids: List<String>): List<String> = ids.chunked(IDS_PER_QUERY).flatMap { partIdsIn(it) }
 
     /** Every note of its own, without the added parts, newest first. */
     @Query("SELECT * FROM notes WHERE append_to IS NULL ORDER BY created_at DESC")
