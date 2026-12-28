@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs inside the test container as user builder. The repository files come in on stdin as a tar. The pull request CI
-# machine has about 3 GB, so the build runs as separate Gradle runs one after another: first all compiling, then the
-# core tests, then the app tests. Each run ends its Gradle process, so the compiler's memory is free again before a
-# test process starts. It sums the test results and fails when a run fails or when no test ran.
+# machine has little memory, so the build runs as two Gradle runs one after another: first all compiling, then the
+# tests of core and app. The first run ends its Gradle process, so the compiler's memory is free again before a test
+# process starts. It sums the test results and fails when a run fails or when no test ran.
 # A line that starts with "--- " goes into the CI job log with its time, so each step and each failed test shows there,
 # also when a later step runs out of time.
 mkdir src && tar -x -C src && cd src || exit 1
@@ -12,11 +12,13 @@ mkdir src && tar -x -C src && cd src || exit 1
 export JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m \
 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20"
 status=0
+# A fresh copy has nothing to compile again, so the bookkeeping for a next incremental build is left out.
 step() {
   echo "--- $1"
   shift
   gradle --console=plain --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g" \
-    -Pkotlin.compiler.execution.strategy=in-process "$@" || status=$?
+    -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false -Pksp.incremental=false "$@" \
+    || status=$?
 }
 # Names each failed test of one module, as Class > test.
 failed_tests() {
@@ -27,9 +29,9 @@ failed_tests() {
 }
 step compile :core:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin
 if [ "$status" -eq 0 ]; then
-  step "core tests" :core:testDebugUnitTest
+  # With --continue the app tests also run when a core test fails.
+  step tests -I docker/test-progress.gradle --continue :core:testDebugUnitTest :app:testDebugUnitTest
   failed_tests core
-  step "app tests" -I docker/test-progress.gradle :app:testDebugUnitTest
   failed_tests app
 fi
 echo "--- summary"
