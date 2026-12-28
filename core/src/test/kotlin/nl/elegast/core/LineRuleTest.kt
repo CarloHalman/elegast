@@ -28,7 +28,7 @@ class LineRuleTest {
     private val FIXED = LineTuning(pauseMs = 2_000, stopSilenceMs = 250, stopMinLineMs = 4_000, islandMaxMs = 600, islandSilenceMs = 450)
 
     @Test
-    fun theDefaultTuningIsTheOwnersPick() {
+    fun theDefaultTuningHoldsTheChosenValues() {
         assertEquals(LineTuning(pauseMs = 1_500, stopSilenceMs = 200, stopMinLineMs = 2_000, islandMaxMs = 800, islandSilenceMs = 450), LineTuning.DEFAULT)
     }
 
