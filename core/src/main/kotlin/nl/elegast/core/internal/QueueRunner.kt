@@ -1,6 +1,5 @@
 package nl.elegast.core.internal
 
-import android.content.Context
 import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -19,12 +18,14 @@ import nl.elegast.core.NoteMode
 
 /**
  * Encodes and transcribes the waiting notes, after putting back in order what an earlier process left behind, and then
- * applies the note and audio limits. [queueLock] is second in the lock order: [recordLock] comes before it, and the speech
- * engine's model lock comes after it. The retention lock of the limits is taken with no other lock held and comes before
- * [recordLock]: nothing that holds the recording lock or the queue lock waits for it.
+ * applies the note and audio limits. [queueLock] is first in the lock order: [recordLock] and the speech engine's model
+ * lock come after it, and nothing that holds one of those waits for it. It is held while notes are read, [recordLock] only
+ * while rows are put back. The retention lock of the limits is taken with no other lock held and comes before [recordLock]:
+ * nothing that holds the recording lock or the queue lock waits for it.
  */
 internal class QueueRunner(
-    private val context: Context,
+    /** Puts the app in the foreground for the reading. False when Android refuses it. */
+    private val ensureRunning: () -> Boolean,
     private val recordLock: RecordLock,
     private val scope: CoroutineScope,
     private val pipeline: NotePipeline,
@@ -79,21 +80,18 @@ internal class QueueRunner(
     }
 
     /**
-     * Runs once per process, before the first queue run, and again after a failure left rows stuck. It holds the
-     * recording lock, so a recording that starts meanwhile is either not there yet or known as the active one, and the
-     * queue lock, so no transcription of this process is mistaken for a dead or stuck one.
+     * Runs once per process, before the first queue run, and again after a failure left rows stuck. Call it with the
+     * queue lock held, so no transcription of this process is mistaken for a dead or stuck one. It holds the recording
+     * lock, so a recording that starts meanwhile is either not there yet or known as the active one.
      */
     private suspend fun recoverAfterRestart() = recordLock.holding { activeId ->
-        queueLock.withLock {
-            if (!recovered) {
-                stuckRows = false
-                pipeline.recover(activeId)
-                recovered = true
-            } else if (stuckRows) {
-                // Cleared first: a failure that comes in meanwhile sets it again for the next run.
-                stuckRows = false
-                pipeline.putBackStuck(activeId)
-            }
+        // Cleared first: a failure that comes in meanwhile sets it again for the next run.
+        stuckRows = false
+        if (!recovered) {
+            pipeline.recover(activeId)
+            recovered = true
+        } else {
+            pipeline.putBackStuck(activeId)
         }
     }
 
@@ -104,14 +102,14 @@ internal class QueueRunner(
      */
     private suspend fun run() {
         try {
-            if (!recovered || stuckRows) recoverAfterRestart()
             queueLock.withLock {
+                if (!recovered || stuckRows) recoverAfterRestart()
                 try {
                     if (!speech.ready() && pipeline.nextPending() != null) pickModel()
                     if (!paused.value && (pipeline.needsEncoding() || (speech.ready() && pipeline.nextPending() != null))) {
                         // Without the foreground the process may be killed while it reads, and two kills mark a healthy
                         // note failed. So the queue pauses as when the service is refused the foreground.
-                        if (!RecordingService.ensureRunning(context)) pause()
+                        if (!ensureRunning()) pause()
                     }
                     // The next note is read while the waiting audio is encoded, a note stopped meanwhile included, so its text
                     // does not wait for the encoding. Its raw recording goes only once both are saved (dropRawRecording).

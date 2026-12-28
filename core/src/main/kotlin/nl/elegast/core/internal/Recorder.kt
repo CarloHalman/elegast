@@ -20,8 +20,8 @@ import nl.elegast.core.RecordingState
 import nl.elegast.core.StartResult
 
 /**
- * The recording lock, first in the lock order, and the note being recorded under it. The recorder and the queue share
- * it, so each can be built without the other.
+ * The recording lock, after the queue lock in the lock order, and the note being recorded under it. The recorder and
+ * the queue share it, so each can be built without the other.
  */
 internal class RecordLock {
     @PublishedApi

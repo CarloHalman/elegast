@@ -46,7 +46,7 @@ private const val DB_NAME = "elegast.db"
 
 /**
  * The front of the core: it wires the parts together and hands each call to the part that owns it.
- * Lock order: the recording lock in [Recorder], the queue lock in [QueueRunner], then the model lock in the
+ * Lock order: the queue lock in [QueueRunner], the recording lock in [Recorder], then the model lock in the
  * [SpeechEngine]. Never wait for one while holding one later in that order.
  */
 internal class Engine private constructor(private val context: Context) : Elegast {
@@ -77,7 +77,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     private val recordLock = RecordLock()
     private val speakerModels = SpeakerModels(File(context.noBackupFilesDir, "speaker-models"), scope)
     private val queue: QueueRunner = QueueRunner(
-        context, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels),
+        { RecordingService.ensureRunning(context) }, recordLock, scope, pipeline, speech, store, live, speakerModels, SherpaDiarizer(speakerModels),
         pickModel = { models.activatePresent() }, afterNotesDeleted = ::afterDelete,
     )
     private val recorder: Recorder = Recorder(context, recordLock, scope, pipeline, speech, live, queue)

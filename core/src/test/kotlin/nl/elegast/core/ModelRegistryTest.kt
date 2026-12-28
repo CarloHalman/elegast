@@ -129,7 +129,7 @@ class ModelRegistryTest {
 
     // Settings from before
 
-    private class Prefs(initial: Map<String, Any?> = emptyMap()) : SharedPreferences {
+    internal class Prefs(initial: Map<String, Any?> = emptyMap()) : SharedPreferences {
         val values = initial.toMutableMap()
 
         override fun getAll(): MutableMap<String, *> = values
