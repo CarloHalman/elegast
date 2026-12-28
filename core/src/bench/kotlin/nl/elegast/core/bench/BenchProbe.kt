@@ -8,7 +8,7 @@ import nl.elegast.core.internal.ReadStats
 import nl.elegast.core.internal.SpeechProbe
 import nl.elegast.core.internal.Tuning
 
-/** Records every reading of the speech engine in the bench build, and keeps the tuning the owner chose. */
+/** Records every reading of the speech engine in the bench build, and keeps the chosen tuning. */
 internal object BenchProbe : SpeechProbe {
     private const val MAX_RECORDS = 2000
     private const val PREFS = "elegast_bench"
