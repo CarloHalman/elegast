@@ -1,6 +1,9 @@
 package nl.elegast.core.internal
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -102,6 +105,7 @@ internal class Engine private constructor(private val context: Context) : Elegas
     val hostStatus: Flow<HostStatus> = combine(recorder.state, dao.observeQueueSize(), models.state, queue.paused, speakerModels.state, ::HostStatus)
 
     init {
+        (context as Application).registerActivityLifecycleCallbacks(ScreenCallbacks(onVisible = queue::goOnIfPaused))
         // The first queue run, which also brings back what a stopped process left, waits until the main thread has nothing
         // to do, so it does not compete with the first frame of the app. It still runs at every start.
         whenMainIdle {
@@ -153,7 +157,10 @@ internal class Engine private constructor(private val context: Context) : Elegas
     /** Called by the service when Android refuses it the microphone: the recording cannot start. */
     fun cancelStart() = recorder.cancelStart()
 
-    /** Called by the service when Android ends or refuses the time for background work. A download resumes from its part file next time. */
+    /**
+     * Called by the service when Android ends or refuses the time for background work. The queue goes on once a screen
+     * of the app becomes visible. A download stays cancelled and resumes from its part file next time.
+     */
     fun pauseBackgroundWork() {
         queue.pause()
         if (models.state.value.isBusy) models.cancel()
@@ -338,4 +345,21 @@ internal class Engine private constructor(private val context: Context) : Elegas
 
         fun get(context: Context): Engine = instance ?: synchronized(this) { instance ?: Engine(context).also { instance = it } }
     }
+}
+
+/** Calls [onVisible] each time a screen of the app becomes visible. */
+private class ScreenCallbacks(private val onVisible: () -> Unit) : Application.ActivityLifecycleCallbacks {
+    override fun onActivityStarted(activity: Activity) = onVisible()
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+    override fun onActivityResumed(activity: Activity) = Unit
+
+    override fun onActivityPaused(activity: Activity) = Unit
+
+    override fun onActivityStopped(activity: Activity) = Unit
+
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+    override fun onActivityDestroyed(activity: Activity) = Unit
 }

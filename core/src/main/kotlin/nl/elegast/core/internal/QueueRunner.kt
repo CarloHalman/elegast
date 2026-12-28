@@ -56,8 +56,9 @@ internal class QueueRunner(
     private val mutablePaused = MutableStateFlow(false)
 
     /**
-     * True once Android ended the time for background work (the data sync limit of Android 15). The note being read goes
-     * back to the queue and the queue waits until the user starts something: a recording, a retry or a model download.
+     * True once Android ended the time for background work (the data sync limit of Android 15) or refused the foreground,
+     * as it does when the process starts in the background. The note being read goes back to the queue and the queue waits
+     * until a screen of the app becomes visible or the user starts something: a recording, a retry or a model download.
      */
     val paused: StateFlow<Boolean> = mutablePaused
 
@@ -67,6 +68,11 @@ internal class QueueRunner(
 
     fun resume() {
         mutablePaused.value = false
+    }
+
+    /** Lifts a pause and runs the queue. Does nothing when the queue is not paused. */
+    fun goOnIfPaused() {
+        if (mutablePaused.compareAndSet(expect = true, update = false)) kick()
     }
 
     fun kick() {

@@ -119,8 +119,8 @@ internal class RecordingService : Service() {
 
     /**
      * Android 15 ends data sync work after about 6 hours a day and wants the service stopped within seconds. The note
-     * being read goes back to the queue, and the queue goes on when the user next records, retries or loads the model.
-     * A recording holds the microphone type, which has no such limit.
+     * being read goes back to the queue, and the queue goes on when the user next opens the app, records, retries or loads
+     * the model. A recording holds the microphone type, which has no such limit.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
         if (foregroundType == ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) return

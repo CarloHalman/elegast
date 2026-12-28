@@ -22,10 +22,12 @@ import nl.elegast.core.internal.SpeechEngine
 import nl.elegast.core.internal.TranscriptResult
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** A recording starts, stops and is deleted under the recording lock, so no queue run may keep that lock while notes are read. */
+/** When the queue runs, pauses and goes on, and that a recording never waits for it. */
 class QueueRunnerTest {
     @get:Rule
     internal val f = PipelineFixture()
@@ -33,6 +35,9 @@ class QueueRunnerTest {
     /** Unconfined: a launched run goes on until it has to wait, before the launch returns. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val recordLock = RecordLock()
+
+    /** Whether Android lets the app go to the foreground for the reading. */
+    private var foregroundAllowed = true
 
     /** Reads a note only once [goOn] is complete. */
     private class GatedSpeech : SpeechEngine {
@@ -56,7 +61,7 @@ class QueueRunnerTest {
     private val queue by lazy {
         val speakerModels = SpeakerModels(File(f.root, "speaker-models"), scope)
         QueueRunner(
-            { true }, recordLock, scope, f.pipeline, speech, SettingsStore(ModelRegistryTest.Prefs()),
+            { foregroundAllowed }, recordLock, scope, f.pipeline, speech, SettingsStore(ModelRegistryTest.Prefs()),
             LiveTranscript(scope, { throw UnsupportedOperationException() }, { null }), speakerModels, SherpaDiarizer(speakerModels),
         )
     }
@@ -104,6 +109,37 @@ class QueueRunnerTest {
         finishAllRuns()
         assertEquals("done", f.status("n1"))
         assertEquals("done", f.status("n2"))
+    }
+
+    @Test
+    fun aPausedQueueGoesOnWhenAScreenBecomesVisible() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+        foregroundAllowed = false
+        queue.kick()
+        finishAllRuns()
+        assertTrue(queue.paused.value)
+
+        // Still refused: it pauses again.
+        queue.goOnIfPaused()
+        finishAllRuns()
+        assertTrue(queue.paused.value)
+        assertEquals("pending", f.status("n1"))
+
+        foregroundAllowed = true
+        queue.goOnIfPaused()
+        finishAllRuns()
+        assertFalse(queue.paused.value)
+        assertEquals("done", f.status("n1"))
+    }
+
+    @Test
+    fun aQueueThatIsNotPausedGetsNoExtraRun() = runBlocking {
+        f.row("n1", NoteStatus.PENDING, pcm = f.pcm("n1"))
+
+        queue.goOnIfPaused()
+
+        finishAllRuns()
+        assertEquals("pending", f.status("n1"))
     }
 
     private companion object {
