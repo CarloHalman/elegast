@@ -93,14 +93,18 @@ class LibrarySelectShiftTest {
         assertRowsStill("while selecting", rowsBefore, titlesBefore, chipsBefore)
 
         rule.onNodeWithText(titles[2]).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2 selected").assertExists()
         rule.onNodeWithContentDescription("Select all").performClick()
         rule.waitForIdle()
+        rule.onNodeWithText("${titles.size} selected").assertExists()
         assertSameBounds("search bar with all selected", searchBefore, search())
         assertRowsStill("with all selected", rowsBefore, titlesBefore, chipsBefore)
 
         rule.onNodeWithContentDescription("Select none").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("1 selected").assertDoesNotExist()
+        rule.onNodeWithText("Library").assertExists()
+        rule.onNodeWithContentDescription("Select none").assertDoesNotExist()
         assertSameBounds("search bar after selecting", searchBefore, search())
         assertRowsStill("after selecting", rowsBefore, titlesBefore, chipsBefore)
     }
