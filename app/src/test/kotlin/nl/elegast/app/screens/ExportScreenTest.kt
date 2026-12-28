@@ -55,6 +55,13 @@ class ExportScreenTest {
         assertEquals(listOf("There are no notes to export"), messages)
     }
 
+    @Test fun oneNoteShowsTheLengthWithItsAddedRecordings() {
+        fake.setNotes(testNote("n1", "Call the plumber", durationMs = 4_000).let { it.copy(summary = it.summary.copy(totalDurationMs = 65_000)) })
+        show(listOf("n1"))
+        rule.onNodeWithText("01:05").assertIsDisplayed()
+        rule.onAllNodesWithText("00:04").assertCountEquals(0)
+    }
+
     @Test fun theButtonWaitsWhileTheExportRunsAndThenWorksAgain() {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         fake.exportGate = gate

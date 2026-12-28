@@ -274,7 +274,7 @@ private fun OneNote(note: NoteSummary?) {
             Row(Modifier.alpha(if (note == null) 0f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ModeMark(note?.mode ?: NoteMode.NOTE)
                 Meta(note?.let { dayTimeLabel(LocalContext.current, it.createdAtMillis, it.utcOffsetSeconds, now) } ?: " ")
-                Meta(clock(note?.durationMs ?: 0L))
+                Meta(clock(note?.totalDurationMs ?: 0L))
             }
         }
     }
