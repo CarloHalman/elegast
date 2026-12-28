@@ -12,15 +12,15 @@ With a JDK 21 or newer, the Android SDK and the Gradle wrapper jar, `test.sh` ru
 
 ## In Docker
 
-On any other machine, such as the pull request CI, it needs Docker instead. It builds the image in `docker/test.Dockerfile`: a JDK, the SDK packages for the compile SDK and Gradle at the version of the wrapper, checked against the wrapper's checksum. The wrapper jar is not needed for that.
+On any other machine, such as the pull request CI, it needs Docker instead. It builds the image in `docker/test.Dockerfile`: a JDK, the SDK packages for the compile SDK and Gradle at the version of the wrapper, checked against the wrapper's checksum. The wrapper jar is not needed for that. The build gets only the `docker` folder and the Gradle files, and loads every library of the debug build and its unit tests into the image (`docker/fetch-libraries.gradle`), with the speech engine and the voice model, so a test run downloads nothing.
 
 It copies the files that git knows into a container through stdin, runs the tests there and removes the container. Each run uses the image id its own build gave, so two runs at once never use each other's image. The image stays as a cache for the next run.
 
-It runs three Gradle runs one after another: compile, core tests, app tests. Each run, each app test class (`docker/test-progress.gradle`) and each failed test gets an output line that starts with `--- `, and the CI job log shows those lines with their time, also when a later run is stopped.
+It runs two Gradle runs one after another: first all compiling, then the core and the app tests. Each run, the tests of each module and each app test class (`docker/test-progress.gradle`) and each failed test get an output line that starts with `--- `, and the CI job log shows those lines with their time, also when a later run is stopped.
 
 It fails when a test fails, when a file cannot be read for the copy, and when Gradle passes without running a single test. The last line before the result counts the test runs over all variants, so a test that runs for debug and release counts twice.
 
-The first run downloads the image parts, the Gradle plugins, the libraries and the speech engine, so it takes a few minutes. Later runs reuse the image and download the libraries again. Set `DOCKER_HOST` when Docker does not sit on the default socket.
+The first run builds the whole image, so it takes several minutes. Later runs reuse it and download nothing. A change to a Gradle file builds only the library part of the image again, which downloads the libraries once. Set `DOCKER_HOST` when Docker does not sit on the default socket.
 
 ## Screen tests
 
