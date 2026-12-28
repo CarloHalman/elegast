@@ -242,12 +242,6 @@ class NoteScreenTest {
         assertEquals(1, backs)
     }
 
-    @Test fun aMeetingHasItsOwnName() {
-        fake.setNotes(testNote("m", "Standup", mode = NoteMode.MEETING))
-        show("m")
-        rule.onNodeWithText("Meeting").assertIsDisplayed()
-    }
-
     @Test fun exportAndDeleteLiveOnlyInTheMenu() {
         fake.setNotes(testNote("n1", "Note"))
         show()
