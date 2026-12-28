@@ -340,8 +340,12 @@ class LiveTranscriptTest {
         feed(again, 30)
 
         assertEquals("one two three", awaitText(live) { it.isNotEmpty() })
-        // The late read of the first recording never shows, nor ends the new one or lets go of its model.
-        runBlocking { withTimeout(5_000) { lastReadBack.await() } }
+        // The late read of the first recording never shows, nor ends the new one or lets go of its model. Its words would
+        // be added on another thread just after the read returns, so the check waits a moment after that.
+        runBlocking {
+            withTimeout(5_000) { lastReadBack.await() }
+            delay(100)
+        }
         assertEquals("one two three", live.text.value)
         assertTrue(live.running)
         feed(short, 5)
