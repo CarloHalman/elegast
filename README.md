@@ -67,7 +67,7 @@ For a build:
 ./test.sh
 ```
 
-It uses a JDK 21 or newer, the Android SDK and the Gradle wrapper jar. When one of those is missing, it runs in Docker instead, as the pull request CI does. The image is in `docker`, a top level folder so the image build context stays small. More in [docs/testing.md](docs/testing.md).
+It uses a JDK 21 or newer and the Android SDK. When one of those is missing, it runs in Docker instead, as the pull request CI does. The image is in `docker`, a top level folder so the image build context stays small. More in [docs/testing.md](docs/testing.md).
 
 ## Licence
 

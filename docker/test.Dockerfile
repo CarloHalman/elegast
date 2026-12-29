@@ -1,6 +1,6 @@
 # The image test.sh runs the unit tests in when the machine has no JDK or Android SDK of its own (the pull request CI).
-# It holds a JDK 21, the Android SDK packages the build needs and Gradle at the version of the wrapper, so the missing
-# wrapper jar does not matter. It also holds every library the debug build and its unit tests load, so a test run
+# It holds a JDK 21, the Android SDK packages the build needs and Gradle at the version of the wrapper, so a run
+# needs no wrapper. It also holds every library the debug build and its unit tests load, so a test run
 # downloads nothing. test.sh reads the build arguments from the Gradle files and passes them in, and sends the build
 # the docker folder and the Gradle files, not the sources.
 

@@ -8,11 +8,11 @@ It runs the unit tests (`gradle test`). They are JVM tests: no phone or emulator
 
 ## On a machine with a JDK and the Android SDK
 
-With a JDK 21 or newer, the Android SDK and the Gradle wrapper jar, `test.sh` runs `./gradlew` there, with `--max-workers=4`, and stops the Gradle daemon afterwards. When `GRADLE_LOCK` names a lock file, Gradle runs under `flock` on it, so two builds on one machine never run at once.
+With a JDK 21 or newer and the Android SDK, `test.sh` runs `./gradlew` there, with `--max-workers=4`, and stops the Gradle daemon afterwards. When `GRADLE_LOCK` names a lock file, Gradle runs under `flock` on it, so two builds on one machine never run at once.
 
 ## In Docker
 
-On any other machine, such as the pull request CI, it needs Docker instead. It builds the image in `docker/test.Dockerfile`: a JDK, the SDK packages for the compile SDK and Gradle at the version of the wrapper, checked against the wrapper's checksum. The wrapper jar is not needed for that. The build gets only the `docker` folder and the Gradle files, and loads every library of the debug build and its unit tests into the image (`docker/fetch-libraries.gradle`), with the speech engine and the voice model, so a test run downloads nothing.
+On any other machine, such as the pull request CI, it needs Docker instead. It builds the image in `docker/test.Dockerfile`: a JDK, the SDK packages for the compile SDK and Gradle at the version of the wrapper, checked against the wrapper's checksum. The build gets only the `docker` folder and the Gradle files, and loads every library of the debug build and its unit tests into the image (`docker/fetch-libraries.gradle`), with the speech engine and the voice model, so a test run downloads nothing.
 
 It copies the files that git knows into a container through stdin, runs the tests there and removes the container. Each run uses the image id its own build gave, so two runs at once never use each other's image. The image stays as a cache for the next run.
 
