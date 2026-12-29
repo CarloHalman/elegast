@@ -4,6 +4,8 @@
 
 A private Android app for dictation. You tap to record, tap again to stop, and the phone turns the speech into text by itself. Your recordings and notes stay on the phone unless you export them. The app uses the network only to download its models.
 
+It needs Android 10 or newer and is tested on a Google Pixel 9a.
+
 <img src="docs/images/recording.webp" width="300" alt="The record screen while a note is recorded. The words appear as they are spoken, each line with its time, and the oldest lines fade. Below them are the sound bars, the timer and the Stop button.">
 
 ```
