@@ -71,6 +71,6 @@ It uses a JDK 21 or newer, the Android SDK and the Gradle wrapper jar. When one 
 
 ## Licence
 
-No licence: all rights reserved.
+Apache License 2.0, see [LICENSE](LICENSE).
 
 Written by Claude Opus 5.5 and Claude Sonnet 5.5
