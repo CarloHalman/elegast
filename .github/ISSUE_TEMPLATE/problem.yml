@@ -1,0 +1,52 @@
+name: Report a problem
+description: Something in the app does not work as it should
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this report. Leave out the text and audio of private notes, and check screenshots for them.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: Say what happens and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can someone else see it happen?
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: It is at the bottom of Settings.
+      placeholder: "Version 0.4.2 (11)"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Google Pixel 9a, Android 16"
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Transcription model
+      description: The active model in Settings, Transcription models.
+      options:
+        - Parakeet TDT 0.6B v3
+        - Cohere Transcribe 2.0 Nano
+        - Whisper base
+        - My own link or file
+        - No model yet
+    validations:
+      required: true
