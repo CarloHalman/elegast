@@ -10,8 +10,8 @@ android {
         applicationId = "nl.elegast.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.0"
+        versionCode = 10
+        versionName = "0.4.1"
         // Same property as in :core. The default is the phone type only.
         ndk { abiFilters += (providers.gradleProperty("elegastAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() } }
     }
