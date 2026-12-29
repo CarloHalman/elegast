@@ -9,7 +9,7 @@ Read before a change: [docs/architecture.md](docs/architecture.md) for the modul
 - `:app` only uses the public API of `:core` (`Elegast` and its data classes). Never import from `nl.elegast.core.internal`. What a screen needs goes into the API first.
 - `:app` stays thin and plain, without logic. A new design replaces it later.
 - No Google Play services, Firebase, ML Kit, Google speech APIs or analytics. The only network use is the model download.
-- No binary goes into the repository, except the Gradle wrapper jar. A Gradle update replaces the jar too, and its checksum must match the one Gradle publishes.
+- No binary goes into the repository, except the Gradle wrapper jar and the README picture in `docs/images`. A Gradle update replaces the jar too, and its checksum must match the one Gradle publishes.
 - A new default model address needs a new size and SHA-256 pin. Custom model links must be https.
 - `MainActivity` is the only exported activity. Never act on extras an outside app can send.
 
