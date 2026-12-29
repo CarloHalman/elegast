@@ -16,7 +16,7 @@ class ParagraphRuleTest {
         splitParagraphs(listOf(Word(first, 0, 400), Word("next", 400 + gapMs, 800 + gapMs)))
 
     @Test
-    fun theTuningValuesStartAsAgreed() {
+    fun theTuningHoldsTheDefaultValues() {
         assertEquals(800L, Splitting.BREATH_MS)
         assertEquals(1500L, Splitting.SHORT_GAP_MS)
         assertEquals(3000L, Splitting.LONG_GAP_MS)
