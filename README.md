@@ -11,7 +11,7 @@ home screen widget or app button
   record 16 kHz mono  -->  Opus audio kept in the app
         |  tap to stop
         v
-  find speech (Silero)  -->  read it (Parakeet, on the phone)
+  find speech (Silero)  -->  read it (the model you chose, on the phone)
         |
         v
   timed paragraphs in a local database  -->  search, filter, export as markdown and JSON
@@ -25,7 +25,7 @@ On a computer with a JDK 21 or newer and the Android SDK:
 ./gradlew assembleDebug
 ```
 
-The first build downloads the speech engine library (about 58 MB) and checks its checksum. The debug app is then in `app/build/outputs/apk/debug/`. Install it on a phone, open it, then open Settings, Transcription models, and download Parakeet. The model is about 466 MB to download and about 640 MB once unpacked. Until it is there, notes are recorded and wait.
+The first build downloads the speech engine library (about 58 MB) and checks its checksum. The debug app is then in `app/build/outputs/apk/debug/`. Install it on a phone, open it, then open Settings, Transcription models, and download a model. Parakeet, the default, is about 466 MB to download and about 640 MB once unpacked. Until a model is there, notes are recorded and wait.
 
 ## Features
 
@@ -33,7 +33,9 @@ More on each is in [docs/features.md](docs/features.md).
 
 - **Record:** tap Note or Meeting to start, and tap Stop to end.
 - **Shortcuts:** two home screen widgets and a quick settings tile start and stop a note.
-- **Transcription on the phone:** Parakeet TDT 0.6B v3 reads 25 languages, English and Dutch among them. Settings offers two other models.
+- **Choose your own model:** the phone does the transcription, with the model you pick in Settings. Three are offered, and you can add your own from a link or a file.
+  - We use and test with [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA (CC BY 4.0). It is the default and reads 25 languages, English and Dutch among them.
+  - Also offered: [Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) and [Whisper base](https://huggingface.co/openai/whisper-base).
 - **Live words:** the words appear while you record. A switch in Settings turns this off.
 - **Meeting mode:** a meeting of up to 40 minutes gets a speaker label on each paragraph.
 - **Paragraphs:** the timing of your speech is used to split the text into paragraphs, and each one has its start time.
