@@ -18,7 +18,7 @@ Parakeet does not say which language it heard. So a small offline check on the t
 
 ### Paragraphs
 
-Continuous speech is one paragraph, also across short pauses. A pause of 1.5 seconds starts a new paragraph when the sentence before it has ended, and a pause of 3 seconds always does. Each paragraph has its start time as a header, and in a meeting its speaker.
+The timing of your speech is used to split the text into paragraphs: speech that flows on stays together, and a longer pause starts a new one. Each paragraph has its start time as a header, and in a meeting its speaker.
 
 ### Live words
 

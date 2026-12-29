@@ -34,7 +34,7 @@ More on each is in [docs/features.md](docs/features.md).
 - **Transcription on the phone:** Parakeet TDT 0.6B v3 reads 25 languages, English and Dutch among them. Settings offers two other models.
 - **Live words:** the words appear while you record. A switch in Settings turns this off.
 - **Meeting mode:** a meeting of up to 40 minutes gets a speaker label on each paragraph.
-- **Paragraphs:** the text is split at pauses, and each paragraph has its start time.
+- **Paragraphs:** the timing of your speech is used to split the text into paragraphs, and each one has its start time.
 - **Record more:** a new recording can be added to a note that is done.
 - **Edit:** the text of a note can be changed by hand.
 - **Library:** full text search, with filters on date, mode and language.
