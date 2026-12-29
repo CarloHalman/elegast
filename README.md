@@ -1,4 +1,4 @@
-# Elegast
+# <img src="docs/images/icon.svg" width="40" align="center" alt=""> Elegast
 
 [![Tests](https://github.com/CarloHalman/elegast/actions/workflows/tests.yml/badge.svg)](https://github.com/CarloHalman/elegast/actions/workflows/tests.yml)
 
