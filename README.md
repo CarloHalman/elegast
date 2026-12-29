@@ -83,6 +83,10 @@ It needs no phone or emulator, only a JDK 21 or newer and the Android SDK (compi
 
 GitHub runs the same tests after each publish to `main` and on pull requests. The badge at the top links to the runs.
 
+## Questions and problems
+
+Ask a question or report a problem in the [Issues](https://github.com/CarloHalman/elegast/issues) on GitHub.
+
 ## Licence
 
 Apache License 2.0, see [LICENSE](LICENSE).
