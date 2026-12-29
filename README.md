@@ -1,5 +1,7 @@
 # Elegast
 
+[![Tests](https://github.com/CarloHalman/elegast/actions/workflows/tests.yml/badge.svg)](https://github.com/CarloHalman/elegast/actions/workflows/tests.yml)
+
 A private Android app for dictation. You tap to record, tap again to stop, and the phone turns the speech into text by itself. Your recordings and notes stay on the phone unless you export them. The app uses the network only to download its models.
 
 <img src="docs/images/recording.webp" width="300" alt="The record screen while a note is recorded. The words appear as they are spoken, each line with its time, and the oldest lines fade. Below them are the sound bars, the timer and the Stop button.">
@@ -71,7 +73,9 @@ For a build:
 ./test.sh
 ```
 
-It uses a JDK 21 or newer and the Android SDK. When one of those is missing, it runs in Docker instead, as the pull request CI does. The image is in `docker`, a top level folder so the image build context stays small. More in [docs/testing.md](docs/testing.md).
+It needs no phone or emulator, only a JDK 21 or newer and the Android SDK (compile SDK 36). When one of those two is missing, it runs the tests in Docker instead. More in [docs/testing.md](docs/testing.md).
+
+GitHub runs the same tests after each publish to `main` and on pull requests. The badge at the top links to the runs.
 
 ## Licence
 

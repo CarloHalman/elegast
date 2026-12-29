@@ -6,6 +6,8 @@
 
 It runs the unit tests (`gradle test`). They are JVM tests: no phone or emulator is needed.
 
+On GitHub, `.github/workflows/tests.yml` runs `./test.sh` on the runner, which has a JDK 21 and the SDK, so it takes the first way below.
+
 ## On a machine with a JDK and the Android SDK
 
 With a JDK 21 or newer and the Android SDK, `test.sh` runs `./gradlew` there, with `--max-workers=4`, and stops the Gradle daemon afterwards. When `GRADLE_LOCK` names a lock file, Gradle runs under `flock` on it, so two builds on one machine never run at once.
