@@ -6,7 +6,11 @@ A private Android app for dictation. You tap to record, tap again to stop, and t
 
 It needs Android 10 or newer and is tested on a Google Pixel 9a.
 
-<img src="docs/images/recording.webp" width="300" alt="The record screen while a note is recorded. The words appear as they are spoken, each line with its time, and the oldest lines fade. Below them are the sound bars, the timer and the Stop button.">
+<p align="center">
+  <img src="docs/images/recording.webp" width="300" alt="The record screen while a note is recorded. The words appear as they are spoken, each line with its time, and the oldest lines fade. Below them are the sound bars, the timer and the Stop button.">
+</p>
+
+## How it works
 
 ```
 home screen widget or app button
