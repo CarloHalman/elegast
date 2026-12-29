@@ -29,3 +29,9 @@ The tests in `app/src/test/kotlin/nl/elegast/app/screens` start the real screens
 Robolectric needs a copy of the Android framework (`android-all`, about 220 MB). It downloads it from Maven Central at the first test run and keeps it in `~/.m2`. So these tests need network access once per machine. The Docker image holds the version Robolectric asks for already, so a container run does not download it; after a Robolectric update that asks for another version, it downloads that one on each run until `docker/test.Dockerfile` names it. The test JVM gets 1 GB of heap and runs one fork. Robolectric runs the Android of the target SDK 36, and that needs Java 21: on Java 17 every screen test class fails at its start.
 
 To run only them: `./gradlew :app:testDebugUnitTest --tests 'nl.elegast.app.screens.*'`.
+
+## Bench build
+
+The `bench` build type is debug plus `src/bench`, with the same application id and signing. It times every reading and has a bench screen in Settings. Build it with `./gradlew :app:assembleBench`.
+
+Its code is only in `core/src/bench` and `app/src/bench`. Debug and release have an empty `BenchSeam.kt`. The part of `core/src/bench/.../bench` that needs no phone is also compiled into the debug unit tests, because the Android Gradle plugin builds unit tests for debug only.
